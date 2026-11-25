@@ -31,6 +31,16 @@
 - Límite visual: no se pudo abrir/cargar JavaFX en una ventana real debido al display inaccesible documentado en etapa 1; las vistas y recursos pasan verificación estructural, pero queda pendiente QA visual en escritorio.
 - Se mantiene el login/logout de etapa 1; no hay POS, devoluciones, catálogo, reportes ni analítica implementados.
 
+## Etapa 3 — Gestión de productos — 2026-11-24
+
+- Se añadieron tablas SQLite `category`, `subcategory` y `product`, índices para búsqueda, unicidad de códigos/nombres, restricciones numéricas y clave foránea compuesta para asegurar que subcategoría y categoría coincidan.
+- Se implementaron modelos `Product`, `Category`, `Subcategory`, interfaz `ProductDao`, implementación JDBC `SqliteProductDao` y `ProductService` con validaciones.
+- El DAO ofrece consultas parametrizadas para nombre, código interno y barcode; filtro por categoría; orden seguro por columnas permitidas; detalles; alta/edición; baja lógica. Categoría y subcategorías se administran con validación de duplicados y bajas lógicas; la baja de categoría desactiva sus subcategorías y productos relacionados.
+- Se conectó Productos del sidebar al catálogo FXML con tabla, búsqueda con debounce, filtro, orden, formularios, detalles, confirmación de baja y diálogo de gestión de categorías/subcategorías.
+- Imágenes: se seleccionan formatos PNG/JPG/GIF/WEBP hasta 8 MB, se verifica firma, se previsualizan y guardan con UUID bajo `data/images/products`; se usa imagen PNG predeterminada si falta una.
+- Verificación: `mvn test` — BUILD SUCCESS; 11 pruebas, 0 fallas/errores. Pruebas de integración JDBC en DB temporal cubren CRUD, búsqueda, unicidad, categorías/subcategorías, baja lógica, validación y almacenamiento de imágenes.
+- Pendiente: QA visual real de FXML/diálogos porque el entorno gráfico continúa sin display accesible. No se implementaron POS, devoluciones, reportes, inventario como módulo ni analítica.
+
 ## Etapas
 
 | Etapa | Estado | Evidencia / limitaciones |
@@ -38,6 +48,7 @@
 | Base documental y contexto | Completada | Archivos de instrucciones y documentación creados; inspección de archivos realizada. |
 | Etapa 1: fundamentos JavaFX/Maven/JDBC/SQLite | Implementada; prueba visual pendiente | Compila y pasan 3 pruebas. Arranque gráfico no verificable por display no accesible; no existe alta de usuario inicial. |
 | Etapa 2: UX/UI y Dashboard | Implementada; QA visual pendiente | Navegación y estados pendientes conectados; datos vacíos hasta etapas de persistencia; `mvn test` pasa con 4 pruebas. |
+| Etapa 3: Gestión de productos | Implementada; QA visual pendiente | Persistencia, CRUD, búsqueda, categorías/subcategorías e imágenes probadas; 11 pruebas pasan. |
 
 ## Próxima verificación
 

@@ -19,10 +19,13 @@ class FxmlResourcesTest {
         assertFxmlWellFormed("/fxml/login.fxml");
         assertFxmlWellFormed("/fxml/main-layout.fxml");
         assertFxmlWellFormed("/fxml/dashboard.fxml");
+        assertFxmlWellFormed("/fxml/products.fxml");
         assertControllerBindings("/fxml/login.fxml", "mx/com/bienestarpos/controller/LoginController.java");
         assertControllerBindings("/fxml/main-layout.fxml", "mx/com/bienestarpos/controller/MainLayoutController.java");
         assertControllerBindings("/fxml/dashboard.fxml", "mx/com/bienestarpos/controller/DashboardController.java");
+        assertControllerBindings("/fxml/products.fxml", "mx/com/bienestarpos/controller/ProductCatalogController.java");
         assertNotNull(getClass().getResource("/css/app.css"));
+        assertNotNull(getClass().getResource("/images/product-placeholder.png"));
     }
 
     private void assertFxmlWellFormed(String resource) throws Exception {

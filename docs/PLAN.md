@@ -28,6 +28,17 @@ Este plan registra el alcance académico completo. Las tareas pasan a completada
 - [x] Verificar compilación y coherencia de recursos/controladores.
 - [ ] Realizar QA visual de la aplicación en entorno gráfico accesible.
 
+## Etapa 3 — Gestión de productos
+
+- [x] Persistir productos, categorías y subcategorías mediante JDBC y restricciones SQLite.
+- [x] Implementar DAO, modelos y servicios con validaciones de campos y asociación entre categoría/subcategoría.
+- [x] Implementar búsqueda por nombre/código/barcode, filtro de categoría, orden y consulta detallada.
+- [x] Implementar altas, edición y bajas lógicas de productos y clasificaciones.
+- [x] Implementar selector, vista previa, imagen predeterminada y almacenamiento local controlado.
+- [x] Conectar navegación e interfaz FXML de catálogo.
+- [x] Ejecutar pruebas JDBC/servicio/imagen y compilación.
+- [ ] Realizar QA visual de formularios JavaFX en escritorio con display accesible.
+
 ## Etapas funcionales — Pendientes de prompts específicos
 
 - [ ] Base MVC y navegación de escritorio.

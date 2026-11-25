@@ -6,6 +6,8 @@ La etapa 1 creó una aplicación Maven modular Java 21+ con JavaFX, FXML, SQLite
 
 La etapa 2 añade `DashboardSnapshot` como modelo de lectura y `DashboardService` como proveedor de estado del dashboard. `MainLayoutController` coordina navegación a vistas y estados pendientes; `DashboardController` formatea las métricas y presenta listas/gráfico sin inventar datos. El layout y dashboard se describen por FXML y comparten `css/app.css`.
 
+La etapa 3 añade entidades de catálogo (`Product`, `Category`, `Subcategory`), contrato `ProductDao`, implementación `SqliteProductDao` y reglas de entrada en `ProductService`. El controlador `ProductCatalogController` coordina diálogos y tabla con esos servicios y no ejecuta SQL. `ProductImageStorage` encapsula selección/validación/copia de imágenes. SQLite impone unicidad y correspondencia de categoría/subcategoría.
+
 ## Capas
 
 ```text

@@ -31,9 +31,13 @@ public class DashboardController {
         topProductsTable.setPlaceholder(topProductsEmpty);
         recentSalesTable.setPlaceholder(recentSalesEmpty);
         inventoryAlertsTable.setPlaceholder(inventoryAlertsEmpty);
-        topProductsTable.getColumns().forEach(column -> setProperty(column));
-        recentSalesTable.getColumns().forEach(column -> setProperty(column));
-        inventoryAlertsTable.getColumns().forEach(column -> setProperty(column));
+        setProperty(topProductsTable.getColumns().get(0), "name");
+        setProperty(topProductsTable.getColumns().get(1), "quantity");
+        setProperty(recentSalesTable.getColumns().get(0), "ticket");
+        setProperty(recentSalesTable.getColumns().get(1), "time");
+        setProperty(recentSalesTable.getColumns().get(2), "total");
+        setProperty(inventoryAlertsTable.getColumns().get(0), "product");
+        setProperty(inventoryAlertsTable.getColumns().get(1), "detail");
     }
 
     public void setSnapshot(DashboardSnapshot snapshot) {
@@ -50,9 +54,8 @@ public class DashboardController {
         inventoryAlertsTable.getItems().setAll(snapshot.inventoryAlerts());
     }
 
-    private void setProperty(TableColumn<?, ?> column) {
-        Object propertyName = column.getUserData();
-        if (propertyName != null) column.setCellValueFactory(new PropertyValueFactory<>(propertyName.toString()));
+    private void setProperty(TableColumn<?, ?> column, String propertyName) {
+        column.setCellValueFactory(new PropertyValueFactory<>(propertyName));
     }
 
     private String count(Long value) { return value == null ? "—" : NumberFormat.getIntegerInstance(Locale.forLanguageTag("es-MX")).format(value); }

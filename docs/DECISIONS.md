@@ -53,3 +53,15 @@
 - **Estado:** Aceptada para etapa 2.
 - **Decisión:** Los once destinos solicitados tienen acciones conectadas; módulos futuros muestran una pantalla de estado pendiente identificada.
 - **Motivo:** Mantener un shell navegable sin sugerir funcionalidad que todavía no existe.
+
+## D-010 — Catálogo relacional y bajas lógicas
+
+- **Estado:** Aceptada para etapa 3.
+- **Decisión:** Guardar categorías, subcategorías y productos en tablas SQLite normalizadas, con código interno único, barcode único cuando exista y FK compuesta `(subcategory_id, category_id)`.
+- **Motivo:** Aplicar integridad en persistencia y evitar asignaciones de subcategoría incompatibles. Las bajas se registran mediante `active=0`; la baja de categoría desactiva sus productos y subcategorías dependientes.
+
+## D-011 — Imágenes locales por identificador generado
+
+- **Estado:** Aceptada para etapa 3.
+- **Decisión:** Copiar imágenes aceptadas a `data/images/products` con nombre UUID y guardar ruta relativa a la raíz de datos; limitar tamaño a 8 MB y validar extensión/firma.
+- **Motivo:** Evitar guardar rutas de selección arbitrarias, nombres con colisiones o contenido que no coincida con la extensión.

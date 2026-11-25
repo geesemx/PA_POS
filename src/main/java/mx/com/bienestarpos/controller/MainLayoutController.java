@@ -60,8 +60,19 @@ public class MainLayoutController {
         }
     }
 
+    @FXML private void showProducts() {
+        try {
+            Node products = FXMLLoader.load(getClass().getResource("/fxml/products.fxml"));
+            pageTitle.setText("Productos");
+            pageSubtitle.setText("Catálogo, categorías y subcategorías");
+            contentArea.getChildren().setAll(products);
+            select("products");
+        } catch (IOException | RuntimeException exception) {
+            GlobalExceptionHandler.show(contentArea.getScene().getWindow(), "No se pudo cargar el catálogo de productos.", exception);
+        }
+    }
+
     @FXML private void showPos() { showPending("Punto de venta", "La caja y el flujo de cobro se habilitarán en su etapa.", "pos"); }
-    @FXML private void showProducts() { showPending("Productos", "El catálogo se habilitará en su etapa.", "products"); }
     @FXML private void showCategories() { showPending("Categorías", "La administración de categorías se habilitará en su etapa.", "categories"); }
     @FXML private void showInventory() { showPending("Inventario", "El control de existencias se habilitará en su etapa.", "inventory"); }
     @FXML private void showSales() { showPending("Ventas", "El historial de ventas se habilitará en su etapa.", "sales"); }

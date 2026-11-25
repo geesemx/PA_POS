@@ -33,7 +33,54 @@ public final class DatabaseInitializer {
                         updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                     )
                     """);
-                statement.execute("INSERT OR IGNORE INTO app_setting(setting_key, setting_value) VALUES ('schema_version', '1')");
+                statement.execute("INSERT INTO app_setting(setting_key, setting_value) VALUES ('schema_version', '2') ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value, updated_at=CURRENT_TIMESTAMP");
+                statement.execute("""
+                    CREATE TABLE IF NOT EXISTS category (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                        description TEXT NOT NULL DEFAULT '',
+                        active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0, 1)),
+                        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    )
+                    """);
+                statement.execute("""
+                    CREATE TABLE IF NOT EXISTS subcategory (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        category_id INTEGER NOT NULL REFERENCES category(id),
+                        name TEXT NOT NULL COLLATE NOCASE,
+                        description TEXT NOT NULL DEFAULT '',
+                        active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0, 1)),
+                        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        UNIQUE(category_id, name),
+                        UNIQUE(id, category_id)
+                    )
+                    """);
+                statement.execute("""
+                    CREATE TABLE IF NOT EXISTS product (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        internal_code TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                        barcode TEXT COLLATE NOCASE UNIQUE,
+                        name TEXT NOT NULL COLLATE NOCASE,
+                        description TEXT NOT NULL DEFAULT '',
+                        category_id INTEGER NOT NULL REFERENCES category(id),
+                        subcategory_id INTEGER,
+                        purchase_price NUMERIC NOT NULL CHECK(purchase_price >= 0),
+                        sale_price NUMERIC NOT NULL CHECK(sale_price > 0),
+                        stock NUMERIC NOT NULL DEFAULT 0 CHECK(stock >= 0),
+                        minimum_stock NUMERIC NOT NULL DEFAULT 0 CHECK(minimum_stock >= 0),
+                        unit TEXT NOT NULL,
+                        image_path TEXT,
+                        active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0, 1)),
+                        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        FOREIGN KEY(subcategory_id, category_id) REFERENCES subcategory(id, category_id)
+                    )
+                    """);
+                statement.execute("CREATE INDEX IF NOT EXISTS idx_product_name ON product(name COLLATE NOCASE)");
+                statement.execute("CREATE INDEX IF NOT EXISTS idx_product_barcode ON product(barcode COLLATE NOCASE)");
+                statement.execute("CREATE INDEX IF NOT EXISTS idx_product_category ON product(category_id, subcategory_id)");
                 try (var query = statement.executeQuery("PRAGMA quick_check")) {
                     if (!query.next() || !"ok".equalsIgnoreCase(query.getString(1))) {
                         throw new SQLException("SQLite quick_check detectó una base de datos inconsistente.");

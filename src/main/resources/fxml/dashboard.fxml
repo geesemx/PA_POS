@@ -46,7 +46,7 @@
         <VBox spacing="12" prefWidth="350" styleClass="panel-card">
             <VBox spacing="3"><Label text="Productos más vendidos" styleClass="panel-title"/><Label text="Por unidades vendidas" styleClass="panel-subtitle"/></VBox>
             <TableView fx:id="topProductsTable" VBox.vgrow="ALWAYS" styleClass="data-table">
-                <columns><TableColumn text="Producto" prefWidth="205" userData="name"/><TableColumn text="Unid." prefWidth="75" userData="quantity"/></columns>
+                <columns><TableColumn text="Producto" prefWidth="205"/><TableColumn text="Unid." prefWidth="75"/></columns>
                 <placeholder><Label fx:id="topProductsEmpty" text="Aún no hay productos vendidos" styleClass="table-empty"/></placeholder>
             </TableView>
         </VBox>
@@ -55,14 +55,14 @@
         <VBox spacing="12" HBox.hgrow="1" styleClass="panel-card">
             <VBox spacing="3"><Label text="Ventas recientes" styleClass="panel-title"/><Label text="Últimas operaciones registradas" styleClass="panel-subtitle"/></VBox>
             <TableView fx:id="recentSalesTable" VBox.vgrow="ALWAYS" styleClass="data-table">
-                <columns><TableColumn text="Ticket" prefWidth="130" userData="ticket"/><TableColumn text="Hora" prefWidth="85" userData="time"/><TableColumn text="Total" prefWidth="105" userData="total"/></columns>
+                <columns><TableColumn text="Ticket" prefWidth="130"/><TableColumn text="Hora" prefWidth="85"/><TableColumn text="Total" prefWidth="105"/></columns>
                 <placeholder><Label fx:id="recentSalesEmpty" text="Aún no hay ventas registradas" styleClass="table-empty"/></placeholder>
             </TableView>
         </VBox>
         <VBox spacing="12" HBox.hgrow="1" styleClass="panel-card">
             <VBox spacing="3"><Label text="Alertas de inventario" styleClass="panel-title"/><Label text="Productos que requieren atención" styleClass="panel-subtitle"/></VBox>
             <TableView fx:id="inventoryAlertsTable" VBox.vgrow="ALWAYS" styleClass="data-table">
-                <columns><TableColumn text="Producto" prefWidth="190" userData="product"/><TableColumn text="Estado" prefWidth="145" userData="detail"/></columns>
+                <columns><TableColumn text="Producto" prefWidth="190"/><TableColumn text="Estado" prefWidth="145"/></columns>
                 <placeholder><Label fx:id="inventoryAlertsEmpty" text="No hay alertas disponibles" styleClass="table-empty"/></placeholder>
             </TableView>
         </VBox>

@@ -3,7 +3,6 @@ package mx.com.bienestarpos.config;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
-import java.sql.DriverManager;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DatabaseInitializerTest {
@@ -21,6 +20,14 @@ class DatabaseInitializerTest {
                 try (var result = statement.executeQuery("SELECT COUNT(*) FROM app_user")) {
                     assertTrue(result.next());
                     assertEquals(0, result.getInt(1));
+                }
+                try (var result = statement.executeQuery("SELECT setting_value FROM app_setting WHERE setting_key='schema_version'")) {
+                    assertTrue(result.next());
+                    assertEquals("2", result.getString(1));
+                }
+                try (var result = statement.executeQuery("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('category','subcategory','product')")) {
+                    assertTrue(result.next());
+                    assertEquals(3, result.getInt(1));
                 }
             }
         } finally {
