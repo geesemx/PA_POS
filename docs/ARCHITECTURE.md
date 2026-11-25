@@ -1,0 +1,44 @@
+# Arquitectura prevista
+
+## Estado actual
+
+La etapa 1 creó una aplicación Maven modular Java 21+ con JavaFX, FXML, SQLite JDBC y JUnit. La compilación y pruebas unitarias pasan. La carga gráfica de JavaFX no se pudo comprobar porque el display disponible no es accesible desde el proceso.
+
+## Capas
+
+```text
+View (FXML + CSS)
+        ↓ eventos / datos de presentación
+Controller (coordinación de interfaz)
+        ↓ llamadas
+Service (reglas de negocio y transacciones de aplicación)
+        ↓ interfaces de persistencia
+DAO (JDBC, PreparedStatement)
+        ↓
+Base de datos relacional
+```
+
+El controlador de login delega en `AuthenticationService`, que consulta `UserDao`; `SqliteUserDao` usa consultas JDBC parametrizadas. La navegación JavaFX se centraliza en `NavigationManager`. La conexión provisional se concentra en `DatabaseConfig`/`DatabaseConnection` para facilitar el reemplazo por clases de conexión del profesor.
+
+- **Model:** entidades y objetos de representación del dominio/datos.
+- **View:** pantallas FXML, estilos CSS y recursos visuales; sin reglas de negocio.
+- **Controller:** enlaza eventos y estado de presentación con servicios; sin SQL.
+- **Service:** validaciones y reglas de negocio; coordina transacciones críticas y errores explícitos.
+- **DAO:** consultas JDBC parametrizadas y mapeo de resultados; sin reglas de negocio.
+- **Util:** utilidades reutilizables, incluyendo infraestructura estrictamente transversal.
+
+## Requisitos de persistencia e integridad
+
+- Usar transacciones JDBC y rollback ante fallos en operaciones críticas (por ejemplo, registrar una venta y descontar inventario).
+- Conservar ventas y movimientos históricos; las correcciones deben quedar representadas mediante operaciones auditables.
+- Evitar duplicados y estados parciales mediante restricciones de base de datos y validaciones apropiadas, definidas al diseñar el esquema.
+- La conexión del profesor tiene prioridad si está disponible; cualquier adaptador provisional debe quedar aislado y documentado.
+
+## Decisiones aún pendientes
+
+- Motor de base de datos, esquema y estrategia de migraciones.
+- Estructura exacta de paquetes y módulos Maven.
+- API de conexión proporcionada por el profesor.
+- Estrategia de almacenamiento de imágenes y reportes.
+- Enfoque concreto para analítica y módulo a convertir a Rust.
+- Mecanismo seguro para crear la primera cuenta administrativa; no se debe insertar un usuario con contraseña conocida por defecto.

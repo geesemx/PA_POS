@@ -1,0 +1,39 @@
+# BienestarPOS
+
+Aplicación de escritorio JavaFX para una tienda de abarrotes mexicana. La etapa 1 incluye infraestructura Maven, navegación, acceso visual, persistencia SQLite inicial y documentación.
+
+## Requisitos
+
+- JDK 21 o superior (verificado en este entorno con OpenJDK 25.0.5).
+- Maven 3.9 o superior (verificado con Maven 3.9.11).
+- Entorno gráfico con display accesible para abrir la ventana JavaFX.
+
+## Compilar y probar
+
+```bash
+mvn test
+```
+
+## Ejecutar
+
+```bash
+mvn javafx:run
+```
+
+La base SQLite se crea automáticamente en `data/bienestarpos.db` al iniciar. Para usar otra ubicación:
+
+```bash
+mvn javafx:run -Dbienestarpos.db.path=/ruta/a/bienestarpos.db
+```
+
+La aplicación no crea usuarios predeterminados. La pantalla de inicio de sesión requiere una cuenta almacenada en `app_user`; por ahora no existe flujo de alta de usuarios, que corresponde a una etapa posterior. El hash de contraseña usa PBKDF2-HMAC-SHA256. No almacenes contraseñas en texto plano.
+
+Las pruebas validan el esquema SQLite, el hash de contraseña y la estructura XML/presencia de recursos FXML/CSS. La carga de controles JavaFX requiere un display; no pudo verificarse visualmente en el entorno de trabajo actual.
+
+## Conexión JDBC
+
+No se encontraron clases de conexión del profesor en el checkout. `DatabaseConnection` y `DatabaseConfig` forman la integración provisional aislada de SQLite. Se puede adaptar en esos puntos cuando se proporcionen las clases oficiales.
+
+## Estructura
+
+El código se organiza en `mx.com.bienestarpos` por configuración, modelo, DAO, servicio, controlador, utilidades, interfaces y excepciones. Los recursos JavaFX están en `src/main/resources/fxml` y `css`; carpetas para imágenes, iconos y reportes se reservan para etapas posteriores.

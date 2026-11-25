@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="mx.com.bienestarpos.controller.MainLayoutController" styleClass="app-shell">
+    <left>
+        <VBox spacing="8" prefWidth="230" styleClass="sidebar">
+            <padding><Insets top="28" right="18" bottom="22" left="18"/></padding>
+            <Label text="BIENESTAR" styleClass="brand-mark sidebar-brand"/>
+            <Label text="TIENDA DE ABARROTES" styleClass="sidebar-caption"/>
+            <Label text="MENÚ PRINCIPAL" styleClass="menu-caption"/>
+            <Button text="⌂   Resumen" onAction="#showDashboard" maxWidth="Infinity" styleClass="nav-button nav-selected"/>
+            <Button text="▦   Catálogo" onAction="#showCatalogPlaceholder" maxWidth="Infinity" styleClass="nav-button"/>
+            <Button text="▤   Inventario" onAction="#showInventoryPlaceholder" maxWidth="Infinity" styleClass="nav-button"/>
+            <Button text="▣   Ventas" onAction="#showSalesPlaceholder" maxWidth="Infinity" styleClass="nav-button"/>
+            <VBox VBox.vgrow="ALWAYS"/>
+            <Button text="↪   Cerrar sesión" onAction="#logout" maxWidth="Infinity" styleClass="nav-button logout-button"/>
+        </VBox>
+    </left>
+    <center>
+        <VBox spacing="22" styleClass="main-content">
+            <padding><Insets top="30" right="36" bottom="36" left="36"/></padding>
+            <HBox alignment="CENTER_LEFT" styleClass="top-bar">
+                <VBox spacing="4" HBox.hgrow="ALWAYS">
+                    <Label fx:id="pageTitle" text="Resumen general" styleClass="page-title"/>
+                    <Label text="Control claro para el día a día de tu tienda" styleClass="muted-text"/>
+                </VBox>
+                <Label text="●  Sistema listo" styleClass="status-pill"/>
+            </HBox>
+            <HBox spacing="16" styleClass="metric-row">
+                <VBox spacing="8" HBox.hgrow="ALWAYS" styleClass="metric-card"><Label text="ESTADO DEL SISTEMA" styleClass="metric-label"/><Label text="En operación" styleClass="metric-value"/><Label text="Base local inicializada" styleClass="metric-note"/></VBox>
+                <VBox spacing="8" HBox.hgrow="ALWAYS" styleClass="metric-card"><Label text="PRÓXIMA ETAPA" styleClass="metric-label"/><Label text="Tu catálogo" styleClass="metric-value"/><Label text="Se agregará gradualmente" styleClass="metric-note"/></VBox>
+            </HBox>
+            <StackPane fx:id="contentArea" VBox.vgrow="ALWAYS" styleClass="content-panel">
+                <Label text="Bienvenido a BienestarPOS.\nLa configuración inicial está lista para continuar por etapas." styleClass="welcome-message"/>
+            </StackPane>
+        </VBox>
+    </center>
+</BorderPane>

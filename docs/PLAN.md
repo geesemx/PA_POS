@@ -1,0 +1,40 @@
+# Plan verificable
+
+Este plan registra el alcance académico completo. Las tareas pasan a completadas solo cuando estén implementadas y verificadas en este repositorio.
+
+## Etapa 0 — Base del proyecto
+
+- [x] Inspeccionar el repositorio disponible.
+- [x] Añadir las instrucciones permanentes (`AGENTS.md`) y documentos de control.
+- [x] Confirmar/crear el proyecto Maven Java 21+ con JavaFX, FXML y CSS.
+- [x] Identificar y documentar la conexión del profesor; si no está disponible, preparar integración provisional aislada.
+- [x] Definir esquema relacional, configuración JDBC y creación reproducible del esquema inicial.
+- [x] Establecer compilación y pruebas JUnit ejecutables.
+
+## Etapa 1 — Fundamentos del POS
+
+- [x] Crear aplicación JavaFX/FXML con pantalla de acceso y layout principal con navegación.
+- [x] Crear conexión JDBC SQLite aislada, inicialización de esquema de usuarios/configuración y errores de arranque/navegación.
+- [x] Configurar compilación Maven y pruebas de esquema, hash y recursos FXML.
+- [ ] Verificar carga real de controles JavaFX en display gráfico accesible.
+- [ ] Proveer alta inicial de una cuenta segura para permitir iniciar sesión.
+
+## Etapas funcionales — Pendientes de prompts específicos
+
+- [ ] Base MVC y navegación de escritorio.
+- [ ] Inicio de sesión, hash de contraseñas, roles y permisos.
+- [ ] Dashboard administrativo.
+- [ ] Catálogo: productos, 20 categorías, subcategorías, búsqueda, imágenes y 400 productos.
+- [ ] Inventario, ajustes y movimientos con historial.
+- [ ] Punto de venta, carrito, lector/código de barras, cobro en efectivo y cambio.
+- [ ] Emisión y consulta de tickets, historial de ventas y prevención de duplicados.
+- [ ] Devoluciones con consistencia transaccional e historial.
+- [ ] Reportes con JasperReports y exportación PDF.
+- [ ] Análisis de ventas y recomendaciones de reabastecimiento sustentados en datos persistidos.
+- [ ] UML y documentación académica.
+- [ ] Conversión de un módulo Java a Rust y verificación de equivalencia.
+- [ ] Revisión integral de seguridad, calidad, pruebas e integración.
+
+## Registro de verificación
+
+Por cada etapa, anotar comandos ejecutados, resultado y limitaciones en `docs/PROGRESS.md`. No marcar elementos completos por haber escrito código solamente.

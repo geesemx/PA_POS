@@ -1,0 +1,43 @@
+# Decisiones técnicas
+
+## D-001 — Arquitectura MVC por capas
+
+- **Estado:** Aceptada como requisito del proyecto.
+- **Decisión:** Organizar la aplicación de escritorio en Model, View (FXML/CSS), Controller, Service, DAO y Util. Mantener SQL fuera de controladores y reglas de negocio fuera de FXML y DAO.
+- **Motivo:** Cumplir las restricciones académicas y permitir separar interfaz, reglas y persistencia.
+
+## D-002 — Persistencia JDBC relacional
+
+- **Estado:** Aceptada como requisito; motor pendiente.
+- **Decisión:** Usar JDBC, consultas parametrizadas y transacciones para operaciones críticas. Reutilizar obligatoriamente las clases de conexión del profesor si se encuentran disponibles; de lo contrario, aislar una integración provisional documentada.
+- **Motivo:** Cumplir requisitos y proteger la consistencia de las operaciones del POS.
+
+## D-003 — Alcance por etapas
+
+- **Estado:** Aceptada.
+- **Decisión:** Implementar solo la etapa indicada por cada prompt posterior y actualizar el progreso con evidencia verificable.
+- **Motivo:** Evitar adelantar módulos y conservar trazabilidad académica.
+
+## D-004 — Checkout actual sin base de código
+
+- **Estado:** Observación inicial.
+- **Decisión:** No tomar ni modificar otros proyectos cercanos como sustituto del checkout `BienestarPOS`; mantener el alcance en esta raíz.
+- **Motivo:** La carpeta asignada carece de fuentes y su `.git` está vacío. La implementación funcional necesita que el código base esté disponible aquí o que una etapa pida explícitamente crearlo.
+
+## D-005 — SQLite como base inicial
+
+- **Estado:** Aceptada para etapa 1.
+- **Decisión:** Usar SQLite con JDBC como base local y crear `app_user` y `app_setting` al arranque. Guardar la ruta por propiedad `bienestarpos.db.path` con valor predeterminado `data/bienestarpos.db`.
+- **Motivo:** La etapa solicita un motor inicial simple, persistente y relacional; no se encontraron dependencias de conexión del profesor.
+
+## D-006 — Sin usuario predeterminado
+
+- **Estado:** Aceptada provisionalmente.
+- **Decisión:** No insertar contraseñas o cuentas conocidas en instalaciones nuevas. El hash del login se valida con PBKDF2-HMAC-SHA256.
+- **Motivo:** Evitar credenciales compartidas o persistencia de contraseñas en texto plano. El alta segura inicial queda pendiente de definición/etapa.
+
+## D-007 — Validación JavaFX sin display
+
+- **Estado:** Limitación del entorno.
+- **Decisión:** Mantener pruebas headless de XML y recursos; la carga real de controles y ventana debe verificarse en escritorio con display accesible.
+- **Motivo:** JavaFX GTK no puede abrir el `DISPLAY=:0` en el entorno actual y no hay `xvfb-run` instalado.
