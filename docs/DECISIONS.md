@@ -77,3 +77,21 @@
 - **Estado:** Aceptada para etapa 4.
 - **Decisión:** Asociar cada movimiento con `app_user.id` activo de la sesión. En instalaciones sin usuarios, mostrar un flujo de alta de primer administrador con contraseña PBKDF2; no se crean credenciales conocidas por defecto.
 - **Motivo:** El historial necesita identificar una persona responsable y no puede atribuir cambios a una cuenta ficticia.
+
+## D-014 — Venta atómica e idempotente
+
+- **Estado:** Aceptada para etapa 5.
+- **Decisión:** Persistir venta, renglones, pago en efectivo, actualización de existencias y movimiento `SALE` dentro de una única transacción SQLite. Cada intento lleva una clave de idempotencia única; las ventas y sus detalles/pagos son inmutables.
+- **Motivo:** Un error no debe dejar cargos, ventas o existencias parcialmente registrados; reintentos tampoco deben cobrar dos veces.
+
+## D-015 — Política comercial de precios e impuestos
+
+- **Estado:** Aceptada provisionalmente para etapa 5.
+- **Decisión:** No se calcula impuesto en esta etapa. El precio de venta guardado en el catálogo se trata como el importe comercial cobrado al cliente; no se desglosa ni se adiciona impuesto. Se guarda `tax_mode=NONE` para hacer explícita la configuración inicial.
+- **Motivo:** El alcance no define reglas de impuestos y no se deben inferir obligaciones fiscales. Cualquier política futura requiere configuración y definición explícitas.
+
+## D-016 — Ticket imprimible exportado a HTML
+
+- **Estado:** Aceptada provisionalmente para etapa 5.
+- **Decisión:** Generar vista previa en texto y exportación HTML local con CSS de impresión para 80 mm; el usuario puede abrir e imprimir el archivo con el navegador del sistema.
+- **Motivo:** Ofrecer una salida verificable sin depender de impresoras o bibliotecas de impresión no disponibles en el entorno.

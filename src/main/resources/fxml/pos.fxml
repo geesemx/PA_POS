@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Priority?>
+<?import javafx.scene.layout.VBox?>
+<VBox fx:id="posRoot" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="mx.com.bienestarpos.controller.PosController" spacing="13" focusTraversable="true" styleClass="pos-root">
+    <HBox spacing="10" alignment="CENTER_LEFT" styleClass="pos-topbar">
+        <VBox spacing="3" HBox.hgrow="ALWAYS"><Label text="Caja rápida" styleClass="pos-title"/><Label text="Escanea un código o busca productos para agregarlos al carrito" styleClass="page-subtitle"/></VBox>
+        <Label text="F2 Buscar   ·   F4 Cobrar   ·   Supr Quitar   ·   Esc Cancelar" styleClass="shortcut-hint"/>
+        <Label fx:id="cashierLabel" text="Cajero" styleClass="status-pill"/>
+    </HBox>
+    <HBox spacing="14" VBox.vgrow="ALWAYS" styleClass="pos-columns">
+        <VBox spacing="10" HBox.hgrow="1" styleClass="pos-panel">
+            <HBox spacing="8" alignment="CENTER_LEFT"><Label text="Buscar" styleClass="panel-title"/><Label text="F2" styleClass="key-badge"/></HBox>
+            <TextField fx:id="searchField" promptText="Nombre, código interno o barcode…" styleClass="search-field"/>
+            <HBox spacing="8" alignment="CENTER_LEFT"><Label text="Escáner" styleClass="panel-title"/><Label text="USB teclado · Enter" styleClass="panel-subtitle"/></HBox>
+            <TextField fx:id="barcodeField" promptText="Escanea aquí el código de barras" onAction="#scanBarcode" styleClass="barcode-field"/>
+            <HBox alignment="CENTER_LEFT" spacing="8"><Label fx:id="scanFeedback" styleClass="scan-feedback"/></HBox>
+            <TableView fx:id="productTable" VBox.vgrow="ALWAYS" styleClass="data-table pos-products-table">
+                <columns><TableColumn fx:id="productCodeColumn" text="Código" prefWidth="95"/><TableColumn fx:id="productNameColumn" text="Producto" prefWidth="190"/><TableColumn fx:id="productPriceColumn" text="Precio" prefWidth="90"/><TableColumn fx:id="productStockColumn" text="Disponible" prefWidth="90"/></columns>
+                <placeholder><Label text="Busca o escanea un producto" styleClass="table-empty"/></placeholder>
+            </TableView>
+            <Button text="＋  Agregar producto seleccionado" onAction="#addSelectedProduct" maxWidth="Infinity" styleClass="primary-button"/>
+        </VBox>
+        <VBox spacing="10" HBox.hgrow="1.25" styleClass="pos-panel cart-panel">
+            <HBox alignment="CENTER_LEFT" spacing="8"><Label text="Carrito" styleClass="panel-title"/><Label fx:id="lineCountLabel" text="0 líneas" styleClass="result-count"/></HBox>
+            <TableView fx:id="cartTable" VBox.vgrow="ALWAYS" styleClass="data-table cart-table">
+                <columns><TableColumn fx:id="cartCodeColumn" text="Código" prefWidth="77"/><TableColumn fx:id="cartNameColumn" text="Producto" prefWidth="155"/><TableColumn fx:id="cartQuantityColumn" text="Cant." prefWidth="63"/><TableColumn fx:id="cartUnitPriceColumn" text="Precio" prefWidth="83"/><TableColumn fx:id="cartDiscountColumn" text="Desc." prefWidth="58"/><TableColumn fx:id="cartTotalColumn" text="Importe" prefWidth="89"/></columns>
+                <placeholder><VBox alignment="CENTER" spacing="7"><Label text="El carrito está vacío" styleClass="empty-state-title"/><Label text="Agrega productos desde la lista o el escáner." styleClass="empty-state-description"/></VBox></placeholder>
+            </TableView>
+            <HBox spacing="7" alignment="CENTER_LEFT">
+                <Button text="Cantidad" onAction="#editSelectedQuantity" styleClass="secondary-button"/>
+                <Button text="Descuento" onAction="#applyDiscount" styleClass="secondary-button"/>
+                <Button text="Quitar" onAction="#removeSelected" styleClass="danger-button"/>
+                <VBox HBox.hgrow="ALWAYS"/>
+            </HBox>
+            <VBox spacing="6" styleClass="sale-summary">
+                <HBox><Label text="Subtotal" styleClass="summary-label"/><VBox HBox.hgrow="ALWAYS"/><Label fx:id="subtotalLabel" text="$0.00" styleClass="summary-value"/></HBox>
+                <HBox><Label text="Descuentos" styleClass="summary-label"/><VBox HBox.hgrow="ALWAYS"/><Label fx:id="discountLabel" text="−$0.00" styleClass="summary-discount"/></HBox>
+                <HBox styleClass="total-row"><Label text="TOTAL" styleClass="grand-total-label"/><VBox HBox.hgrow="ALWAYS"/><Label fx:id="totalLabel" text="$0.00" styleClass="grand-total-value"/></HBox>
+            </VBox>
+            <HBox spacing="9">
+                <Button text="Cancelar venta" onAction="#cancelSale" maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="secondary-button cancel-sale-button"/>
+                <Button fx:id="finalizeButton" text="Cobrar en efectivo  ·  F4" onAction="#finalizeSale" defaultButton="true" maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="primary-button finalize-sale-button"/>
+            </HBox>
+        </VBox>
+    </HBox>
+    <padding><Insets top="1" right="1" bottom="1" left="1"/></padding>
+</VBox>

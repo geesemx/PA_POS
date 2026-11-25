@@ -10,6 +10,8 @@ La etapa 3 añade entidades de catálogo (`Product`, `Category`, `Subcategory`),
 
 La etapa 4 añade `InventoryItem`, `InventoryMovement` y `MovementType`, además del contrato `InventoryDao`, implementación SQLite y `InventoryService`. `SqliteInventoryDao` usa una transacción para leer el saldo, verificar usuario activo, actualizar el producto mediante comparación del saldo anterior e insertar el movimiento. Triggers prohíben editar o eliminar movimientos. `CurrentSession` conserva la identidad autenticada; si no hay usuarios, `FirstAdminController` permite establecer el primer administrador antes del login.
 
+La etapa 5 añade `ShoppingCart`, `SaleCartLine`, `SaleLineRequest`, `PricedSaleLine`, `SaleCommand`, `SaleReceipt` y modelos de pago. `PosController` conecta búsqueda/lector, carrito, cobro y vista previa con `SaleService`; `SaleCalculator` y `CashPaymentProcessor` aplican reglas monetarias y validación de efectivo. `SqliteSaleDao` registra venta, detalles, pago, descuento de existencias y movimiento `SALE` dentro de una transacción única. Una clave única de idempotencia evita duplicar una venta en reintentos. `ReceiptRenderer` prepara el ticket y `TicketExportService` lo exporta a HTML imprimible.
+
 ## Capas
 
 ```text
@@ -38,11 +40,13 @@ El controlador de login delega en `AuthenticationService`, que consulta `UserDao
 - Usar transacciones JDBC y rollback ante fallos en operaciones críticas (por ejemplo, registrar una venta y descontar inventario).
 - Conservar ventas y movimientos históricos; las correcciones deben quedar representadas mediante operaciones auditables.
 - Evitar duplicados y estados parciales mediante restricciones de base de datos y validaciones apropiadas, definidas al diseñar el esquema.
+- La versión inicial de POS no calcula impuestos: el precio de venta del catálogo se cobra como importe final comercial, sin desglose fiscal. La configuración `tax_mode=NONE` deja registrada esta política inicial.
+- La salida de ticket incluye vista previa en texto y HTML local con estilos de impresión; la impresión física se realiza desde un navegador y depende del entorno del usuario.
 - La conexión del profesor tiene prioridad si está disponible; cualquier adaptador provisional debe quedar aislado y documentado.
 
 ## Decisiones aún pendientes
 
-- Motor de base de datos, esquema y estrategia de migraciones.
+- Estrategia de migraciones del esquema SQLite.
 - Estructura exacta de paquetes y módulos Maven.
 - API de conexión proporcionada por el profesor.
 - Estrategia de almacenamiento de imágenes y reportes.

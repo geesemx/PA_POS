@@ -22,12 +22,14 @@ class FxmlResourcesTest {
         assertFxmlWellFormed("/fxml/products.fxml");
         assertFxmlWellFormed("/fxml/inventory.fxml");
         assertFxmlWellFormed("/fxml/first-admin.fxml");
+        assertFxmlWellFormed("/fxml/pos.fxml");
         assertControllerBindings("/fxml/login.fxml", "mx/com/bienestarpos/controller/LoginController.java");
         assertControllerBindings("/fxml/main-layout.fxml", "mx/com/bienestarpos/controller/MainLayoutController.java");
         assertControllerBindings("/fxml/dashboard.fxml", "mx/com/bienestarpos/controller/DashboardController.java");
         assertControllerBindings("/fxml/products.fxml", "mx/com/bienestarpos/controller/ProductCatalogController.java");
         assertControllerBindings("/fxml/inventory.fxml", "mx/com/bienestarpos/controller/InventoryController.java");
         assertControllerBindings("/fxml/first-admin.fxml", "mx/com/bienestarpos/controller/FirstAdminController.java");
+        assertControllerBindings("/fxml/pos.fxml", "mx/com/bienestarpos/controller/PosController.java");
         assertNotNull(getClass().getResource("/css/app.css"));
         assertNotNull(getClass().getResource("/images/product-placeholder.png"));
     }

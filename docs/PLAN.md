@@ -50,6 +50,19 @@ Este plan registra el alcance académico completo. Las tareas pasan a completada
 - [x] Ejecutar pruebas transaccionales y compilación.
 - [ ] Realizar QA visual JavaFX en un escritorio con display accesible.
 
+## Etapa 5 — Punto de venta
+
+- [x] Crear ventas, renglones y pagos con restricciones de unicidad e inmutabilidad.
+- [x] Buscar productos reales por nombre, código interno o código de barras y admitir escáner USB tipo teclado.
+- [x] Implementar carrito con líneas fusionadas, cantidades, descuentos y cálculos BigDecimal.
+- [x] Implementar cobro en efectivo, validación de pago y cálculo de cambio; dejar contrato extensible para otros métodos.
+- [x] Completar venta con transacción JDBC: venta, detalles, pago, stock y movimiento de inventario con rollback.
+- [x] Prevenir reintento duplicado mediante clave de idempotencia y proteger doble clic en la interfaz.
+- [x] Crear vista previa del ticket y exportación HTML imprimible.
+- [x] Implementar atajos de teclado F2, F4, Escape y Delete.
+- [x] Ejecutar pruebas de carrito, persistencia, idempotencia, rollback, existencias, cobro y recursos FXML.
+- [ ] Realizar QA visual JavaFX en escritorio con display accesible.
+
 ## Etapas funcionales — Pendientes de prompts específicos
 
 - [ ] Base MVC y navegación de escritorio.
@@ -57,8 +70,9 @@ Este plan registra el alcance académico completo. Las tareas pasan a completada
 - [ ] Dashboard administrativo.
 - [ ] Catálogo: productos, 20 categorías, subcategorías, búsqueda, imágenes y 400 productos.
 - [ ] Inventario, ajustes y movimientos con historial.
-- [ ] Punto de venta, carrito, lector/código de barras, cobro en efectivo y cambio.
-- [ ] Emisión y consulta de tickets, historial de ventas y prevención de duplicados.
+- [x] Punto de venta, carrito, lector/código de barras, cobro en efectivo y cambio.
+- [x] Emisión y vista previa de tickets, exportación HTML y prevención de duplicados.
+- [ ] Consulta de historial de ventas (etapa posterior).
 - [ ] Devoluciones con consistencia transaccional e historial.
 - [ ] Reportes con JasperReports y exportación PDF.
 - [ ] Análisis de ventas y recomendaciones de reabastecimiento sustentados en datos persistidos.

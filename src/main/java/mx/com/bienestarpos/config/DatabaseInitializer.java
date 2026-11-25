@@ -33,7 +33,7 @@ public final class DatabaseInitializer {
                         updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                     )
                     """);
-                statement.execute("INSERT INTO app_setting(setting_key, setting_value) VALUES ('schema_version', '3') ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value, updated_at=CURRENT_TIMESTAMP");
+                statement.execute("INSERT INTO app_setting(setting_key, setting_value) VALUES ('schema_version', '4') ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value, updated_at=CURRENT_TIMESTAMP");
                 statement.execute("""
                     CREATE TABLE IF NOT EXISTS category (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -99,6 +99,52 @@ public final class DatabaseInitializer {
                 statement.execute("CREATE INDEX IF NOT EXISTS idx_inventory_type_date ON inventory_movement(movement_type, occurred_at DESC)");
                 statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_inventory_movement_update BEFORE UPDATE ON inventory_movement BEGIN SELECT RAISE(ABORT, 'inventory movements are immutable'); END");
                 statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_inventory_movement_delete BEFORE DELETE ON inventory_movement BEGIN SELECT RAISE(ABORT, 'inventory movements cannot be deleted'); END");
+                statement.execute("INSERT INTO app_setting(setting_key, setting_value) VALUES ('tax_mode', 'NONE') ON CONFLICT(setting_key) DO NOTHING");
+                statement.execute("""
+                    CREATE TABLE IF NOT EXISTS sale (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        folio TEXT NOT NULL UNIQUE,
+                        idempotency_key TEXT NOT NULL UNIQUE,
+                        sold_at TEXT NOT NULL,
+                        cashier_user_id INTEGER NOT NULL REFERENCES app_user(id),
+                        subtotal NUMERIC NOT NULL CHECK(subtotal >= 0),
+                        discount_total NUMERIC NOT NULL CHECK(discount_total >= 0),
+                        total NUMERIC NOT NULL CHECK(total > 0),
+                        status TEXT NOT NULL CHECK(status IN ('COMPLETED'))
+                    )
+                    """);
+                statement.execute("""
+                    CREATE TABLE IF NOT EXISTS sale_line (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        sale_id INTEGER NOT NULL REFERENCES sale(id),
+                        product_id INTEGER NOT NULL REFERENCES product(id),
+                        product_code TEXT NOT NULL,
+                        product_name TEXT NOT NULL,
+                        quantity NUMERIC NOT NULL CHECK(quantity > 0),
+                        unit_price NUMERIC NOT NULL CHECK(unit_price > 0),
+                        discount_percent NUMERIC NOT NULL CHECK(discount_percent >= 0 AND discount_percent <= 100),
+                        subtotal NUMERIC NOT NULL CHECK(subtotal >= 0),
+                        discount_amount NUMERIC NOT NULL CHECK(discount_amount >= 0),
+                        total NUMERIC NOT NULL CHECK(total >= 0)
+                    )
+                    """);
+                statement.execute("""
+                    CREATE TABLE IF NOT EXISTS sale_payment (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        sale_id INTEGER NOT NULL REFERENCES sale(id),
+                        payment_method TEXT NOT NULL CHECK(payment_method IN ('CASH','CARD','TRANSFER')),
+                        amount_received NUMERIC NOT NULL CHECK(amount_received >= 0),
+                        change_amount NUMERIC NOT NULL CHECK(change_amount >= 0)
+                    )
+                    """);
+                statement.execute("CREATE INDEX IF NOT EXISTS idx_sale_sold_at ON sale(sold_at DESC)");
+                statement.execute("CREATE INDEX IF NOT EXISTS idx_sale_line_sale ON sale_line(sale_id)");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_sale_update BEFORE UPDATE ON sale BEGIN SELECT RAISE(ABORT, 'sales are immutable'); END");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_sale_delete BEFORE DELETE ON sale BEGIN SELECT RAISE(ABORT, 'sales cannot be deleted'); END");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_sale_line_update BEFORE UPDATE ON sale_line BEGIN SELECT RAISE(ABORT, 'sale lines are immutable'); END");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_sale_line_delete BEFORE DELETE ON sale_line BEGIN SELECT RAISE(ABORT, 'sale lines cannot be deleted'); END");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_sale_payment_update BEFORE UPDATE ON sale_payment BEGIN SELECT RAISE(ABORT, 'sale payments are immutable'); END");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_sale_payment_delete BEFORE DELETE ON sale_payment BEGIN SELECT RAISE(ABORT, 'sale payments cannot be deleted'); END");
                 try (var query = statement.executeQuery("PRAGMA quick_check")) {
                     if (!query.next() || !"ok".equalsIgnoreCase(query.getString(1))) {
                         throw new SQLException("SQLite quick_check detectó una base de datos inconsistente.");

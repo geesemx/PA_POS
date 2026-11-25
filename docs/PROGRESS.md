@@ -52,6 +52,18 @@
 - Verificación: `mvn package` — BUILD SUCCESS; 17 pruebas, 0 fallas/errores. Incluye entradas/salidas/ajustes, saldo anterior/posterior, sesión y usuario, rechazo de saldo negativo, filtros, triggers inmutables, alta de administrador, CRUD del catálogo e imágenes.
 - Pendiente: prueba visual de ventanas JavaFX debido a que el display del entorno no es accesible. POS y devoluciones aún no llaman los tipos de movimiento correspondientes; no se implementaron en esta etapa.
 
+## Etapa 5 — Punto de venta — 2026-11-24
+
+- Se añadió esquema versión 4 con ventas, renglones y pagos; claves únicas de folio/idempotencia, restricciones e inmutabilidad de registros.
+- POS conectado a productos reales: búsqueda por nombre/código/barcode, captura de lector USB tipo teclado, adición incremental al carrito y manejo de líneas únicas.
+- Carrito permite modificar cantidades, aplicar descuentos porcentuales y retirar productos; cálculos monetarios con `BigDecimal` y redondeo a dos decimales.
+- Checkout inicial solo en efectivo: requiere pago suficiente y calcula cambio. La interfaz bloquea doble envío; la clave idempotente también protege la persistencia de reintentos.
+- `SqliteSaleDao` valida producto/cajero/stock en transacción y confirma venta, detalle, pago, actualización de inventario y movimiento `SALE` en conjunto; el rollback se cubrió con fallo inducido en prueba.
+- Ticket con vista previa y exportación HTML local de 80 mm, escapado de contenido y estilos listos para imprimir desde un navegador.
+- Atajos: F2 búsqueda, F4 cobro, Escape cancelar/cerrar según contexto, Delete eliminar selección. Política de impuesto inicial: no se agrega ni desglosa; el precio de catálogo es el importe comercial, guardado como `tax_mode=NONE`, sin afirmar obligaciones fiscales.
+- Verificación: `mvn package` — BUILD SUCCESS; 24 pruebas ejecutadas, 0 fallas/errores. `git diff --check` sin errores. Incluye prueba de exportación/escape de ticket.
+- Pendiente: QA visual y carga de controles JavaFX en escritorio por limitación de display del entorno. La impresión física también depende del navegador/impresora del usuario.
+
 ## Etapas
 
 | Etapa | Estado | Evidencia / limitaciones |
@@ -61,7 +73,8 @@
 | Etapa 2: UX/UI y Dashboard | Implementada; QA visual pendiente | Navegación y estados pendientes conectados; datos vacíos hasta etapas de persistencia; `mvn test` pasa con 4 pruebas. |
 | Etapa 3: Gestión de productos | Implementada; QA visual pendiente | Persistencia, CRUD, búsqueda, categorías/subcategorías e imágenes probadas; 11 pruebas pasan. |
 | Etapa 4: Gestión de inventario | Implementada; QA visual pendiente | Transacciones, usuario responsable, reglas de saldo, historial, filtros y alertas cubiertos por pruebas; 17 pruebas pasan. |
+| Etapa 5: Punto de venta | Implementada; QA visual pendiente | Checkout transaccional, stock/movimiento, idempotencia, carrito y ticket cubiertos por pruebas; exportación HTML imprimible. |
 
 ## Próxima verificación
 
-Comandos documentados en `README.md`: `mvn test` y `mvn javafx:run`. Ejecutar el segundo en un escritorio con display accesible y resolver la provisión segura del usuario inicial antes de declarar verificado el inicio de sesión completo.
+Comandos documentados en `README.md`: `mvn test`, `mvn package` y `mvn javafx:run`. Ejecutar JavaFX en un escritorio con display accesible para validar visualmente login, POS y vista previa del ticket.

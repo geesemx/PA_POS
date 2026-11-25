@@ -89,7 +89,18 @@ public class MainLayoutController {
         }
     }
 
-    @FXML private void showPos() { showPending("Punto de venta", "La caja y el flujo de cobro se habilitarán en su etapa.", "pos"); }
+    @FXML private void showPos() {
+        try {
+            Node pos = FXMLLoader.load(getClass().getResource("/fxml/pos.fxml"));
+            pageTitle.setText("Punto de venta");
+            pageSubtitle.setText("Caja rápida · efectivo");
+            contentArea.getChildren().setAll(pos);
+            select("pos");
+        } catch (IOException | RuntimeException exception) {
+            GlobalExceptionHandler.show(contentArea.getScene().getWindow(), "No se pudo abrir la caja.", exception);
+        }
+    }
+
     @FXML private void showCategories() { showPending("Categorías", "La administración de categorías se habilitará en su etapa.", "categories"); }
     @FXML private void showSales() { showPending("Ventas", "El historial de ventas se habilitará en su etapa.", "sales"); }
     @FXML private void showReturns() { showPending("Devoluciones", "El flujo de devoluciones se habilitará en su etapa.", "returns"); }

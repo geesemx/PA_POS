@@ -1,0 +1,149 @@
+package mx.com.bienestarpos.dao.impl;
+
+import mx.com.bienestarpos.config.DatabaseConnection;
+import mx.com.bienestarpos.interfaces.SaleDao;
+import mx.com.bienestarpos.model.PaymentMethod;
+import mx.com.bienestarpos.model.PricedSaleLine;
+import mx.com.bienestarpos.model.SaleCommand;
+import mx.com.bienestarpos.model.SaleReceipt;
+
+import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public class SqliteSaleDao implements SaleDao {
+    @Override
+    public SaleReceipt completeSale(SaleCommand command) {
+        try (var connection = DatabaseConnection.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                Optional<SaleReceipt> duplicate = findByIdempotencyKey(connection, command.idempotencyKey());
+                if (duplicate.isPresent()) { connection.commit(); return duplicate.get(); }
+                verifyCashier(connection, command.cashierUserId());
+                String folio = "BPOS-" + command.soldAt().format(DateTimeFormatter.ofPattern("yyyyMMdd")) + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(java.util.Locale.ROOT);
+                long saleId = insertSale(connection, command, folio);
+                for (PricedSaleLine line : command.lines()) {
+                    StockBalance balance = readStock(connection, line);
+                    BigDecimal after = balance.stock().subtract(line.quantity());
+                    if (after.signum() < 0) throw new SQLException("Existencias insuficientes para " + line.productName() + ".");
+                    updateStock(connection, line, balance.stock(), after);
+                    insertSaleLine(connection, saleId, line);
+                    insertSaleMovement(connection, line, command, balance.stock(), after, folio);
+                }
+                insertPayment(connection, saleId, command);
+                connection.commit();
+                return loadReceipt(connection, saleId);
+            } catch (SQLException | RuntimeException exception) {
+                try { connection.rollback(); } catch (SQLException rollback) { exception.addSuppressed(rollback); }
+                throw exception;
+            }
+        } catch (SQLException exception) { throw failure("registrar venta; se revirtieron sus operaciones", exception); }
+    }
+
+    @Override public Optional<SaleReceipt> findByIdempotencyKey(String key) {
+        try (var connection = DatabaseConnection.getConnection()) { return findByIdempotencyKey(connection, key); }
+        catch (SQLException exception) { throw failure("consultar venta idempotente", exception); }
+    }
+
+    private Optional<SaleReceipt> findByIdempotencyKey(Connection connection, String key) throws SQLException {
+        try (var statement = connection.prepareStatement("SELECT id FROM sale WHERE idempotency_key=?")) {
+            statement.setString(1, key);
+            try (var result = statement.executeQuery()) { return result.next() ? Optional.of(loadReceipt(connection, result.getLong(1))) : Optional.empty(); }
+        }
+    }
+
+    private void verifyCashier(Connection connection, long userId) throws SQLException {
+        try (var statement = connection.prepareStatement("SELECT 1 FROM app_user WHERE id=? AND active=1")) {
+            statement.setLong(1, userId); try (var result = statement.executeQuery()) { if (!result.next()) throw new SQLException("El cajero responsable no existe o está inactivo."); }
+        }
+    }
+
+    private long insertSale(Connection c, SaleCommand cmd, String folio) throws SQLException {
+        String sql = "INSERT INTO sale(folio,idempotency_key,sold_at,cashier_user_id,subtotal,discount_total,total,status) VALUES(?,?,?,?,?,?,?,'COMPLETED')";
+        try (var statement = c.prepareStatement(sql)) {
+            statement.setString(1, folio); statement.setString(2, cmd.idempotencyKey()); statement.setString(3, cmd.soldAt().toString());
+            statement.setLong(4, cmd.cashierUserId()); statement.setBigDecimal(5, cmd.subtotal()); statement.setBigDecimal(6, cmd.discountTotal()); statement.setBigDecimal(7, cmd.total());
+            if (statement.executeUpdate() != 1) throw new SQLException("No se pudo guardar la venta.");
+        }
+        try (var statement = c.createStatement(); var result = statement.executeQuery("SELECT last_insert_rowid()")) {
+            if (!result.next()) throw new SQLException("No se obtuvo el ID de venta.");
+            return result.getLong(1);
+        }
+    }
+
+    private record StockBalance(BigDecimal stock) { }
+    private StockBalance readStock(Connection c, PricedSaleLine line) throws SQLException {
+        try (var statement = c.prepareStatement("SELECT stock,sale_price FROM product WHERE id=? AND active=1")) {
+            statement.setLong(1, line.productId());
+            try (var result = statement.executeQuery()) {
+                if (!result.next()) throw new SQLException("El producto " + line.productName() + " ya no está activo.");
+                BigDecimal currentPrice = new BigDecimal(result.getString("sale_price")).setScale(2, java.math.RoundingMode.HALF_UP);
+                if (currentPrice.compareTo(line.unitPrice()) != 0) throw new SQLException("El precio de " + line.productName() + " cambió. Actualiza el carrito antes de cobrar.");
+                return new StockBalance(new BigDecimal(result.getString("stock")));
+            }
+        }
+    }
+
+    private void updateStock(Connection c, PricedSaleLine line, BigDecimal before, BigDecimal after) throws SQLException {
+        try (var statement = c.prepareStatement("UPDATE product SET stock=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND active=1 AND stock=?")) {
+            statement.setBigDecimal(1, after); statement.setLong(2, line.productId()); statement.setBigDecimal(3, before);
+            if (statement.executeUpdate() != 1) throw new SQLException("Las existencias de " + line.productName() + " cambiaron durante el cobro.");
+        }
+    }
+
+    private void insertSaleLine(Connection c, long saleId, PricedSaleLine line) throws SQLException {
+        String sql = "INSERT INTO sale_line(sale_id,product_id,product_code,product_name,quantity,unit_price,discount_percent,subtotal,discount_amount,total) VALUES(?,?,?,?,?,?,?,?,?,?)";
+        try (var statement = c.prepareStatement(sql)) {
+            statement.setLong(1, saleId); statement.setLong(2, line.productId()); statement.setString(3, line.productCode()); statement.setString(4, line.productName());
+            statement.setBigDecimal(5, line.quantity()); statement.setBigDecimal(6, line.unitPrice()); statement.setBigDecimal(7, line.discountPercent());
+            statement.setBigDecimal(8, line.subtotal()); statement.setBigDecimal(9, line.discountAmount()); statement.setBigDecimal(10, line.total());
+            if (statement.executeUpdate() != 1) throw new SQLException("No se pudo guardar el detalle de venta.");
+        }
+    }
+
+    private void insertSaleMovement(Connection c, PricedSaleLine line, SaleCommand cmd, BigDecimal before, BigDecimal after, String folio) throws SQLException {
+        String sql = "INSERT INTO inventory_movement(product_id,movement_type,quantity,previous_stock,new_stock,user_id,reason,reference) VALUES(?,'SALE',?,?,?,?,'Venta POS',?)";
+        try (var statement = c.prepareStatement(sql)) {
+            statement.setLong(1, line.productId()); statement.setBigDecimal(2, line.quantity()); statement.setBigDecimal(3, before); statement.setBigDecimal(4, after);
+            statement.setLong(5, cmd.cashierUserId()); statement.setString(6, folio);
+            if (statement.executeUpdate() != 1) throw new SQLException("No se pudo crear el movimiento asociado a la venta.");
+        }
+    }
+
+    private void insertPayment(Connection c, long saleId, SaleCommand cmd) throws SQLException {
+        String sql = "INSERT INTO sale_payment(sale_id,payment_method,amount_received,change_amount) VALUES(?,?,?,?)";
+        try (var statement = c.prepareStatement(sql)) {
+            statement.setLong(1, saleId); statement.setString(2, cmd.paymentMethod().name()); statement.setBigDecimal(3, cmd.amountReceived()); statement.setBigDecimal(4, cmd.changeAmount());
+            if (statement.executeUpdate() != 1) throw new SQLException("No se pudo guardar el pago.");
+        }
+    }
+
+    private SaleReceipt loadReceipt(Connection c, long saleId) throws SQLException {
+        String sql = "SELECT s.*,u.username,u.display_name,p.payment_method,p.amount_received,p.change_amount FROM sale s JOIN app_user u ON u.id=s.cashier_user_id JOIN sale_payment p ON p.sale_id=s.id WHERE s.id=?";
+        String folio; java.time.LocalDateTime soldAt; String username; String displayName; BigDecimal subtotal; BigDecimal discount; BigDecimal total; PaymentMethod method; BigDecimal received; BigDecimal change;
+        try (var statement = c.prepareStatement(sql)) {
+            statement.setLong(1, saleId);
+            try (var rs = statement.executeQuery()) {
+                if (!rs.next()) throw new SQLException("No se pudo recuperar el comprobante de venta.");
+                folio = rs.getString("folio"); soldAt = java.time.LocalDateTime.parse(rs.getString("sold_at").replace(' ', 'T'));
+                username = rs.getString("username"); displayName = rs.getString("display_name");
+                subtotal = new BigDecimal(rs.getString("subtotal")); discount = new BigDecimal(rs.getString("discount_total")); total = new BigDecimal(rs.getString("total"));
+                method = PaymentMethod.valueOf(rs.getString("payment_method")); received = new BigDecimal(rs.getString("amount_received")); change = new BigDecimal(rs.getString("change_amount"));
+            }
+        }
+        List<PricedSaleLine> lines = new ArrayList<>();
+        try (var statement = c.prepareStatement("SELECT * FROM sale_line WHERE sale_id=? ORDER BY id")) {
+            statement.setLong(1, saleId);
+            try (var rs = statement.executeQuery()) { while (rs.next()) lines.add(new PricedSaleLine(rs.getLong("product_id"), rs.getString("product_code"), rs.getString("product_name"), new BigDecimal(rs.getString("quantity")), new BigDecimal(rs.getString("unit_price")), new BigDecimal(rs.getString("discount_percent")), new BigDecimal(rs.getString("subtotal")), new BigDecimal(rs.getString("discount_amount")), new BigDecimal(rs.getString("total")))); }
+        }
+        return new SaleReceipt(saleId, folio, soldAt, username, displayName, lines, subtotal, discount, total, method, received, change);
+    }
+
+    private IllegalStateException failure(String message, SQLException cause) { return new IllegalStateException(message + ": " + cause.getMessage(), cause); }
+}
