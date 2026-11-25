@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.chart.CategoryAxis?>
+<?import javafx.scene.chart.LineChart?>
+<?import javafx.scene.chart.NumberAxis?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="mx.com.bienestarpos.controller.DashboardController" spacing="16" styleClass="dashboard-root">
+    <HBox spacing="14" styleClass="stats-grid">
+        <VBox spacing="9" HBox.hgrow="ALWAYS" styleClass="stat-card">
+            <HBox alignment="CENTER_LEFT"><Label text="VENTAS DEL DÍA" styleClass="stat-label"/><Label text="₱" styleClass="stat-icon blue-icon"/></HBox>
+            <Label fx:id="todaySalesValue" text="—" styleClass="stat-value"/><Label text="Sin datos registrados" styleClass="stat-footnote"/>
+        </VBox>
+        <VBox spacing="9" HBox.hgrow="ALWAYS" styleClass="stat-card">
+            <HBox alignment="CENTER_LEFT"><Label text="NÚMERO DE VENTAS" styleClass="stat-label"/><Label text="#" styleClass="stat-icon green-icon"/></HBox>
+            <Label fx:id="saleCountValue" text="—" styleClass="stat-value"/><Label text="Sin datos registrados" styleClass="stat-footnote"/>
+        </VBox>
+        <VBox spacing="9" HBox.hgrow="ALWAYS" styleClass="stat-card">
+            <HBox alignment="CENTER_LEFT"><Label text="PRODUCTOS" styleClass="stat-label"/><Label text="□" styleClass="stat-icon violet-icon"/></HBox>
+            <Label fx:id="productCountValue" text="—" styleClass="stat-value"/><Label text="Catálogo pendiente" styleClass="stat-footnote"/>
+        </VBox>
+        <VBox spacing="9" HBox.hgrow="ALWAYS" styleClass="stat-card">
+            <HBox alignment="CENTER_LEFT"><Label text="BAJO STOCK" styleClass="stat-label"/><Label text="!" styleClass="stat-icon amber-icon"/></HBox>
+            <Label fx:id="lowStockValue" text="—" styleClass="stat-value"/><Label text="Inventario pendiente" styleClass="stat-footnote"/>
+        </VBox>
+        <VBox spacing="9" HBox.hgrow="ALWAYS" styleClass="stat-card">
+            <HBox alignment="CENTER_LEFT"><Label text="AGOTADOS" styleClass="stat-label"/><Label text="×" styleClass="stat-icon red-icon"/></HBox>
+            <Label fx:id="outOfStockValue" text="—" styleClass="stat-value"/><Label text="Inventario pendiente" styleClass="stat-footnote"/>
+        </VBox>
+    </HBox>
+    <HBox spacing="16" VBox.vgrow="ALWAYS">
+        <VBox spacing="12" HBox.hgrow="1" styleClass="panel-card">
+            <HBox alignment="CENTER_LEFT"><VBox spacing="3" HBox.hgrow="ALWAYS"><Label text="Ventas" styleClass="panel-title"/><Label text="Actividad de ventas" styleClass="panel-subtitle"/></VBox><Label text="HOY" styleClass="period-chip"/></HBox>
+            <StackPane VBox.vgrow="ALWAYS" minHeight="180" styleClass="chart-wrap">
+                <LineChart fx:id="salesChart" animated="false" legendVisible="false" createSymbols="true" horizontalGridLinesVisible="true" verticalGridLinesVisible="false" styleClass="sales-chart">
+                    <xAxis><CategoryAxis side="BOTTOM" animated="false"/></xAxis><yAxis><NumberAxis side="LEFT" animated="false" forceZeroInRange="true"/></yAxis>
+                </LineChart>
+                <Label fx:id="chartEmptyState" text="Aún no hay ventas para graficar" styleClass="chart-empty-state" mouseTransparent="true"/>
+            </StackPane>
+        </VBox>
+        <VBox spacing="12" prefWidth="350" styleClass="panel-card">
+            <VBox spacing="3"><Label text="Productos más vendidos" styleClass="panel-title"/><Label text="Por unidades vendidas" styleClass="panel-subtitle"/></VBox>
+            <TableView fx:id="topProductsTable" VBox.vgrow="ALWAYS" styleClass="data-table">
+                <columns><TableColumn text="Producto" prefWidth="205" userData="name"/><TableColumn text="Unid." prefWidth="75" userData="quantity"/></columns>
+                <placeholder><Label fx:id="topProductsEmpty" text="Aún no hay productos vendidos" styleClass="table-empty"/></placeholder>
+            </TableView>
+        </VBox>
+    </HBox>
+    <HBox spacing="16" VBox.vgrow="ALWAYS">
+        <VBox spacing="12" HBox.hgrow="1" styleClass="panel-card">
+            <VBox spacing="3"><Label text="Ventas recientes" styleClass="panel-title"/><Label text="Últimas operaciones registradas" styleClass="panel-subtitle"/></VBox>
+            <TableView fx:id="recentSalesTable" VBox.vgrow="ALWAYS" styleClass="data-table">
+                <columns><TableColumn text="Ticket" prefWidth="130" userData="ticket"/><TableColumn text="Hora" prefWidth="85" userData="time"/><TableColumn text="Total" prefWidth="105" userData="total"/></columns>
+                <placeholder><Label fx:id="recentSalesEmpty" text="Aún no hay ventas registradas" styleClass="table-empty"/></placeholder>
+            </TableView>
+        </VBox>
+        <VBox spacing="12" HBox.hgrow="1" styleClass="panel-card">
+            <VBox spacing="3"><Label text="Alertas de inventario" styleClass="panel-title"/><Label text="Productos que requieren atención" styleClass="panel-subtitle"/></VBox>
+            <TableView fx:id="inventoryAlertsTable" VBox.vgrow="ALWAYS" styleClass="data-table">
+                <columns><TableColumn text="Producto" prefWidth="190" userData="product"/><TableColumn text="Estado" prefWidth="145" userData="detail"/></columns>
+                <placeholder><Label fx:id="inventoryAlertsEmpty" text="No hay alertas disponibles" styleClass="table-empty"/></placeholder>
+            </TableView>
+        </VBox>
+    </HBox>
+</VBox>

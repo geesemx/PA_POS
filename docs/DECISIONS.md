@@ -41,3 +41,15 @@
 - **Estado:** Limitación del entorno.
 - **Decisión:** Mantener pruebas headless de XML y recursos; la carga real de controles y ventana debe verificarse en escritorio con display accesible.
 - **Motivo:** JavaFX GTK no puede abrir el `DISPLAY=:0` en el entorno actual y no hay `xvfb-run` instalado.
+
+## D-008 — Dashboard sin datos fabricados
+
+- **Estado:** Aceptada para etapa 2.
+- **Decisión:** `DashboardService` entrega un `DashboardSnapshot` vacío; el controlador muestra guiones y estados vacíos mientras no existan datos persistidos de catálogo, inventario y ventas.
+- **Motivo:** Las tablas de negocio aún no están implementadas y la interfaz no debe presentar números simulados como información real.
+
+## D-009 — Navegación explícita por etapas
+
+- **Estado:** Aceptada para etapa 2.
+- **Decisión:** Los once destinos solicitados tienen acciones conectadas; módulos futuros muestran una pantalla de estado pendiente identificada.
+- **Motivo:** Mantener un shell navegable sin sugerir funcionalidad que todavía no existe.

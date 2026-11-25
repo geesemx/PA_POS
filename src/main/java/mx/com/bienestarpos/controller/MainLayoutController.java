@@ -1,30 +1,94 @@
 package mx.com.bienestarpos.controller;
 
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
+import mx.com.bienestarpos.exception.GlobalExceptionHandler;
+import mx.com.bienestarpos.model.DashboardSnapshot;
+import mx.com.bienestarpos.service.DashboardService;
+import mx.com.bienestarpos.util.NavigationManager;
+
+import java.io.IOException;
+import java.util.Map;
 
 public class MainLayoutController {
     @FXML private StackPane contentArea;
     @FXML private Label pageTitle;
+    @FXML private Label pageSubtitle;
+    @FXML private Button dashboardButton;
+    @FXML private Button posButton;
+    @FXML private Button productsButton;
+    @FXML private Button categoriesButton;
+    @FXML private Button inventoryButton;
+    @FXML private Button salesButton;
+    @FXML private Button returnsButton;
+    @FXML private Button reportsButton;
+    @FXML private Button analyticsButton;
+    @FXML private Button usersButton;
+    @FXML private Button settingsButton;
+
+    private final DashboardService dashboardService = new DashboardService();
+    private Map<String, Button> navigationButtons;
+
+    @FXML
+    private void initialize() {
+        navigationButtons = Map.ofEntries(
+                Map.entry("dashboard", dashboardButton), Map.entry("pos", posButton),
+                Map.entry("products", productsButton), Map.entry("categories", categoriesButton),
+                Map.entry("inventory", inventoryButton), Map.entry("sales", salesButton),
+                Map.entry("returns", returnsButton), Map.entry("reports", reportsButton),
+                Map.entry("analytics", analyticsButton), Map.entry("users", usersButton),
+                Map.entry("settings", settingsButton));
+        showDashboard();
+    }
 
     @FXML private void showDashboard() {
-        pageTitle.setText("Resumen general");
-        contentArea.getChildren().setAll(new Label("Bienvenido a BienestarPOS.\nLa configuración inicial está lista para continuar por etapas."));
-        contentArea.getStyleClass().add("content-placeholder");
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/dashboard.fxml"));
+            Node dashboard = loader.load();
+            DashboardController controller = loader.getController();
+            controller.setSnapshot(dashboardService.loadSnapshot());
+            pageTitle.setText("Dashboard");
+            pageSubtitle.setText("Resumen operativo de tu tienda");
+            contentArea.getChildren().setAll(dashboard);
+            select("dashboard");
+        } catch (IOException | RuntimeException exception) {
+            GlobalExceptionHandler.show(contentArea.getScene().getWindow(), "No se pudo cargar el dashboard.", exception);
+        }
     }
 
-    @FXML private void showCatalogPlaceholder() { showPending("Catálogo"); }
-    @FXML private void showInventoryPlaceholder() { showPending("Inventario"); }
-    @FXML private void showSalesPlaceholder() { showPending("Ventas"); }
+    @FXML private void showPos() { showPending("Punto de venta", "La caja y el flujo de cobro se habilitarán en su etapa.", "pos"); }
+    @FXML private void showProducts() { showPending("Productos", "El catálogo se habilitará en su etapa.", "products"); }
+    @FXML private void showCategories() { showPending("Categorías", "La administración de categorías se habilitará en su etapa.", "categories"); }
+    @FXML private void showInventory() { showPending("Inventario", "El control de existencias se habilitará en su etapa.", "inventory"); }
+    @FXML private void showSales() { showPending("Ventas", "El historial de ventas se habilitará en su etapa.", "sales"); }
+    @FXML private void showReturns() { showPending("Devoluciones", "El flujo de devoluciones se habilitará en su etapa.", "returns"); }
+    @FXML private void showReports() { showPending("Reportes", "Los reportes se habilitarán en su etapa.", "reports"); }
+    @FXML private void showAnalytics() { showPending("Análisis inteligente", "El análisis se habilitará cuando existan datos de ventas persistidos.", "analytics"); }
+    @FXML private void showUsers() { showPending("Usuarios", "La administración de usuarios se habilitará en su etapa.", "users"); }
+    @FXML private void showSettings() { showPending("Configuración", "La configuración avanzada se habilitará en su etapa.", "settings"); }
 
-    private void showPending(String section) {
-        pageTitle.setText(section);
-        contentArea.getChildren().setAll(new Label(section + " se habilitará en su etapa correspondiente."));
-        contentArea.getStyleClass().add("content-placeholder");
+    private void showPending(String title, String message, String key) {
+        Label heading = new Label("Módulo pendiente");
+        heading.getStyleClass().add("empty-state-title");
+        Label description = new Label(message);
+        description.getStyleClass().add("empty-state-description");
+        javafx.scene.layout.VBox state = new javafx.scene.layout.VBox(10, heading, description);
+        state.getStyleClass().add("module-empty-state");
+        state.setMaxWidth(620);
+        pageTitle.setText(title);
+        pageSubtitle.setText("Sección del sistema");
+        contentArea.getChildren().setAll(state);
+        select(key);
     }
 
-    @FXML private void logout() throws java.io.IOException {
-        mx.com.bienestarpos.util.NavigationManager.showLogin();
+    private void select(String selectedKey) {
+        navigationButtons.forEach((key, button) -> button.getStyleClass().remove("nav-selected"));
+        navigationButtons.get(selectedKey).getStyleClass().add("nav-selected");
     }
+
+    @FXML private void logout() { NavigationManager.showLogin(); }
 }

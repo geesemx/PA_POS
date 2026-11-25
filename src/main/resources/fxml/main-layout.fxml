@@ -9,36 +9,41 @@
 <BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="mx.com.bienestarpos.controller.MainLayoutController" styleClass="app-shell">
     <left>
-        <VBox spacing="8" prefWidth="230" styleClass="sidebar">
-            <padding><Insets top="28" right="18" bottom="22" left="18"/></padding>
-            <Label text="BIENESTAR" styleClass="brand-mark sidebar-brand"/>
-            <Label text="TIENDA DE ABARROTES" styleClass="sidebar-caption"/>
+        <VBox spacing="5" prefWidth="246" styleClass="sidebar">
+            <padding><Insets top="25" right="15" bottom="18" left="15"/></padding>
+            <HBox spacing="10" alignment="CENTER_LEFT" styleClass="brand-row">
+                <Label text="B" styleClass="brand-icon"/>
+                <VBox spacing="2"><Label text="BIENESTAR" styleClass="brand-name"/><Label text="PUNTO DE VENTA" styleClass="sidebar-caption"/></VBox>
+            </HBox>
             <Label text="MENÚ PRINCIPAL" styleClass="menu-caption"/>
-            <Button text="⌂   Resumen" onAction="#showDashboard" maxWidth="Infinity" styleClass="nav-button nav-selected"/>
-            <Button text="▦   Catálogo" onAction="#showCatalogPlaceholder" maxWidth="Infinity" styleClass="nav-button"/>
-            <Button text="▤   Inventario" onAction="#showInventoryPlaceholder" maxWidth="Infinity" styleClass="nav-button"/>
-            <Button text="▣   Ventas" onAction="#showSalesPlaceholder" maxWidth="Infinity" styleClass="nav-button"/>
+            <Button fx:id="dashboardButton" text="▦   Dashboard" onAction="#showDashboard" maxWidth="Infinity" styleClass="nav-button nav-selected"/>
+            <Button fx:id="posButton" text="▣   Punto de venta" onAction="#showPos" maxWidth="Infinity" styleClass="nav-button"/>
+            <Button fx:id="productsButton" text="◫   Productos" onAction="#showProducts" maxWidth="Infinity" styleClass="nav-button"/>
+            <Button fx:id="categoriesButton" text="▤   Categorías" onAction="#showCategories" maxWidth="Infinity" styleClass="nav-button"/>
+            <Button fx:id="inventoryButton" text="▥   Inventario" onAction="#showInventory" maxWidth="Infinity" styleClass="nav-button"/>
+            <Button fx:id="salesButton" text="↗   Ventas" onAction="#showSales" maxWidth="Infinity" styleClass="nav-button"/>
+            <Button fx:id="returnsButton" text="↩   Devoluciones" onAction="#showReturns" maxWidth="Infinity" styleClass="nav-button"/>
+            <Button fx:id="reportsButton" text="▧   Reportes" onAction="#showReports" maxWidth="Infinity" styleClass="nav-button"/>
+            <Button fx:id="analyticsButton" text="⌁   Análisis inteligente" onAction="#showAnalytics" maxWidth="Infinity" styleClass="nav-button"/>
+            <Label text="ADMINISTRACIÓN" styleClass="menu-caption admin-caption"/>
+            <Button fx:id="usersButton" text="♙   Usuarios" onAction="#showUsers" maxWidth="Infinity" styleClass="nav-button"/>
+            <Button fx:id="settingsButton" text="⚙   Configuración" onAction="#showSettings" maxWidth="Infinity" styleClass="nav-button"/>
             <VBox VBox.vgrow="ALWAYS"/>
-            <Button text="↪   Cerrar sesión" onAction="#logout" maxWidth="Infinity" styleClass="nav-button logout-button"/>
+            <HBox spacing="10" alignment="CENTER_LEFT" styleClass="profile-card">
+                <Label text="A" styleClass="avatar"/>
+                <VBox spacing="2" HBox.hgrow="ALWAYS"><Label text="Sesión local" styleClass="profile-name"/><Label text="Acceso de aplicación" styleClass="profile-role"/></VBox>
+                <Button text="↪" onAction="#logout" styleClass="logout-icon" accessibleText="Cerrar sesión"/>
+            </HBox>
         </VBox>
     </left>
     <center>
         <VBox spacing="22" styleClass="main-content">
-            <padding><Insets top="30" right="36" bottom="36" left="36"/></padding>
-            <HBox alignment="CENTER_LEFT" styleClass="top-bar">
-                <VBox spacing="4" HBox.hgrow="ALWAYS">
-                    <Label fx:id="pageTitle" text="Resumen general" styleClass="page-title"/>
-                    <Label text="Control claro para el día a día de tu tienda" styleClass="muted-text"/>
-                </VBox>
-                <Label text="●  Sistema listo" styleClass="status-pill"/>
+            <padding><Insets top="25" right="30" bottom="30" left="30"/></padding>
+            <HBox alignment="CENTER_LEFT" spacing="20" styleClass="top-bar">
+                <VBox spacing="4" HBox.hgrow="ALWAYS"><Label fx:id="pageTitle" text="Dashboard" styleClass="page-title"/><Label fx:id="pageSubtitle" text="Resumen operativo de tu tienda" styleClass="page-subtitle"/></VBox>
+                <Label text="●  Sistema local" styleClass="status-pill"/>
             </HBox>
-            <HBox spacing="16" styleClass="metric-row">
-                <VBox spacing="8" HBox.hgrow="ALWAYS" styleClass="metric-card"><Label text="ESTADO DEL SISTEMA" styleClass="metric-label"/><Label text="En operación" styleClass="metric-value"/><Label text="Base local inicializada" styleClass="metric-note"/></VBox>
-                <VBox spacing="8" HBox.hgrow="ALWAYS" styleClass="metric-card"><Label text="PRÓXIMA ETAPA" styleClass="metric-label"/><Label text="Tu catálogo" styleClass="metric-value"/><Label text="Se agregará gradualmente" styleClass="metric-note"/></VBox>
-            </HBox>
-            <StackPane fx:id="contentArea" VBox.vgrow="ALWAYS" styleClass="content-panel">
-                <Label text="Bienvenido a BienestarPOS.\nLa configuración inicial está lista para continuar por etapas." styleClass="welcome-message"/>
-            </StackPane>
+            <StackPane fx:id="contentArea" VBox.vgrow="ALWAYS" styleClass="content-area"/>
         </VBox>
     </center>
 </BorderPane>

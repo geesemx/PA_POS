@@ -4,6 +4,8 @@
 
 La etapa 1 creó una aplicación Maven modular Java 21+ con JavaFX, FXML, SQLite JDBC y JUnit. La compilación y pruebas unitarias pasan. La carga gráfica de JavaFX no se pudo comprobar porque el display disponible no es accesible desde el proceso.
 
+La etapa 2 añade `DashboardSnapshot` como modelo de lectura y `DashboardService` como proveedor de estado del dashboard. `MainLayoutController` coordina navegación a vistas y estados pendientes; `DashboardController` formatea las métricas y presenta listas/gráfico sin inventar datos. El layout y dashboard se describen por FXML y comparten `css/app.css`.
+
 ## Capas
 
 ```text

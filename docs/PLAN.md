@@ -19,6 +19,15 @@ Este plan registra el alcance académico completo. Las tareas pasan a completada
 - [ ] Verificar carga real de controles JavaFX en display gráfico accesible.
 - [ ] Proveer alta inicial de una cuenta segura para permitir iniciar sesión.
 
+## Etapa 2 — Diseño UX/UI y Dashboard
+
+- [x] Rediseñar layout principal y sidebar con navegación para los once módulos solicitados.
+- [x] Mostrar estados pendientes para secciones aún no implementadas.
+- [x] Crear tarjetas de métricas, gráfico, tablas y alertas con estados vacíos reales.
+- [x] Centralizar estilos CSS y mantener vistas/controladores/servicio separados.
+- [x] Verificar compilación y coherencia de recursos/controladores.
+- [ ] Realizar QA visual de la aplicación en entorno gráfico accesible.
+
 ## Etapas funcionales — Pendientes de prompts específicos
 
 - [ ] Base MVC y navegación de escritorio.

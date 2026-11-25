@@ -21,12 +21,23 @@
 - La aplicación no crea usuario demo ni tiene todavía flujo de alta/inicialización de usuario; por ello el login no puede completarse hasta que se incorpore una cuenta por un mecanismo seguro en etapa posterior.
 - `.git` estaba vacío y el directorio no era reconocido como repositorio válido; se dejó pendiente inicializar Git dentro del workspace (no se importó historial externo).
 
+## Etapa 2 — Diseño UX/UI y Dashboard — 2026-11-24
+
+- Se rediseñó el layout principal con sidebar oscuro, encabezado contextual, perfil/sesión visual, estado local, navegación resaltada y estilo centralizado con la paleta azul/gris solicitada.
+- La navegación presenta Dashboard, Punto de venta, Productos, Categorías, Inventario, Ventas, Devoluciones, Reportes, Análisis inteligente, Usuarios y Configuración. Cada opción funciona; los módulos no implementados abren un estado claramente marcado como pendiente.
+- Se creó `dashboard.fxml` con tarjetas para ventas del día, número de ventas, productos, bajo stock y agotados; gráfico de ventas; tabla de productos más vendidos; ventas recientes y alertas.
+- El dashboard utiliza `DashboardService` y `DashboardSnapshot`; hoy devuelve valores no disponibles y listas vacías porque todavía no existen tablas de ventas/productos. No se muestran cifras ficticias.
+- Verificación: `mvn test` — BUILD SUCCESS; 4 pruebas, 0 fallas/errores. Incluye esquema SQLite, hash, estructura XML y coherencia estática de IDs/manejadores de controladores, más estado vacío del dashboard.
+- Límite visual: no se pudo abrir/cargar JavaFX en una ventana real debido al display inaccesible documentado en etapa 1; las vistas y recursos pasan verificación estructural, pero queda pendiente QA visual en escritorio.
+- Se mantiene el login/logout de etapa 1; no hay POS, devoluciones, catálogo, reportes ni analítica implementados.
+
 ## Etapas
 
 | Etapa | Estado | Evidencia / limitaciones |
 |---|---|---|
 | Base documental y contexto | Completada | Archivos de instrucciones y documentación creados; inspección de archivos realizada. |
 | Etapa 1: fundamentos JavaFX/Maven/JDBC/SQLite | Implementada; prueba visual pendiente | Compila y pasan 3 pruebas. Arranque gráfico no verificable por display no accesible; no existe alta de usuario inicial. |
+| Etapa 2: UX/UI y Dashboard | Implementada; QA visual pendiente | Navegación y estados pendientes conectados; datos vacíos hasta etapas de persistencia; `mvn test` pasa con 4 pruebas. |
 
 ## Próxima verificación
 
