@@ -33,7 +33,7 @@ public final class DatabaseInitializer {
                         updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                     )
                     """);
-                statement.execute("INSERT INTO app_setting(setting_key, setting_value) VALUES ('schema_version', '2') ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value, updated_at=CURRENT_TIMESTAMP");
+                statement.execute("INSERT INTO app_setting(setting_key, setting_value) VALUES ('schema_version', '3') ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value, updated_at=CURRENT_TIMESTAMP");
                 statement.execute("""
                     CREATE TABLE IF NOT EXISTS category (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -81,6 +81,24 @@ public final class DatabaseInitializer {
                 statement.execute("CREATE INDEX IF NOT EXISTS idx_product_name ON product(name COLLATE NOCASE)");
                 statement.execute("CREATE INDEX IF NOT EXISTS idx_product_barcode ON product(barcode COLLATE NOCASE)");
                 statement.execute("CREATE INDEX IF NOT EXISTS idx_product_category ON product(category_id, subcategory_id)");
+                statement.execute("""
+                    CREATE TABLE IF NOT EXISTS inventory_movement (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        product_id INTEGER NOT NULL REFERENCES product(id),
+                        movement_type TEXT NOT NULL CHECK(movement_type IN ('ENTRY','EXIT','ADJUSTMENT_INCREASE','ADJUSTMENT_DECREASE','SALE','RETURN')),
+                        quantity NUMERIC NOT NULL CHECK(quantity > 0),
+                        previous_stock NUMERIC NOT NULL CHECK(previous_stock >= 0),
+                        new_stock NUMERIC NOT NULL CHECK(new_stock >= 0),
+                        occurred_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        user_id INTEGER NOT NULL REFERENCES app_user(id),
+                        reason TEXT NOT NULL,
+                        reference TEXT NOT NULL DEFAULT ''
+                    )
+                    """);
+                statement.execute("CREATE INDEX IF NOT EXISTS idx_inventory_product_date ON inventory_movement(product_id, occurred_at DESC)");
+                statement.execute("CREATE INDEX IF NOT EXISTS idx_inventory_type_date ON inventory_movement(movement_type, occurred_at DESC)");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_inventory_movement_update BEFORE UPDATE ON inventory_movement BEGIN SELECT RAISE(ABORT, 'inventory movements are immutable'); END");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_inventory_movement_delete BEFORE DELETE ON inventory_movement BEGIN SELECT RAISE(ABORT, 'inventory movements cannot be deleted'); END");
                 try (var query = statement.executeQuery("PRAGMA quick_check")) {
                     if (!query.next() || !"ok".equalsIgnoreCase(query.getString(1))) {
                         throw new SQLException("SQLite quick_check detectó una base de datos inconsistente.");

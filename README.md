@@ -28,9 +28,11 @@ mvn javafx:run -Dbienestarpos.db.path=/ruta/a/bienestarpos.db
 
 El catálogo almacena imágenes en `data/images/products/`. Para reubicar la carpeta de datos completa puede configurarse `-Dbienestarpos.data.dir=/ruta/a/data`.
 
-La aplicación no crea usuarios predeterminados. La pantalla de inicio de sesión requiere una cuenta almacenada en `app_user`; por ahora no existe flujo de alta de usuarios, que corresponde a una etapa posterior. El hash de contraseña usa PBKDF2-HMAC-SHA256. No almacenes contraseñas en texto plano.
+En la primera ejecución, la aplicación pide crear el administrador inicial. No hay credenciales predeterminadas. La contraseña se guarda con PBKDF2-HMAC-SHA256. Las operaciones de inventario guardan el ID del usuario autenticado.
 
-Las pruebas validan el esquema SQLite, el hash de contraseña y la estructura XML/presencia de recursos FXML/CSS. La carga de controles JavaFX requiere un display; no pudo verificarse visualmente en el entorno de trabajo actual.
+El inventario permite entradas, salidas, ajustes positivos/negativos, consultas y filtros de movimientos. Una transacción actualiza el producto y registra el movimiento; las existencias no pueden quedar negativas. Los movimientos son inmutables y no se borran.
+
+Las pruebas validan el esquema SQLite, la persistencia transaccional de inventario, el hash de contraseña y la estructura XML/presencia de recursos FXML/CSS. La carga visual JavaFX requiere un display accesible.
 
 ## Conexión JDBC
 

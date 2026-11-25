@@ -17,7 +17,7 @@ Este plan registra el alcance académico completo. Las tareas pasan a completada
 - [x] Crear conexión JDBC SQLite aislada, inicialización de esquema de usuarios/configuración y errores de arranque/navegación.
 - [x] Configurar compilación Maven y pruebas de esquema, hash y recursos FXML.
 - [ ] Verificar carga real de controles JavaFX en display gráfico accesible.
-- [ ] Proveer alta inicial de una cuenta segura para permitir iniciar sesión.
+- [x] Proveer alta inicial de una cuenta segura para permitir iniciar sesión (implementada durante etapa 4 para atribución de movimientos).
 
 ## Etapa 2 — Diseño UX/UI y Dashboard
 
@@ -38,6 +38,17 @@ Este plan registra el alcance académico completo. Las tareas pasan a completada
 - [x] Conectar navegación e interfaz FXML de catálogo.
 - [x] Ejecutar pruebas JDBC/servicio/imagen y compilación.
 - [ ] Realizar QA visual de formularios JavaFX en escritorio con display accesible.
+
+## Etapa 4 — Gestión de inventario
+
+- [x] Consultar existencias con búsqueda, filtros y alertas de bajo stock/agotados.
+- [x] Registrar entradas, salidas y ajustes positivos/negativos con motivo, referencia y usuario responsable.
+- [x] Actualizar existencias y crear movimientos en la misma transacción JDBC.
+- [x] Conservar historial inmutable con filtros y consulta de detalle.
+- [x] Bloquear existencias negativas y modificaciones de stock desde el catálogo.
+- [x] Añadir configuración segura del primer administrador para habilitar sesión responsable.
+- [x] Ejecutar pruebas transaccionales y compilación.
+- [ ] Realizar QA visual JavaFX en un escritorio con display accesible.
 
 ## Etapas funcionales — Pendientes de prompts específicos
 

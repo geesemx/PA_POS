@@ -7,7 +7,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
 import mx.com.bienestarpos.exception.GlobalExceptionHandler;
-import mx.com.bienestarpos.model.DashboardSnapshot;
 import mx.com.bienestarpos.service.DashboardService;
 import mx.com.bienestarpos.util.NavigationManager;
 
@@ -18,6 +17,8 @@ public class MainLayoutController {
     @FXML private StackPane contentArea;
     @FXML private Label pageTitle;
     @FXML private Label pageSubtitle;
+    @FXML private Label sessionDisplayName;
+    @FXML private Label sessionRole;
     @FXML private Button dashboardButton;
     @FXML private Button posButton;
     @FXML private Button productsButton;
@@ -42,6 +43,10 @@ public class MainLayoutController {
                 Map.entry("returns", returnsButton), Map.entry("reports", reportsButton),
                 Map.entry("analytics", analyticsButton), Map.entry("users", usersButton),
                 Map.entry("settings", settingsButton));
+        mx.com.bienestarpos.util.CurrentSession.user().ifPresent(user -> {
+            sessionDisplayName.setText(user.displayName());
+            sessionRole.setText(user.role());
+        });
         showDashboard();
     }
 
@@ -72,9 +77,20 @@ public class MainLayoutController {
         }
     }
 
+    @FXML private void showInventory() {
+        try {
+            Node inventory = FXMLLoader.load(getClass().getResource("/fxml/inventory.fxml"));
+            pageTitle.setText("Inventario");
+            pageSubtitle.setText("Existencias, alertas y movimientos auditables");
+            contentArea.getChildren().setAll(inventory);
+            select("inventory");
+        } catch (IOException | RuntimeException exception) {
+            GlobalExceptionHandler.show(contentArea.getScene().getWindow(), "No se pudo cargar el inventario.", exception);
+        }
+    }
+
     @FXML private void showPos() { showPending("Punto de venta", "La caja y el flujo de cobro se habilitarán en su etapa.", "pos"); }
     @FXML private void showCategories() { showPending("Categorías", "La administración de categorías se habilitará en su etapa.", "categories"); }
-    @FXML private void showInventory() { showPending("Inventario", "El control de existencias se habilitará en su etapa.", "inventory"); }
     @FXML private void showSales() { showPending("Ventas", "El historial de ventas se habilitará en su etapa.", "sales"); }
     @FXML private void showReturns() { showPending("Devoluciones", "El flujo de devoluciones se habilitará en su etapa.", "returns"); }
     @FXML private void showReports() { showPending("Reportes", "Los reportes se habilitarán en su etapa.", "reports"); }
@@ -101,5 +117,5 @@ public class MainLayoutController {
         navigationButtons.get(selectedKey).getStyleClass().add("nav-selected");
     }
 
-    @FXML private void logout() { NavigationManager.showLogin(); }
+    @FXML private void logout() { mx.com.bienestarpos.util.CurrentSession.clear(); NavigationManager.showLogin(); }
 }

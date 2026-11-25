@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.VBox?>
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="mx.com.bienestarpos.controller.FirstAdminController" alignment="CENTER" spacing="14" styleClass="login-root">
+    <padding><Insets top="38" right="42" bottom="38" left="42"/></padding>
+    <Label text="BIENESTAR" styleClass="brand-mark"/>
+    <Label text="Configura tu administrador" styleClass="login-title"/>
+    <Label text="Esta configuración aparece solo cuando aún no hay usuarios." wrapText="true" styleClass="muted-text"/>
+    <VBox spacing="8" styleClass="form-card">
+        <Label text="Nombre visible" styleClass="field-label"/><TextField fx:id="displayNameField" promptText="Tu nombre" styleClass="input-field"/>
+        <Label text="Usuario" styleClass="field-label"/><TextField fx:id="usernameField" promptText="3–40 caracteres" styleClass="input-field"/>
+        <Label text="Contraseña" styleClass="field-label"/><PasswordField fx:id="passwordField" promptText="Mínimo 10 caracteres" styleClass="input-field"/>
+        <Label text="Confirma la contraseña" styleClass="field-label"/><PasswordField fx:id="confirmPasswordField" promptText="Repite la contraseña" styleClass="input-field"/>
+        <Label fx:id="feedbackLabel" wrapText="true" styleClass="error-text"/>
+        <Button text="Crear administrador" onAction="#createAdmin" defaultButton="true" maxWidth="Infinity" styleClass="primary-button"/>
+    </VBox>
+    <Label text="La contraseña se guarda con hash seguro." styleClass="footer-text"/>
+</VBox>

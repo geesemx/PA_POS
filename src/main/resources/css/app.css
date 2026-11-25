@@ -109,3 +109,18 @@
 .detail-row { -fx-padding: 6px 0; -fx-border-color: transparent transparent #EEF2F6 transparent; }
 .detail-key { -fx-min-width: 125px; -fx-text-fill: #64748B; -fx-font-size: 10px; -fx-font-weight: 650; }
 .detail-value { -fx-text-fill: #1E293B; -fx-font-size: 10px; }
+.inventory-root { -fx-background-color: transparent; }
+.inventory-metrics { -fx-fill-height: true; }
+.inventory-metric { -fx-background-color: white; -fx-background-radius: 10px; -fx-border-color: #E7ECF3; -fx-border-radius: 10px; -fx-padding: 12px 15px; }
+.inventory-metric .stat-value, .metric-green, .metric-amber, .metric-red { -fx-font-size: 22px; -fx-font-weight: 750; }
+.metric-green { -fx-text-fill: #16A34A; }
+.metric-amber { -fx-text-fill: #C77D0A; }
+.metric-red { -fx-text-fill: #DC2626; }
+.inventory-tabs { -fx-background-color: transparent; -fx-tab-min-height: 34px; -fx-tab-max-height: 34px; }
+.inventory-tabs > .tab-header-area > .headers-region > .tab { -fx-background-color: transparent; -fx-padding: 5px 15px; }
+.inventory-tabs > .tab-header-area > .headers-region > .tab:selected { -fx-background-color: white; -fx-border-color: #2563EB transparent white transparent; -fx-border-width: 2px 0 0 0; }
+.inventory-tabs > .tab-header-area > .headers-region > .tab .tab-label { -fx-text-fill: #64748B; -fx-font-size: 10px; -fx-font-weight: 650; }
+.inventory-tabs > .tab-header-area > .headers-region > .tab:selected .tab-label { -fx-text-fill: #2563EB; }
+.inventory-tabs > .tab-content-area { -fx-background-color: white; -fx-background-radius: 0 0 10px 10px; -fx-border-color: #E7ECF3; -fx-border-radius: 0 0 10px 10px; }
+.inventory-tab-content { -fx-padding: 15px; -fx-background-color: white; }
+.movement-form { -fx-padding: 8px 12px; }

@@ -15,4 +15,13 @@ public class AuthenticationService {
         if (!userDao.passwordMatches(normalized, password)) return Optional.empty();
         return userDao.findActiveByUsername(normalized);
     }
+
+    public boolean hasAnyUsers() { return userDao.hasAnyUsers(); }
+
+    public User createFirstAdmin(String username, String displayName, char[] password) {
+        if (username == null || !username.matches("[A-Za-z0-9._-]{3,40}")) throw new IllegalArgumentException("El usuario debe tener de 3 a 40 caracteres: letras, números, punto, guion o guion bajo.");
+        if (displayName == null || displayName.isBlank() || displayName.trim().length() > 80) throw new IllegalArgumentException("Escribe un nombre visible de hasta 80 caracteres.");
+        if (password == null || password.length < 10 || password.length > 128) throw new IllegalArgumentException("La contraseña debe tener entre 10 y 128 caracteres.");
+        return userDao.createFirstAdmin(username, displayName, password);
+    }
 }

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="mx.com.bienestarpos.controller.InventoryController" spacing="13" styleClass="inventory-root">
+    <HBox spacing="12" styleClass="inventory-metrics">
+        <VBox spacing="5" HBox.hgrow="ALWAYS" styleClass="inventory-metric"><Label text="PRODUCTOS ACTIVOS" styleClass="stat-label"/><Label fx:id="activeProductsValue" text="0" styleClass="stat-value"/></VBox>
+        <VBox spacing="5" HBox.hgrow="ALWAYS" styleClass="inventory-metric"><Label text="DISPONIBLES" styleClass="stat-label"/><Label fx:id="availableValue" text="0" styleClass="metric-green"/></VBox>
+        <VBox spacing="5" HBox.hgrow="ALWAYS" styleClass="inventory-metric"><Label text="BAJO STOCK" styleClass="stat-label"/><Label fx:id="lowStockValue" text="0" styleClass="metric-amber"/></VBox>
+        <VBox spacing="5" HBox.hgrow="ALWAYS" styleClass="inventory-metric"><Label text="AGOTADOS" styleClass="stat-label"/><Label fx:id="outOfStockValue" text="0" styleClass="metric-red"/></VBox>
+    </HBox>
+    <TabPane VBox.vgrow="ALWAYS" styleClass="inventory-tabs">
+        <tabs>
+            <Tab text="Existencias" closable="false">
+                <VBox spacing="11" styleClass="inventory-tab-content">
+                    <HBox spacing="9" alignment="CENTER_LEFT">
+                        <TextField fx:id="stockSearchField" promptText="Buscar producto, código o barcode…" HBox.hgrow="ALWAYS" styleClass="search-field"/>
+                        <ComboBox fx:id="stockStatusFilter" promptText="Todos los estados" prefWidth="165" styleClass="filter-control"/>
+                        <Button text="Actualizar" onAction="#refreshStock" styleClass="secondary-button"/>
+                    </HBox>
+                    <HBox spacing="8" alignment="CENTER_LEFT">
+                        <Button text="＋ Entrada" onAction="#registerEntry" styleClass="primary-button"/>
+                        <Button text="− Salida" onAction="#registerExit" styleClass="secondary-button"/>
+                        <Button text="± Ajuste positivo" onAction="#registerIncrease" styleClass="secondary-button"/>
+                        <Button text="± Ajuste negativo" onAction="#registerDecrease" styleClass="secondary-button"/>
+                        <VBox HBox.hgrow="ALWAYS"/><Label fx:id="stockMessage" styleClass="error-text"/>
+                    </HBox>
+                    <TableView fx:id="stockTable" VBox.vgrow="ALWAYS" styleClass="data-table inventory-table">
+                        <columns>
+                            <TableColumn fx:id="stockCodeColumn" text="Código" prefWidth="100"/>
+                            <TableColumn fx:id="stockNameColumn" text="Producto" prefWidth="200"/>
+                            <TableColumn fx:id="stockCategoryColumn" text="Categoría" prefWidth="145"/>
+                            <TableColumn fx:id="stockAmountColumn" text="Existencias" prefWidth="125"/>
+                            <TableColumn fx:id="minimumColumn" text="Mínimo" prefWidth="95"/>
+                            <TableColumn fx:id="stockStateColumn" text="Estado" prefWidth="115"/>
+                        </columns>
+                        <placeholder><Label text="No hay productos activos en el catálogo." styleClass="table-empty"/></placeholder>
+                    </TableView>
+                </VBox>
+            </Tab>
+            <Tab text="Historial de movimientos" closable="false">
+                <VBox spacing="11" styleClass="inventory-tab-content">
+                    <HBox spacing="9" alignment="CENTER_LEFT">
+                        <TextField fx:id="historySearchField" promptText="Buscar producto, motivo, referencia o usuario…" HBox.hgrow="ALWAYS" styleClass="search-field"/>
+                        <ComboBox fx:id="movementTypeFilter" promptText="Todos los movimientos" prefWidth="190" styleClass="filter-control"/>
+                        <Button text="Actualizar" onAction="#refreshHistory" styleClass="secondary-button"/>
+                    </HBox>
+                    <HBox alignment="CENTER_LEFT"><Label fx:id="historyMessage" styleClass="error-text"/><VBox HBox.hgrow="ALWAYS"/><Button text="Ver detalles" onAction="#showMovementDetails" styleClass="secondary-button"/></HBox>
+                    <TableView fx:id="movementTable" VBox.vgrow="ALWAYS" styleClass="data-table inventory-table">
+                        <columns>
+                            <TableColumn fx:id="movementDateColumn" text="Fecha" prefWidth="145"/>
+                            <TableColumn fx:id="movementProductColumn" text="Producto" prefWidth="165"/>
+                            <TableColumn fx:id="movementTypeColumn" text="Tipo" prefWidth="130"/>
+                            <TableColumn fx:id="movementQuantityColumn" text="Cantidad" prefWidth="90"/>
+                            <TableColumn fx:id="movementPreviousColumn" text="Anterior" prefWidth="90"/>
+                            <TableColumn fx:id="movementNewColumn" text="Posterior" prefWidth="90"/>
+                            <TableColumn fx:id="movementUserColumn" text="Responsable" prefWidth="135"/>
+                        </columns>
+                        <placeholder><Label text="Aún no hay movimientos registrados." styleClass="table-empty"/></placeholder>
+                    </TableView>
+                </VBox>
+            </Tab>
+        </tabs>
+    </TabPane>
+    <padding><Insets top="1" right="1" bottom="1" left="1"/></padding>
+</VBox>

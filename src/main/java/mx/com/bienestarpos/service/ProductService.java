@@ -22,6 +22,16 @@ public class ProductService {
 
     public Product save(Product product) {
         validate(product);
+        if (product.id() == null && product.stock().compareTo(BigDecimal.ZERO) != 0) {
+            throw new ProductValidationException("Las existencias iniciales se registran desde Inventario para conservar su historial.");
+        }
+        if (product.id() != null) {
+            Product existing = dao.findProduct(product.id()).filter(Product::active)
+                    .orElseThrow(() -> new ProductValidationException("El producto no existe o está inactivo."));
+            if (existing.stock().compareTo(product.stock()) != 0) {
+                throw new ProductValidationException("Las existencias solo pueden modificarse desde Inventario.");
+            }
+        }
         return dao.saveProduct(product);
     }
 

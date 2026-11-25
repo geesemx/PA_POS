@@ -21,6 +21,7 @@ public class LoginController {
         try {
             var user = authenticationService.authenticate(usernameField.getText(), password);
             if (user.isPresent()) {
+                mx.com.bienestarpos.util.CurrentSession.start(user.get());
                 passwordField.clear();
                 NavigationManager.showHome();
             } else {

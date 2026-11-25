@@ -87,6 +87,6 @@ class ProductServiceTest {
     private Product product(Long id, String code, String barcode, String name, Long subcategoryId, String purchase, String sale) {
         return new Product(id, code, barcode, name, "Descripción", category.id(), category.name(), subcategoryId,
                 subcategoryId == null ? null : subcategory.name(), new BigDecimal(purchase), new BigDecimal(sale),
-                new BigDecimal("8"), new BigDecimal("2"), "Pieza", null, true, null, null);
+                BigDecimal.ZERO, new BigDecimal("2"), "Pieza", null, true, null, null);
     }
 }

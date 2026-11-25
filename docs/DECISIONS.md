@@ -65,3 +65,15 @@
 - **Estado:** Aceptada para etapa 3.
 - **Decisión:** Copiar imágenes aceptadas a `data/images/products` con nombre UUID y guardar ruta relativa a la raíz de datos; limitar tamaño a 8 MB y validar extensión/firma.
 - **Motivo:** Evitar guardar rutas de selección arbitrarias, nombres con colisiones o contenido que no coincida con la extensión.
+
+## D-012 — Política de stock no negativo e historial inmutable
+
+- **Estado:** Aceptada para etapa 4.
+- **Decisión:** Toda entrada, salida o ajuste calcula el saldo nuevo y actualiza `product.stock` junto con un registro en `inventory_movement`, en una transacción JDBC con comparación del saldo anterior. Se rechazan resultados negativos. No se permiten UPDATE ni DELETE del historial.
+- **Motivo:** Evitar saldos inconsistentes y conservar auditoría verificable. Las ventas y devoluciones quedan representadas como tipos reservados para su integración en etapas posteriores.
+
+## D-013 — Atribución a sesión autenticada
+
+- **Estado:** Aceptada para etapa 4.
+- **Decisión:** Asociar cada movimiento con `app_user.id` activo de la sesión. En instalaciones sin usuarios, mostrar un flujo de alta de primer administrador con contraseña PBKDF2; no se crean credenciales conocidas por defecto.
+- **Motivo:** El historial necesita identificar una persona responsable y no puede atribuir cambios a una cuenta ficticia.

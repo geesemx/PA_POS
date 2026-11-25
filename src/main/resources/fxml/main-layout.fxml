@@ -31,7 +31,7 @@
             <VBox VBox.vgrow="ALWAYS"/>
             <HBox spacing="10" alignment="CENTER_LEFT" styleClass="profile-card">
                 <Label text="A" styleClass="avatar"/>
-                <VBox spacing="2" HBox.hgrow="ALWAYS"><Label text="Sesión local" styleClass="profile-name"/><Label text="Acceso de aplicación" styleClass="profile-role"/></VBox>
+                <VBox spacing="2" HBox.hgrow="ALWAYS"><Label fx:id="sessionDisplayName" text="Sesión" styleClass="profile-name"/><Label fx:id="sessionRole" text="Usuario" styleClass="profile-role"/></VBox>
                 <Button text="↪" onAction="#logout" styleClass="logout-icon" accessibleText="Cerrar sesión"/>
             </HBox>
         </VBox>

@@ -115,6 +115,7 @@ public class ProductCatalogController {
         TextField purchase = field(current == null ? "0.00" : current.purchasePrice().toPlainString());
         TextField sale = field(current == null ? "0.00" : current.salePrice().toPlainString());
         TextField stock = field(current == null ? "0" : current.stock().toPlainString());
+        stock.setEditable(false);
         TextField minimum = field(current == null ? "0" : current.minimumStock().toPlainString());
         ComboBox<String> unit = new ComboBox<>(FXCollections.observableArrayList("Pieza", "Kilogramo", "Gramo", "Litro", "Mililitro", "Paquete", "Caja", "Botella", "Lata")); unit.setPromptText("Unidad"); unit.setMaxWidth(Double.MAX_VALUE);
         if (current != null) { category.getSelectionModel().select(findCategory(current.categoryId())); unit.setValue(current.unit()); }
@@ -140,6 +141,7 @@ public class ProductCatalogController {
                 "Precio de venta *", sale, "Existencias", stock,
                 "Stock mínimo *", minimum, "Unidad *", unit);
         form.getChildren().addAll(label("Descripción"), description, label("Imagen del producto"), imageRow);
+        form.getChildren().add(new Label("Las existencias se modifican desde Inventario para conservar el historial."));
         ScrollPane scroll = new ScrollPane(form); scroll.setFitToWidth(true); scroll.setPrefViewportHeight(490); scroll.getStyleClass().add("form-scroll");
         dialog.getDialogPane().setContent(scroll); dialog.getDialogPane().setPrefWidth(660);
         Button saveButton = (Button) dialog.getDialogPane().lookupButton(saveType); saveButton.setDisable(true);
@@ -171,8 +173,12 @@ public class ProductCatalogController {
     }
 
     private Product buildProduct(Product current, TextField code, TextField barcode, TextField name, TextArea description, ComboBox<Category> category, ComboBox<Subcategory> subcategory, TextField purchase, TextField sale, TextField stock, TextField minimum, ComboBox<String> unit, Path selectedImage, boolean imageChanged, String oldImage) {
+        BigDecimal purchasePrice = decimal(purchase.getText(), "precio de compra");
+        BigDecimal salePrice = decimal(sale.getText(), "precio de venta");
+        BigDecimal stockAmount = decimal(stock.getText().isBlank() ? "0" : stock.getText(), "existencias");
+        BigDecimal minimumStock = decimal(minimum.getText(), "stock mínimo");
         String imagePath = imageChanged && selectedImage != null ? storeImage(selectedImage) : oldImage;
-        return new Product(current == null ? null : current.id(), code.getText(), blankToNull(barcode.getText()), name.getText(), description.getText(), category.getValue().id(), category.getValue().name(), subcategory.getValue() == null ? null : subcategory.getValue().id(), subcategory.getValue() == null ? null : subcategory.getValue().name(), decimal(purchase.getText(), "precio de compra"), decimal(sale.getText(), "precio de venta"), decimal(stock.getText().isBlank() ? "0" : stock.getText(), "existencias"), decimal(minimum.getText(), "stock mínimo"), unit.getValue(), imagePath, true, current == null ? null : current.createdAt(), null);
+        return new Product(current == null ? null : current.id(), code.getText(), blankToNull(barcode.getText()), name.getText(), description.getText(), category.getValue().id(), category.getValue().name(), subcategory.getValue() == null ? null : subcategory.getValue().id(), subcategory.getValue() == null ? null : subcategory.getValue().name(), purchasePrice, salePrice, stockAmount, minimumStock, unit.getValue(), imagePath, true, current == null ? null : current.createdAt(), null);
     }
 
     private String storeImage(Path image) {

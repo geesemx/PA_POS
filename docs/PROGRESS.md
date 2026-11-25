@@ -41,14 +41,26 @@
 - Verificación: `mvn test` — BUILD SUCCESS; 11 pruebas, 0 fallas/errores. Pruebas de integración JDBC en DB temporal cubren CRUD, búsqueda, unicidad, categorías/subcategorías, baja lógica, validación y almacenamiento de imágenes.
 - Pendiente: QA visual real de FXML/diálogos porque el entorno gráfico continúa sin display accesible. No se implementaron POS, devoluciones, reportes, inventario como módulo ni analítica.
 
+## Etapa 4 — Gestión de inventario — 2026-11-24
+
+- Se añadió `inventory_movement` con tipo, producto, cantidad, saldo anterior/posterior, fecha, usuario, motivo y referencia; el esquema llegó a versión 3.
+- Se implementaron tipos Entrada, Salida, Ajuste positivo, Ajuste negativo, Venta y Devolución. Los dos últimos quedan disponibles para integración posterior; la UI de esta etapa registra entradas/salidas/ajustes.
+- `InventoryService` valida cantidades positivas, precisión, motivo, referencia y usuario. `SqliteInventoryDao` actualiza stock e inserta el movimiento en la misma transacción JDBC con comparación del saldo anterior; no permite saldo negativo. Triggers bloquean UPDATE/DELETE del historial.
+- El catálogo ya no permite modificar stock directamente: nuevos productos inician en cero y cambios de existencias deben quedar registrados desde Inventario.
+- Se conectó Inventario del sidebar con dashboard de existencias, conteos de disponibles/bajo stock/agotados, búsqueda, filtro de estado, tabla de stock, formularios de movimientos, filtros de historial y detalle.
+- El login ahora conserva `CurrentSession`. Para bases sin usuarios, la primera ejecución ofrece crear el administrador inicial con hash PBKDF2; no existen credenciales predeterminadas. Cada movimiento valida y guarda un usuario activo.
+- Verificación: `mvn package` — BUILD SUCCESS; 17 pruebas, 0 fallas/errores. Incluye entradas/salidas/ajustes, saldo anterior/posterior, sesión y usuario, rechazo de saldo negativo, filtros, triggers inmutables, alta de administrador, CRUD del catálogo e imágenes.
+- Pendiente: prueba visual de ventanas JavaFX debido a que el display del entorno no es accesible. POS y devoluciones aún no llaman los tipos de movimiento correspondientes; no se implementaron en esta etapa.
+
 ## Etapas
 
 | Etapa | Estado | Evidencia / limitaciones |
 |---|---|---|
 | Base documental y contexto | Completada | Archivos de instrucciones y documentación creados; inspección de archivos realizada. |
-| Etapa 1: fundamentos JavaFX/Maven/JDBC/SQLite | Implementada; prueba visual pendiente | Compila y pasan 3 pruebas. Arranque gráfico no verificable por display no accesible; no existe alta de usuario inicial. |
+| Etapa 1: fundamentos JavaFX/Maven/JDBC/SQLite | Implementada; prueba visual pendiente | Compila y pasan pruebas. El alta segura inicial de administrador se añadió en etapa 4; QA de ventana pendiente por display no accesible. |
 | Etapa 2: UX/UI y Dashboard | Implementada; QA visual pendiente | Navegación y estados pendientes conectados; datos vacíos hasta etapas de persistencia; `mvn test` pasa con 4 pruebas. |
 | Etapa 3: Gestión de productos | Implementada; QA visual pendiente | Persistencia, CRUD, búsqueda, categorías/subcategorías e imágenes probadas; 11 pruebas pasan. |
+| Etapa 4: Gestión de inventario | Implementada; QA visual pendiente | Transacciones, usuario responsable, reglas de saldo, historial, filtros y alertas cubiertos por pruebas; 17 pruebas pasan. |
 
 ## Próxima verificación
 

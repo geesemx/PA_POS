@@ -3,7 +3,9 @@ package mx.com.bienestarpos;
 import javafx.application.Application;
 import javafx.stage.Stage;
 import mx.com.bienestarpos.config.DatabaseInitializer;
+import mx.com.bienestarpos.dao.impl.SqliteUserDao;
 import mx.com.bienestarpos.exception.ApplicationStartupException;
+import mx.com.bienestarpos.service.AuthenticationService;
 import mx.com.bienestarpos.util.NavigationManager;
 
 public class Main extends Application {
@@ -12,7 +14,8 @@ public class Main extends Application {
         try {
             DatabaseInitializer.initialize();
             NavigationManager.initialize(stage);
-            NavigationManager.showLogin();
+            if (new AuthenticationService(new SqliteUserDao()).hasAnyUsers()) NavigationManager.showLogin();
+            else NavigationManager.showFirstAdmin();
         } catch (Exception exception) {
             throw new ApplicationStartupException("No se pudo iniciar BienestarPOS.", exception);
         }

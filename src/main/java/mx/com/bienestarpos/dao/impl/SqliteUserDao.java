@@ -10,6 +10,42 @@ import java.util.Optional;
 
 public class SqliteUserDao implements UserDao {
     @Override
+    public boolean hasAnyUsers() {
+        try (var connection = DatabaseConnection.getConnection(); var statement = connection.prepareStatement("SELECT 1 FROM app_user LIMIT 1"); var result = statement.executeQuery()) {
+            return result.next();
+        } catch (SQLException exception) { throw new IllegalStateException("Error al consultar usuarios.", exception); }
+    }
+
+    @Override
+    public User createFirstAdmin(String username, String displayName, char[] password) {
+        String sql = "INSERT INTO app_user(username,password_hash,display_name,role) VALUES(?,?,?,'ADMIN')";
+        try (var connection = DatabaseConnection.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                try (var check = connection.prepareStatement("SELECT 1 FROM app_user LIMIT 1"); var result = check.executeQuery()) {
+                    if (result.next()) throw new IllegalStateException("El administrador inicial ya fue creado.");
+                }
+                try (var statement = connection.prepareStatement(sql)) {
+                    statement.setString(1, username.trim());
+                    statement.setString(2, PasswordHasher.hash(password));
+                    statement.setString(3, displayName.trim());
+                    statement.executeUpdate();
+                }
+                long id;
+                try (var statement = connection.createStatement(); var result = statement.executeQuery("SELECT last_insert_rowid()")) {
+                    if (!result.next()) throw new SQLException("No se obtuvo el ID del usuario.");
+                    id = result.getLong(1);
+                }
+                connection.commit();
+                return new User(id, username.trim(), displayName.trim(), "ADMIN");
+            } catch (RuntimeException | SQLException exception) {
+                connection.rollback();
+                throw exception;
+            }
+        } catch (SQLException exception) { throw new IllegalStateException("No se pudo crear el administrador inicial.", exception); }
+    }
+
+    @Override
     public Optional<User> findActiveByUsername(String username) {
         String sql = "SELECT id, username, display_name, role FROM app_user WHERE username = ? AND active = 1";
         try (var connection = DatabaseConnection.getConnection(); var statement = connection.prepareStatement(sql)) {

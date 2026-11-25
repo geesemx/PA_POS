@@ -8,6 +8,8 @@ La etapa 2 añade `DashboardSnapshot` como modelo de lectura y `DashboardService
 
 La etapa 3 añade entidades de catálogo (`Product`, `Category`, `Subcategory`), contrato `ProductDao`, implementación `SqliteProductDao` y reglas de entrada en `ProductService`. El controlador `ProductCatalogController` coordina diálogos y tabla con esos servicios y no ejecuta SQL. `ProductImageStorage` encapsula selección/validación/copia de imágenes. SQLite impone unicidad y correspondencia de categoría/subcategoría.
 
+La etapa 4 añade `InventoryItem`, `InventoryMovement` y `MovementType`, además del contrato `InventoryDao`, implementación SQLite y `InventoryService`. `SqliteInventoryDao` usa una transacción para leer el saldo, verificar usuario activo, actualizar el producto mediante comparación del saldo anterior e insertar el movimiento. Triggers prohíben editar o eliminar movimientos. `CurrentSession` conserva la identidad autenticada; si no hay usuarios, `FirstAdminController` permite establecer el primer administrador antes del login.
+
 ## Capas
 
 ```text
