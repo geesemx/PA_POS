@@ -1,0 +1,14 @@
+WITH f(from_date,to_date,category_id,subcategory_id,user_id,row_limit) AS (VALUES(?,?,?,?,?,?))
+SELECT date(r.returned_at) AS item,
+       u.display_name || ' · devoluciones: ' || COUNT(r.id) AS detail,
+       COALESCE(SUM((SELECT SUM(rl.quantity) FROM sale_return_line rl WHERE rl.return_id=r.id)),0) AS quantity,
+       SUM(r.total_refund) AS amount
+FROM f CROSS JOIN sale_return r JOIN app_user u ON u.id=r.user_id
+WHERE (f.from_date IS NULL OR date(r.returned_at)>=f.from_date)
+  AND (f.to_date IS NULL OR date(r.returned_at)<=f.to_date)
+  AND (f.user_id IS NULL OR r.user_id=f.user_id)
+  AND (f.category_id IS NULL AND f.subcategory_id IS NULL OR EXISTS (
+      SELECT 1 FROM sale_return_line rl JOIN sale_line sl ON sl.id=rl.sale_line_id JOIN product p ON p.id=sl.product_id
+      WHERE rl.return_id=r.id AND (f.category_id IS NULL OR p.category_id=f.category_id)
+        AND (f.subcategory_id IS NULL OR p.subcategory_id=f.subcategory_id)))
+GROUP BY date(r.returned_at),u.id,u.display_name ORDER BY date(r.returned_at),u.display_name

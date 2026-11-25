@@ -64,6 +64,38 @@
 - Verificación: `mvn package` — BUILD SUCCESS; 24 pruebas ejecutadas, 0 fallas/errores. `git diff --check` sin errores. Incluye prueba de exportación/escape de ticket.
 - Pendiente: QA visual y carga de controles JavaFX en escritorio por limitación de display del entorno. La impresión física también depende del navegador/impresora del usuario.
 
+## Etapa 6 — Historial y devoluciones — 2026-11-24
+
+- Se actualizó el esquema a versión 5 y se añadieron `sale_return` y `sale_return_line`, con relación a venta original, renglón vendido, usuario, fecha, motivo, disposición y monto devuelto. Triggers bloquean UPDATE/DELETE.
+- Historial JDBC con búsqueda por folio/cajero, intervalo de fechas y forma de pago; consulta detalle con artículos, cantidades, importe, pago y ticket exportable para reimpresión.
+- La navegación Ventas y Devoluciones abre la vista de historial. Desde una venta se consultan tickets y devoluciones anteriores o se inicia una devolución.
+- `ReturnService` valida sesión, motivo y productos únicos. `SqliteReturnDao` valida venta completada, pertenencia del renglón, cantidades positivas y saldo pendiente; calcula reembolsos y conserva folio de la venta.
+- Devolución atómica: cabecera, renglones y total se insertan juntos; para `RESTOCK` se incrementa stock y se crea movimiento `RETURN` atribuido al usuario. `DISCARD` mantiene cantidad/condición/motivo auditados en el comprobante sin incrementar stock.
+- Se añadió confirmación explícita, consulta del historial de devoluciones y comprobante con vista previa/exportación HTML imprimible. El historial permite reimprimir ticket mediante `PrinterJob` o exportar HTML.
+- Verificación: `mvn test` — BUILD SUCCESS; 29 pruebas, 0 fallas/errores. Incluye búsqueda por filtros, parcial y total, saldo pendiente, descarte sin reintegro, rollback por error de movimiento y exportación/escape de comprobante. `git diff --check` sin errores.
+- Pendiente: QA visual y carga de controles JavaFX en escritorio por limitación de display; impresión física depende de navegador/impresora.
+
+## Etapa 7 — JasperReports — 2026-11-24
+
+- Se incorporaron JasperReports 7.1.1 y el módulo PDF en Maven. Las plantillas usan el nuevo formato JRXML 7 y están separadas por cuatro grupos: inventario, ventas, devoluciones y resumen ejecutivo.
+- Se implementaron 13 pares de JRXML/SQL: inventario general, por categoría y subcategoría, bajo stock; ventas diarias, por periodo y categoría, más vendidos; devoluciones por periodo y productos devueltos; ingresos por periodo, comparativo mensual y estadísticas generales.
+- Las consultas ejecutan sobre SQLite real desde `SqliteReportDao` con `PreparedStatement` y filtros enlazados; el SQL vive en recursos por separado para mantener los controladores y los JRXML sin lógica JDBC.
+- El selector de reportes carga filtros de fecha, categoría, subcategoría y usuario desde la base. Top productos acepta límite; las fechas pueden delimitar uno o ambos extremos.
+- `ReportService` valida filtros, compila/cachea cada JRXML, rellena desde filas JDBC y exporta PDF. `ReportPreviewRenderer` convierte páginas mediante Jasper `Graphics2D` a PNG para vista previa JavaFX; no se utiliza Swing.
+- Los informes presentan marca tipográfica B, título, periodo, fecha/hora, encabezados, totales cuando corresponden, pie y página. Sin resultados se muestra un estado vacío Jasper, nunca filas ficticias.
+- Las agrupaciones de ventas por categoría usan la categoría actual de cada producto: las ventas antiguas no guardan snapshot de categoría/subcategoría.
+- Verificación: `mvn package` — BUILD SUCCESS; 33 pruebas ejecutadas, 0 fallas/errores (incluye compilación y llenado de los 13 JRXML, consultas con filtro, renderizado PNG y exportación PDF); `git diff --check` sin errores.
+- Pendiente: QA visual de módulo/diálogo en escritorio con display accesible. La vista previa de página se verifica por renderizado PNG en pruebas headless, no en una ventana real.
+
+## Etapa 8 — Análisis inteligente — 2026-11-24
+
+- Se conectó el destino Análisis inteligente al panel FXML con filtros de periodo, indicadores de ventas/devoluciones/neto/operaciones/alertas, gráfica diaria, resumen textual y tabla de rotación/reabastecimiento.
+- `SqliteAnalyticsDao` consulta ventas completadas, devoluciones registradas, productos activos, stock, mínimo y unidades históricas vendidas en SQLite mediante JDBC y fechas parametrizadas; no fabrica datos ni requiere API externa.
+- `AnalyticsService` calcula promedio diario solo con intervalo completo, cobertura (`stock / promedio diario`) y sugerencia (`ceil(max(stock mínimo, promedio diario × 14 días) - existencia)`). Sin intervalo completo usa solamente el mínimo configurado y declara la base limitada. Agotado y mínimo/bajo stock se priorizan en la tabla.
+- La interfaz explica que la sugerencia es una referencia estadística y no contempla proveedor, empaque, caducidad o estacionalidad. Venta neta se muestra como ventas brutas menos devoluciones, sin llamarla utilidad.
+- Verificación: `mvn package` — BUILD SUCCESS; 37 pruebas, 0 fallas/errores. Las nuevas pruebas JDBC cubren ventas, devoluciones, existencias, sugerencia de compra, historial limitado, periodo inválido y recursos FXML. `git diff --check` sin errores.
+- Pendiente: integración con proveedores externos (opcional y no necesaria para el análisis); QA visual con ventana JavaFX en display accesible.
+
 ## Etapas
 
 | Etapa | Estado | Evidencia / limitaciones |
@@ -74,7 +106,10 @@
 | Etapa 3: Gestión de productos | Implementada; QA visual pendiente | Persistencia, CRUD, búsqueda, categorías/subcategorías e imágenes probadas; 11 pruebas pasan. |
 | Etapa 4: Gestión de inventario | Implementada; QA visual pendiente | Transacciones, usuario responsable, reglas de saldo, historial, filtros y alertas cubiertos por pruebas; 17 pruebas pasan. |
 | Etapa 5: Punto de venta | Implementada; QA visual pendiente | Checkout transaccional, stock/movimiento, idempotencia, carrito y ticket cubiertos por pruebas; exportación HTML imprimible. |
+| Etapa 6: Historial y devoluciones | Implementada; QA visual pendiente | Filtros, detalle/ticket, devolución parcial/total, saldo, disposición de stock, auditoría y rollback cubiertos por pruebas. |
+| Etapa 7: JasperReports | Implementada; QA visual pendiente | 13 consultas JRXML/SQL compiladas y llenadas, filtros JDBC, vista previa PNG y exportación PDF cubiertos por pruebas. |
+| Etapa 8: Análisis inteligente | Implementada; QA visual pendiente | Análisis local determinista de ventas/inventario, cobertura, recomendaciones, alertas y tendencia; 37 pruebas pasan. No requiere API externa. |
 
 ## Próxima verificación
 
-Comandos documentados en `README.md`: `mvn test`, `mvn package` y `mvn javafx:run`. Ejecutar JavaFX en un escritorio con display accesible para validar visualmente login, POS y vista previa del ticket.
+Comandos documentados en `README.md`: `mvn test`, `mvn package` y `mvn javafx:run`. Ejecutar JavaFX en un escritorio con display accesible para validar visualmente login, POS, historial, devoluciones y vista previa de reportes.

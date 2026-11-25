@@ -93,5 +93,36 @@
 ## D-016 — Ticket imprimible exportado a HTML
 
 - **Estado:** Aceptada provisionalmente para etapa 5.
-- **Decisión:** Generar vista previa en texto y exportación HTML local con CSS de impresión para 80 mm; el usuario puede abrir e imprimir el archivo con el navegador del sistema.
-- **Motivo:** Ofrecer una salida verificable sin depender de impresoras o bibliotecas de impresión no disponibles en el entorno.
+- **Decisión:** Generar vista previa en texto, permitir impresión por `PrinterJob` y exportación HTML local con CSS de impresión para 80 mm.
+- **Motivo:** Permitir reimpresión desde JavaFX cuando hay una impresora configurada y conservar una salida alternativa imprimible desde el navegador.
+
+## D-017 — Devoluciones como registros compensatorios inmutables
+
+- **Estado:** Aceptada para etapa 6.
+- **Decisión:** No editar ventas ni renglones originales. Cada devolución conserva folio propio, venta y renglón relacionados, fecha, usuario, motivo, cantidades y reembolso; los triggers impiden actualizar o borrar sus registros.
+- **Motivo:** El historial de venta debe permanecer fiel al cobro original y cada corrección debe quedar auditada como una operación separada.
+
+## D-018 — Disposición del producto devuelto
+
+- **Estado:** Aceptada para etapa 6.
+- **Decisión:** Cada renglón indica `RESTOCK` o `DISCARD`. `RESTOCK` incrementa existencias y registra movimiento `RETURN` en la misma transacción. `DISCARD` conserva el producto, cantidad y condición en la devolución, pero no genera entrada de inventario ni incrementa stock.
+- **Motivo:** Los artículos dañados, abiertos o no aptos para venta no deben aparecer disponibles. Su descarte sigue siendo auditable desde el comprobante de devolución.
+
+## D-019 — JasperReports 7 y vista previa JavaFX
+
+- **Estado:** Aceptada para etapa 7.
+- **Decisión:** Usar JasperReports 7.1.1 y su módulo PDF. Cada reporte tiene plantilla JRXML 7 y SQL en un recurso `.sql`; `SqliteReportDao` ejecuta consultas estáticas con `PreparedStatement`. La vista previa renderiza página por página a PNG con `JRGraphics2DExporter` y la presenta con `ImageView` de JavaFX, sin integrar un visor Swing.
+- **Motivo:** Separar presentación de SQL, conservar filtros enlazados y producir PDF verificable con la librería solicitada. JasperReports 7 cambió el formato JRXML; las plantillas se escriben en el formato nuevo en vez de reutilizar el formato 6.
+
+## D-020 — Clasificación histórica para reportes
+
+- **Estado:** Aceptada para etapa 7.
+- **Decisión:** Los reportes asocian las líneas de venta a la clasificación actual del producto porque las ventas existentes no guardan una instantánea de categoría/subcategoría. Los informes agregados por categoría suman las líneas coincidentes; los informes por folio/día incluyen la venta completa cuando contiene al menos un producto de la categoría elegida.
+- **Motivo:** Evitar inventar datos de clasificación históricos que no existen en el esquema actual. Una reclasificación futura puede cambiar la agrupación de ventas pasadas; los reportes por venta mantienen el total del cobro original.
+
+## D-021 — Análisis local de ventas y reabastecimiento
+
+- **Estado:** Aceptada para etapa 8.
+- **Decisión:** El análisis inicial es determinista y local: consulta ventas completadas, líneas, devoluciones, existencias y mínimo configurado desde SQLite. El promedio diario requiere fechas de inicio y fin; la cobertura es `existencia / promedio diario`; el objetivo es 14 días de cobertura; la sugerencia es `ceil(max(mínimo, promedio × 14) - existencia)`, sin permitir valores negativos. Sin periodo completo no se extrapola demanda y se indica base limitada; solo se cubre el faltante contra el mínimo configurado. Menos de 14 días se etiqueta como historial limitado.
+- **Motivo:** Entregar recomendaciones reproducibles y disponibles sin API ni costo, evitando presentar estimaciones como predicciones seguras. Esta regla no considera lead time, múltiplos de compra, caducidad, temporada ni pedidos pendientes.
+- **Privacidad y extensión:** Un adaptador futuro `InsightProvider` puede recibir únicamente el resumen agregado que sea necesario, solo si el usuario/configuración lo habilita; la API local no lo instancia y la ausencia del proveedor no afecta la operación. Credenciales se leerían en tiempo de ejecución de un almacén seguro del sistema, jamás del código ni de la base SQLite. No enviar nombres de clientes, usuarios, folios ni líneas identificables por defecto. El resumen estadístico local permanece como fuente verificable; texto externo se identificaría como generado, no modificaría cifras, y no es condición para usar el módulo.

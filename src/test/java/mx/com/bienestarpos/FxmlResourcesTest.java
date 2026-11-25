@@ -23,6 +23,9 @@ class FxmlResourcesTest {
         assertFxmlWellFormed("/fxml/inventory.fxml");
         assertFxmlWellFormed("/fxml/first-admin.fxml");
         assertFxmlWellFormed("/fxml/pos.fxml");
+        assertFxmlWellFormed("/fxml/sales.fxml");
+        assertFxmlWellFormed("/fxml/reports.fxml");
+        assertFxmlWellFormed("/fxml/analytics.fxml");
         assertControllerBindings("/fxml/login.fxml", "mx/com/bienestarpos/controller/LoginController.java");
         assertControllerBindings("/fxml/main-layout.fxml", "mx/com/bienestarpos/controller/MainLayoutController.java");
         assertControllerBindings("/fxml/dashboard.fxml", "mx/com/bienestarpos/controller/DashboardController.java");
@@ -30,6 +33,9 @@ class FxmlResourcesTest {
         assertControllerBindings("/fxml/inventory.fxml", "mx/com/bienestarpos/controller/InventoryController.java");
         assertControllerBindings("/fxml/first-admin.fxml", "mx/com/bienestarpos/controller/FirstAdminController.java");
         assertControllerBindings("/fxml/pos.fxml", "mx/com/bienestarpos/controller/PosController.java");
+        assertControllerBindings("/fxml/sales.fxml", "mx/com/bienestarpos/controller/SalesHistoryController.java");
+        assertControllerBindings("/fxml/reports.fxml", "mx/com/bienestarpos/controller/ReportsController.java");
+        assertControllerBindings("/fxml/analytics.fxml", "mx/com/bienestarpos/controller/AnalyticsController.java");
         assertNotNull(getClass().getResource("/css/app.css"));
         assertNotNull(getClass().getResource("/images/product-placeholder.png"));
     }

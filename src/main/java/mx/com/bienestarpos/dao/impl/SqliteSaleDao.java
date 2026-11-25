@@ -5,7 +5,9 @@ import mx.com.bienestarpos.interfaces.SaleDao;
 import mx.com.bienestarpos.model.PaymentMethod;
 import mx.com.bienestarpos.model.PricedSaleLine;
 import mx.com.bienestarpos.model.SaleCommand;
+import mx.com.bienestarpos.model.SaleListItem;
 import mx.com.bienestarpos.model.SaleReceipt;
+import mx.com.bienestarpos.model.SaleSearchFilter;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -18,6 +20,37 @@ import java.util.Optional;
 import java.util.UUID;
 
 public class SqliteSaleDao implements SaleDao {
+    @Override public List<SaleListItem> findSales(SaleSearchFilter filter) {
+        StringBuilder sql = new StringBuilder("SELECT s.id,s.folio,s.sold_at,u.username,u.display_name,s.total,p.payment_method,s.status,COUNT(l.id) AS item_count FROM sale s JOIN app_user u ON u.id=s.cashier_user_id JOIN sale_payment p ON p.sale_id=s.id LEFT JOIN sale_line l ON l.sale_id=s.id WHERE 1=1");
+        if (filter != null && filter.query() != null && !filter.query().isBlank()) sql.append(" AND (s.folio LIKE ? ESCAPE '\\' OR u.username LIKE ? ESCAPE '\\' OR u.display_name LIKE ? ESCAPE '\\')");
+        if (filter != null && filter.fromDate() != null) sql.append(" AND substr(s.sold_at,1,10)>=?");
+        if (filter != null && filter.toDate() != null) sql.append(" AND substr(s.sold_at,1,10)<=?");
+        if (filter != null && filter.paymentMethod() != null) sql.append(" AND p.payment_method=?");
+        sql.append(" GROUP BY s.id ORDER BY s.sold_at DESC,s.id DESC");
+        try (var connection = DatabaseConnection.getConnection(); var statement = connection.prepareStatement(sql.toString())) {
+            int index = 1;
+            if (filter != null && filter.query() != null && !filter.query().isBlank()) {
+                String term = "%" + escapeLike(filter.query().trim()) + "%";
+                statement.setString(index++, term); statement.setString(index++, term); statement.setString(index++, term);
+            }
+            if (filter != null && filter.fromDate() != null) statement.setString(index++, filter.fromDate().toString());
+            if (filter != null && filter.toDate() != null) statement.setString(index++, filter.toDate().toString());
+            if (filter != null && filter.paymentMethod() != null) statement.setString(index, filter.paymentMethod().name());
+            try (var result = statement.executeQuery()) {
+                List<SaleListItem> items = new ArrayList<>();
+                while (result.next()) items.add(new SaleListItem(result.getLong("id"), result.getString("folio"), java.time.LocalDateTime.parse(result.getString("sold_at").replace(' ', 'T')), result.getString("username"), result.getString("display_name"), new BigDecimal(result.getString("total")), PaymentMethod.valueOf(result.getString("payment_method")), result.getInt("item_count"), result.getString("status")));
+                return items;
+            }
+        } catch (SQLException exception) { throw failure("consultar historial de ventas", exception); }
+    }
+
+    @Override public Optional<SaleReceipt> findSaleById(long saleId) {
+        try (var connection = DatabaseConnection.getConnection(); var statement = connection.prepareStatement("SELECT id FROM sale WHERE id=?")) {
+            statement.setLong(1, saleId);
+            try (var result = statement.executeQuery()) { return result.next() ? Optional.of(loadReceipt(connection, saleId)) : Optional.empty(); }
+        } catch (SQLException exception) { throw failure("consultar detalle de venta", exception); }
+    }
+
     @Override
     public SaleReceipt completeSale(SaleCommand command) {
         try (var connection = DatabaseConnection.getConnection()) {
@@ -146,4 +179,5 @@ public class SqliteSaleDao implements SaleDao {
     }
 
     private IllegalStateException failure(String message, SQLException cause) { return new IllegalStateException(message + ": " + cause.getMessage(), cause); }
+    private String escapeLike(String value) { return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_"); }
 }

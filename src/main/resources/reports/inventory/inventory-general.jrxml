@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport name="inventory_general" language="java" pageWidth="842" pageHeight="595" orientation="Landscape"
+              columnWidth="778" leftMargin="32" rightMargin="32" topMargin="28" bottomMargin="28"
+              whenNoDataType="NoDataSection">
+    <property name="net.sf.jasperreports.default.font.name" value="SansSerif"/>
+    <property name="net.sf.jasperreports.default.pdf.encoding" value="Identity-H"/>
+    <parameter name="P_REPORT_TITLE" class="java.lang.String"/>
+    <parameter name="P_PERIOD_LABEL" class="java.lang.String"/>
+    <parameter name="P_GENERATED_AT" class="java.lang.String"/>
+    <parameter name="P_SHOW_TOTAL" class="java.lang.Boolean"/>
+    <field name="item" class="java.lang.String"/>
+    <field name="detail" class="java.lang.String"/>
+    <field name="quantity" class="java.math.BigDecimal"/>
+    <field name="amount" class="java.math.BigDecimal"/>
+    <variable name="V_TOTAL_AMOUNT" class="java.math.BigDecimal" calculation="Sum">
+        <expression><![CDATA[$F{amount}]]></expression>
+    </variable>
+    <title height="62">
+        <element kind="staticText" x="0" y="3" width="40" height="40" backcolor="#2563EB" forecolor="#FFFFFF" mode="Opaque" fontName="SansSerif" fontSize="22.0" bold="true" hTextAlign="Center" vTextAlign="Middle">
+            <text><![CDATA[B]]></text>
+            <box><pen lineWidth="0.0"/></box>
+        </element>
+        <element kind="staticText" x="50" y="4" width="380" height="17" forecolor="#64748B" fontSize="9.0" bold="true">
+            <text><![CDATA[BIENESTARPOS · TIENDA DE ABARROTES]]></text>
+        </element>
+        <element kind="textField" x="50" y="21" width="700" height="30" forecolor="#17243A" fontSize="20.0" bold="true">
+            <expression><![CDATA[$P{P_REPORT_TITLE}]]></expression>
+        </element>
+    </title>
+    <pageHeader height="29">
+        <element kind="textField" x="0" y="2" width="530" height="19" forecolor="#475569" fontSize="9.0">
+            <expression><![CDATA["Periodo: " + $P{P_PERIOD_LABEL}]]></expression>
+        </element>
+        <element kind="textField" x="550" y="2" width="228" height="19" forecolor="#64748B" fontSize="8.0" hTextAlign="Right">
+            <expression><![CDATA["Generado: " + $P{P_GENERATED_AT}]]></expression>
+        </element>
+    </pageHeader>
+    <columnHeader height="28">
+        <element kind="staticText" x="0" y="2" width="220" height="24" backcolor="#17243A" forecolor="#FFFFFF" mode="Opaque" fontSize="9.0" bold="true" vTextAlign="Middle">
+            <text><![CDATA[Concepto / producto]]></text><box leftPadding="7"><pen lineWidth="0.0"/></box>
+        </element>
+        <element kind="staticText" x="220" y="2" width="370" height="24" backcolor="#17243A" forecolor="#FFFFFF" mode="Opaque" fontSize="9.0" bold="true" vTextAlign="Middle">
+            <text><![CDATA[Detalle]]></text><box leftPadding="7"><pen lineWidth="0.0"/></box>
+        </element>
+        <element kind="staticText" x="590" y="2" width="88" height="24" backcolor="#17243A" forecolor="#FFFFFF" mode="Opaque" fontSize="9.0" bold="true" hTextAlign="Right" vTextAlign="Middle">
+            <text><![CDATA[Cantidad]]></text><box rightPadding="7"><pen lineWidth="0.0"/></box>
+        </element>
+        <element kind="staticText" x="678" y="2" width="100" height="24" backcolor="#17243A" forecolor="#FFFFFF" mode="Opaque" fontSize="9.0" bold="true" hTextAlign="Right" vTextAlign="Middle">
+            <text><![CDATA[Importe]]></text><box rightPadding="7"><pen lineWidth="0.0"/></box>
+        </element>
+    </columnHeader>
+    <detail>
+        <band height="25">
+            <element kind="textField" x="0" y="0" width="220" height="24" forecolor="#1E293B" fontSize="8.0" bold="true" textAdjust="StretchHeight">
+                <expression><![CDATA[$F{item}]]></expression><box bottomPadding="4"><pen lineWidth="0.35" lineColor="#E7ECF3"/></box>
+            </element>
+            <element kind="textField" x="220" y="0" width="370" height="24" forecolor="#64748B" fontSize="8.0" textAdjust="StretchHeight">
+                <expression><![CDATA[$F{detail}]]></expression><box leftPadding="7" bottomPadding="4"><pen lineWidth="0.35" lineColor="#E7ECF3"/></box>
+            </element>
+            <element kind="textField" x="590" y="0" width="88" height="24" forecolor="#334155" fontSize="8.0" hTextAlign="Right" pattern="#,##0.####;(#,##0.####)">
+                <expression><![CDATA[$F{quantity}]]></expression><box rightPadding="7" bottomPadding="4"><pen lineWidth="0.35" lineColor="#E7ECF3"/></box>
+            </element>
+            <element kind="textField" x="678" y="0" width="100" height="24" forecolor="#1E293B" fontSize="8.0" hTextAlign="Right" pattern="$#,##0.00;($#,##0.00)">
+                <expression><![CDATA[$F{amount}]]></expression><box rightPadding="7" bottomPadding="4"><pen lineWidth="0.35" lineColor="#E7ECF3"/></box>
+            </element>
+        </band>
+    </detail>
+    <pageFooter height="22">
+        <element kind="staticText" x="0" y="3" width="520" height="16" forecolor="#94A3B8" fontSize="8.0">
+            <text><![CDATA[BienestarPOS · Reporte generado con información persistida]]></text>
+        </element>
+        <element kind="textField" x="650" y="3" width="128" height="16" forecolor="#64748B" fontSize="8.0" hTextAlign="Right">
+            <expression><![CDATA["Página " + $V{PAGE_NUMBER}]]></expression>
+        </element>
+    </pageFooter>
+    <summary height="30">
+        <element kind="textField" x="500" y="4" width="278" height="20" forecolor="#17243A" fontSize="11.0" bold="true" hTextAlign="Right">
+            <expression><![CDATA[Boolean.TRUE.equals($P{P_SHOW_TOTAL}) ? "Total reportado: " + new java.text.DecimalFormat("$#,##0.00").format($V{V_TOTAL_AMOUNT} == null ? java.math.BigDecimal.ZERO : $V{V_TOTAL_AMOUNT}) : ""]]></expression>
+        </element>
+    </summary>
+    <noData height="48">
+        <element kind="staticText" x="0" y="10" width="778" height="24" forecolor="#64748B" fontSize="11.0" hTextAlign="Center" vTextAlign="Middle">
+            <text><![CDATA[No hay datos para los filtros seleccionados.]]></text>
+        </element>
+    </noData>
+</jasperReport>

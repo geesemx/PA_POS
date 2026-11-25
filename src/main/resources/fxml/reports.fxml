@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.control.Spinner?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="mx.com.bienestarpos.controller.ReportsController" spacing="15" styleClass="reports-root">
+    <VBox spacing="5" styleClass="report-intro">
+        <Label text="Reportes conectados a datos persistidos" styleClass="panel-title"/>
+        <Label text="Selecciona un reporte y combina periodo, categoría, subcategoría y usuario. Las tablas no muestran datos de demostración." styleClass="page-subtitle" wrapText="true"/>
+    </VBox>
+    <VBox spacing="11" styleClass="report-filter-panel">
+        <Label text="Configuración del reporte" styleClass="panel-title"/>
+        <ComboBox fx:id="reportSelector" promptText="Selecciona un reporte" maxWidth="Infinity" styleClass="report-selector"/>
+        <HBox spacing="9">
+            <VBox spacing="5" HBox.hgrow="ALWAYS"><Label text="Desde" styleClass="form-label"/><DatePicker fx:id="fromDate" promptText="Fecha inicial" maxWidth="Infinity"/></VBox>
+            <VBox spacing="5" HBox.hgrow="ALWAYS"><Label text="Hasta" styleClass="form-label"/><DatePicker fx:id="toDate" promptText="Fecha final" maxWidth="Infinity"/></VBox>
+        </HBox>
+        <HBox spacing="9">
+            <VBox spacing="5" HBox.hgrow="ALWAYS"><Label text="Categoría" styleClass="form-label"/><ComboBox fx:id="categorySelector" maxWidth="Infinity"/></VBox>
+            <VBox spacing="5" HBox.hgrow="ALWAYS"><Label text="Subcategoría" styleClass="form-label"/><ComboBox fx:id="subcategorySelector" maxWidth="Infinity"/></VBox>
+            <VBox spacing="5" HBox.hgrow="ALWAYS"><Label text="Usuario" styleClass="form-label"/><ComboBox fx:id="userSelector" maxWidth="Infinity"/></VBox>
+        </HBox>
+        <HBox alignment="CENTER_LEFT" spacing="10">
+            <Label text="Límite de productos (cuando aplica)" styleClass="form-label"/><Spinner fx:id="resultLimit" prefWidth="100"/>
+            <VBox HBox.hgrow="ALWAYS"/>
+            <ProgressIndicator fx:id="progressIndicator" prefWidth="22" prefHeight="22"/>
+            <Button fx:id="exportButton" text="Exportar PDF" onAction="#exportPdf" styleClass="secondary-button"/>
+            <Button fx:id="generateButton" text="Generar y visualizar" onAction="#generate" styleClass="primary-button"/>
+        </HBox>
+    </VBox>
+    <HBox alignment="CENTER_LEFT" spacing="9" styleClass="report-status-panel">
+        <Label text="JasperReports · PDF" styleClass="status-pill"/>
+        <Label fx:id="statusLabel" text="Elige uno de los 13 reportes para comenzar." styleClass="empty-state-description" wrapText="true"/>
+    </HBox>
+    <VBox VBox.vgrow="ALWAYS" alignment="CENTER" styleClass="report-placeholder">
+        <Label text="Vista previa del reporte" styleClass="empty-state-title"/>
+        <Label text="La vista previa se abrirá después de consultar los datos reales." styleClass="empty-state-description"/>
+    </VBox>
+    <padding><Insets top="2" right="2" bottom="2" left="2"/></padding>
+</VBox>

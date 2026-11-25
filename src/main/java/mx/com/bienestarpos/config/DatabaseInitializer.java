@@ -33,7 +33,7 @@ public final class DatabaseInitializer {
                         updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                     )
                     """);
-                statement.execute("INSERT INTO app_setting(setting_key, setting_value) VALUES ('schema_version', '4') ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value, updated_at=CURRENT_TIMESTAMP");
+                statement.execute("INSERT INTO app_setting(setting_key, setting_value) VALUES ('schema_version', '5') ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value, updated_at=CURRENT_TIMESTAMP");
                 statement.execute("""
                     CREATE TABLE IF NOT EXISTS category (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -145,6 +145,34 @@ public final class DatabaseInitializer {
                 statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_sale_line_delete BEFORE DELETE ON sale_line BEGIN SELECT RAISE(ABORT, 'sale lines cannot be deleted'); END");
                 statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_sale_payment_update BEFORE UPDATE ON sale_payment BEGIN SELECT RAISE(ABORT, 'sale payments are immutable'); END");
                 statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_sale_payment_delete BEFORE DELETE ON sale_payment BEGIN SELECT RAISE(ABORT, 'sale payments cannot be deleted'); END");
+                statement.execute("""
+                    CREATE TABLE IF NOT EXISTS sale_return (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        folio TEXT NOT NULL UNIQUE,
+                        sale_id INTEGER NOT NULL REFERENCES sale(id),
+                        returned_at TEXT NOT NULL,
+                        user_id INTEGER NOT NULL REFERENCES app_user(id),
+                        reason TEXT NOT NULL CHECK(length(trim(reason)) BETWEEN 3 AND 500),
+                        total_refund NUMERIC NOT NULL CHECK(total_refund >= 0)
+                    )
+                    """);
+                statement.execute("""
+                    CREATE TABLE IF NOT EXISTS sale_return_line (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        return_id INTEGER NOT NULL REFERENCES sale_return(id),
+                        sale_line_id INTEGER NOT NULL REFERENCES sale_line(id),
+                        quantity NUMERIC NOT NULL CHECK(quantity > 0),
+                        disposition TEXT NOT NULL CHECK(disposition IN ('RESTOCK','DISCARD')),
+                        refund_amount NUMERIC NOT NULL CHECK(refund_amount >= 0),
+                        UNIQUE(return_id, sale_line_id)
+                    )
+                    """);
+                statement.execute("CREATE INDEX IF NOT EXISTS idx_sale_return_sale_date ON sale_return(sale_id,returned_at DESC)");
+                statement.execute("CREATE INDEX IF NOT EXISTS idx_sale_return_line_original ON sale_return_line(sale_line_id)");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_sale_return_update BEFORE UPDATE ON sale_return BEGIN SELECT RAISE(ABORT, 'sale returns are immutable'); END");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_sale_return_delete BEFORE DELETE ON sale_return BEGIN SELECT RAISE(ABORT, 'sale returns cannot be deleted'); END");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_sale_return_line_update BEFORE UPDATE ON sale_return_line BEGIN SELECT RAISE(ABORT, 'sale return lines are immutable'); END");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_sale_return_line_delete BEFORE DELETE ON sale_return_line BEGIN SELECT RAISE(ABORT, 'sale return lines cannot be deleted'); END");
                 try (var query = statement.executeQuery("PRAGMA quick_check")) {
                     if (!query.next() || !"ok".equalsIgnoreCase(query.getString(1))) {
                         throw new SQLException("SQLite quick_check detectó una base de datos inconsistente.");

@@ -153,3 +153,28 @@
 .receipt-logo { -fx-min-width: 34px; -fx-min-height: 34px; -fx-alignment: CENTER; -fx-background-color: #2563EB; -fx-background-radius: 9px; -fx-text-fill: white; -fx-font-size: 19px; -fx-font-weight: 800; }
 .receipt-business { -fx-text-fill: #17243A; -fx-font-size: 12px; -fx-font-weight: 800; }
 .receipt-preview { -fx-font-family: "Monospaced"; -fx-font-size: 10px; -fx-background-color: #F8FAFC; -fx-border-color: #E7ECF3; -fx-border-radius: 7px; -fx-background-radius: 7px; }
+.sales-root { -fx-background-color: transparent; }
+.sales-filter-panel { -fx-background-color: white; -fx-background-radius: 10px; -fx-border-color: #E7ECF3; -fx-border-radius: 10px; -fx-padding: 10px; }
+.sales-filter-panel .text-field, .sales-filter-panel .date-picker, .sales-filter-panel .combo-box { -fx-background-color: #F8FAFC; -fx-border-color: #DCE3ED; -fx-border-radius: 7px; -fx-background-radius: 7px; -fx-font-size: 10px; }
+.sales-table { -fx-background-radius: 10px; -fx-border-radius: 10px; }
+.sales-table .table-cell { -fx-padding: 9px 8px; -fx-font-size: 10px; }
+.return-form { -fx-background-color: white; -fx-padding: 10px; }
+.reports-root { -fx-background-color: transparent; }
+.report-intro { -fx-padding: 2px 2px 3px; }
+.report-filter-panel { -fx-background-color: white; -fx-background-radius: 11px; -fx-border-color: #E7ECF3; -fx-border-radius: 11px; -fx-padding: 15px; }
+.report-filter-panel .combo-box, .report-filter-panel .date-picker, .report-filter-panel .spinner { -fx-background-color: #F8FAFC; -fx-border-color: #DCE3ED; -fx-border-radius: 7px; -fx-background-radius: 7px; -fx-font-size: 10px; }
+.report-selector { -fx-font-size: 12px !important; -fx-font-weight: 650; }
+.report-status-panel { -fx-background-color: #EFF6FF; -fx-background-radius: 8px; -fx-padding: 10px 12px; }
+.report-placeholder { -fx-background-color: white; -fx-background-radius: 11px; -fx-border-color: #E7ECF3; -fx-border-radius: 11px; -fx-padding: 24px; }
+.analytics-root { -fx-background-color: transparent; }
+.analytics-filter-panel { -fx-background-color: white; -fx-background-radius: 10px; -fx-border-color: #E7ECF3; -fx-border-radius: 10px; -fx-padding: 10px 12px; }
+.analytics-filter-panel .date-picker { -fx-background-color: #F8FAFC; -fx-border-color: #DCE3ED; -fx-border-radius: 7px; -fx-background-radius: 7px; -fx-font-size: 10px; }
+.analytics-metrics { -fx-fill-height: true; }
+.analytics-chart-panel, .analytics-summary-panel, .analytics-table-panel { -fx-padding: 13px; }
+.analytics-chart-panel { -fx-min-height: 230px; }
+.analytics-summary-panel { -fx-pref-width: 300px; }
+.analytics-notice { -fx-text-fill: #9A6700; -fx-background-color: #FFF7E6; -fx-background-radius: 7px; -fx-padding: 9px; -fx-font-size: 9px; }
+.analytics-table { -fx-pref-height: 240px; }
+.analytics-table .table-cell { -fx-font-size: 9px; -fx-padding: 7px 6px; }
+.analytics-alert-row { -fx-background-color: #FFFBEB; }
+.analytics-critical-row { -fx-background-color: #FEF2F2; }

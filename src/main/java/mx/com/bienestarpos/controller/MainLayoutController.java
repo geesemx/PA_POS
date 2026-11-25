@@ -102,10 +102,44 @@ public class MainLayoutController {
     }
 
     @FXML private void showCategories() { showPending("Categorías", "La administración de categorías se habilitará en su etapa.", "categories"); }
-    @FXML private void showSales() { showPending("Ventas", "El historial de ventas se habilitará en su etapa.", "sales"); }
-    @FXML private void showReturns() { showPending("Devoluciones", "El flujo de devoluciones se habilitará en su etapa.", "returns"); }
-    @FXML private void showReports() { showPending("Reportes", "Los reportes se habilitarán en su etapa.", "reports"); }
-    @FXML private void showAnalytics() { showPending("Análisis inteligente", "El análisis se habilitará cuando existan datos de ventas persistidos.", "analytics"); }
+    @FXML private void showSales() { showSalesHistory("Historial de ventas", "Consulta, filtra y reimprime tickets", "sales"); }
+    @FXML private void showReturns() { showSalesHistory("Historial y devoluciones", "Consulta ventas y registra devoluciones auditables", "returns"); }
+
+    private void showSalesHistory(String title, String subtitle, String key) {
+        try {
+            Node view = FXMLLoader.load(getClass().getResource("/fxml/sales.fxml"));
+            pageTitle.setText(title);
+            pageSubtitle.setText(subtitle);
+            contentArea.getChildren().setAll(view);
+            select(key);
+        } catch (IOException | RuntimeException exception) {
+            GlobalExceptionHandler.show(contentArea.getScene().getWindow(), "No se pudo abrir el historial de ventas.", exception);
+        }
+    }
+    @FXML private void showReports() { showReportsView(); }
+
+    private void showReportsView() {
+        try {
+            Node view = FXMLLoader.load(getClass().getResource("/fxml/reports.fxml"));
+            pageTitle.setText("Reportes"); pageSubtitle.setText("Análisis documentado de inventario, ventas y devoluciones");
+            contentArea.getChildren().setAll(view); select("reports");
+        } catch (IOException | RuntimeException exception) {
+            GlobalExceptionHandler.show(contentArea.getScene().getWindow(), "No se pudo abrir el módulo de reportes.", exception);
+        }
+    }
+    @FXML private void showAnalytics() { showAnalyticsView(); }
+
+    private void showAnalyticsView() {
+        try {
+            Node view = FXMLLoader.load(getClass().getResource("/fxml/analytics.fxml"));
+            pageTitle.setText("Análisis inteligente");
+            pageSubtitle.setText("Tendencias reales y sugerencias de reabastecimiento");
+            contentArea.getChildren().setAll(view);
+            select("analytics");
+        } catch (IOException | RuntimeException exception) {
+            GlobalExceptionHandler.show(contentArea.getScene().getWindow(), "No se pudo abrir el análisis inteligente.", exception);
+        }
+    }
     @FXML private void showUsers() { showPending("Usuarios", "La administración de usuarios se habilitará en su etapa.", "users"); }
     @FXML private void showSettings() { showPending("Configuración", "La configuración avanzada se habilitará en su etapa.", "settings"); }
 

@@ -63,6 +63,42 @@ Este plan registra el alcance académico completo. Las tareas pasan a completada
 - [x] Ejecutar pruebas de carrito, persistencia, idempotencia, rollback, existencias, cobro y recursos FXML.
 - [ ] Realizar QA visual JavaFX en escritorio con display accesible.
 
+## Etapa 6 — Historial y devoluciones
+
+- [x] Consultar ventas por folio/cajero, intervalo de fechas y forma de pago.
+- [x] Consultar el detalle persistido, artículos, importes, cajero, fecha y pago; abrir y reimprimir/exportar tickets.
+- [x] Registrar devoluciones parciales y completas relacionadas con la venta y renglones originales.
+- [x] Validar usuario, motivo, cantidades, saldo pendiente y duplicados por producto.
+- [x] Permitir reintegro o descarte por renglón; registrar movimiento `RETURN` solo para artículos reintegrados.
+- [x] Completar cabecera, renglones, reembolso, stock y movimientos en transacción JDBC con rollback.
+- [x] Conservar ventas, devoluciones y movimientos como registros inmutables.
+- [x] Mostrar historial de devoluciones y comprobantes imprimibles/exportables.
+- [x] Ejecutar pruebas de búsqueda, devoluciones parciales/completas, saldos, rollback y recursos FXML.
+- [ ] Realizar QA visual JavaFX en escritorio con display accesible.
+
+## Etapa 7 — JasperReports
+
+- [x] Integrar JasperReports 7.1.1 y el exporter PDF oficial.
+- [x] Añadir 13 JRXML organizados en Inventario, Ventas, Devoluciones y Resumen ejecutivo.
+- [x] Crear 13 consultas SQLite reales externas a las plantillas, ejecutadas con `PreparedStatement` y filtros parametrizados.
+- [x] Implementar inventario general/por categoría/por subcategoría/bajo stock; ventas diarias/por periodo/por categoría/más vendidos.
+- [x] Implementar devoluciones por periodo/productos devueltos; ingresos por periodo/comparativo mensual/estadísticas generales.
+- [x] Añadir logo tipográfico, título, periodo, fecha de generación, totales cuando aplican, pie/paginado y estado vacío.
+- [x] Crear módulo JavaFX con selección, filtros, generación asíncrona, vista previa integrada y exportación PDF.
+- [x] Compilar/llenar los 13 diseños y probar filtros JDBC, páginas PNG de vista previa y archivos PDF.
+- [ ] Realizar QA visual JavaFX en escritorio con display accesible.
+
+## Etapa 8 — Análisis inteligente
+
+- [x] Consultar ventas reales, devoluciones, existencias, mínimos y ventas por producto usando JDBC parametrizado.
+- [x] Analizar ventas por periodo, tendencias, ranking por cantidad, rotación, agotados y bajo stock.
+- [x] Calcular cobertura/sugerencia de reabastecimiento con periodo completo y mostrar claramente datos limitados si no existe historial suficiente.
+- [x] Crear panel JavaFX con indicadores, gráfica, resumen, filtros por periodo y tabla de recomendaciones.
+- [x] Mantener el análisis local funcional sin API externa o claves.
+- [x] Documentar arquitectura opcional para proveedor externo, privacidad, límites y diferencias con estadística local.
+- [x] Ejecutar pruebas y compilación de etapa.
+- [ ] Realizar QA visual JavaFX en escritorio con display accesible.
+
 ## Etapas funcionales — Pendientes de prompts específicos
 
 - [ ] Base MVC y navegación de escritorio.
@@ -72,9 +108,10 @@ Este plan registra el alcance académico completo. Las tareas pasan a completada
 - [ ] Inventario, ajustes y movimientos con historial.
 - [x] Punto de venta, carrito, lector/código de barras, cobro en efectivo y cambio.
 - [x] Emisión y vista previa de tickets, exportación HTML y prevención de duplicados.
-- [ ] Consulta de historial de ventas (etapa posterior).
-- [ ] Devoluciones con consistencia transaccional e historial.
+- [x] Consulta de historial de ventas con detalles y reimpresión de ticket.
+- [x] Devoluciones parciales/completas con consistencia transaccional e historial.
 - [ ] Reportes con JasperReports y exportación PDF.
+- [x] Reportes con JasperReports (13 diseños) y exportación PDF.
 - [ ] Análisis de ventas y recomendaciones de reabastecimiento sustentados en datos persistidos.
 - [ ] UML y documentación académica.
 - [ ] Conversión de un módulo Java a Rust y verificación de equivalencia.
