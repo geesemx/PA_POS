@@ -2,6 +2,10 @@
 
 Aplicación de escritorio JavaFX para una tienda de abarrotes mexicana. Incluye infraestructura Maven, acceso seguro, catálogo, inventario y punto de venta.
 
+La [documentación académica y especificación de requisitos](docs/documentacion_academica/README.md) describe el estado real del sistema, criterios de aceptación y evidencia, siguiendo como referencia ISO/IEC/IEEE 29148 e ISO/IEC 25010. No implica certificación ISO ni sustituye el levantamiento con el negocio.
+
+Consulta el [manual de usuario](docs/manual_usuario.md) para instrucciones de operación y el [plan UX](docs/ux/README.md) para el protocolo y los formatos de evaluación. El plan UX todavía no contiene resultados de participantes.
+
 ## Requisitos
 
 - JDK 21 o superior (verificado en este entorno con OpenJDK 25.0.5).
@@ -13,6 +17,8 @@ Aplicación de escritorio JavaFX para una tienda de abarrotes mexicana. Incluye 
 ```bash
 mvn test
 ```
+
+Las pruebas se separan por etiquetas JUnit: `mvn -Punit-tests test` ejecuta pruebas unitarias y `mvn -Pintegration-tests test` ejecuta pruebas de integración con SQLite temporal. Todas usan la suite completa con `mvn test`.
 
 ## Ejecutar
 
@@ -26,7 +32,9 @@ La base SQLite se crea automáticamente en `data/bienestarpos.db` al iniciar. Pa
 mvn javafx:run -Dbienestarpos.db.path=/ruta/a/bienestarpos.db
 ```
 
-El catálogo almacena imágenes en `data/images/products/`. Para reubicar la carpeta de datos completa puede configurarse `-Dbienestarpos.data.dir=/ruta/a/data`.
+En el arranque, `Main` ejecuta `CatalogSeed`, que agrega idempotentemente las 20 categorías, 40 subcategorías y 400 productos base. Las filas del seed usan códigos `CAT9A-*`; las claves estables evitan duplicados y las filas existentes se conservan al reejecutar. Para regenerar/aplicar el seed, vuelve a iniciar la aplicación con la misma base. Los precios son valores de referencia en MXN, no cotizaciones de proveedor. Las existencias iniciales forman parte del catálogo de muestra.
+
+El seed genera 20 ilustraciones PNG locales en `data/images/catalog/`, una por categoría, y asigna una ruta relativa compartida a los productos de esa categoría. Son ilustraciones genéricas compartidas, no fotografías únicas por producto. Se regeneran de forma determinista al iniciar, no requieren internet y la ruta de datos se puede reubicar con `-Dbienestarpos.data.dir=/ruta/a/data`. El selector de imágenes del catálogo guarda imágenes elegidas por el usuario en `data/images/products/`; una ruta faltante o inválida muestra el recurso local de respaldo (y conserva la pantalla operativa). En la interfaz POS actual no se muestran imágenes; la venta no depende de ellas.
 
 En la primera ejecución, la aplicación pide crear el administrador inicial. No hay credenciales predeterminadas. La contraseña se guarda con PBKDF2-HMAC-SHA256. Las operaciones de inventario guardan el ID del usuario autenticado.
 
@@ -43,6 +51,8 @@ El menú **Ventas** consulta operaciones por folio, cajero, fechas y forma de pa
 El módulo **Reportes** genera 13 informes JasperReports sobre inventario, ventas, devoluciones e indicadores ejecutivos. Las consultas SQL usan JDBC parametrizado; se pueden filtrar por fecha/periodo, categoría, subcategoría y usuario. La vista previa se presenta dentro de JavaFX y los documentos se pueden exportar a PDF. Los JRXML están en `src/main/resources/reports/` y las consultas SQL correspondientes en `src/main/resources/reports/sql/`. Los reportes de categoría usan la clasificación actual del producto, porque las ventas previas no guardaron una instantánea: los reportes agrupados suman solo las líneas coincidentes, y los reportes por folio/día muestran la venta completa si contiene productos de esa categoría.
 
 El módulo **Análisis inteligente** es local y usa datos persistidos de ventas, devoluciones, productos y existencias. Permite seleccionar periodo, revisar ventas netas, tendencia diaria, productos con mayor movimiento, baja rotación, agotados y mínimos. Para un periodo completo, calcula consumo diario como unidades vendidas/días, cobertura como existencia/consumo diario y sugerencia como `ceil(max(stock mínimo, consumo diario × 14 días) - existencia)`. Si no se delimita un periodo, no extrapola demanda: usa el mínimo configurado y marca datos limitados. El intervalo menor de 14 días se identifica como historial limitado; una venta nula dentro de un periodo se informa como cero observado, sin inferir que el producto nunca se vende. No es predicción infalible y no considera tiempo del proveedor, empaques, caducidad, estacionalidad ni pedidos en tránsito. El resumen local es un cálculo estadístico; cualquier futura generación externa de texto con IA será opcional, separada, claramente identificada y no necesaria para el POS. El módulo actual no envía información a terceros. Un proveedor futuro deberá configurarse explícitamente, recibir datos agregados mínimos y obtener su clave desde un almacén seguro del sistema; no se guardarán claves en código o SQLite.
+
+**Configuración** permite al administrador guardar datos del negocio, logotipo local, confirmaciones del POS, opciones de tickets y alertas, además de consultar el estado SQLite y generar respaldos con el mecanismo online backup de SQLite. La ruta de base de datos permanece fija durante la sesión y la restauración no está disponible. Detalle y restricciones en [docs/configuracion.md](docs/configuracion.md).
 
 Las pruebas validan esquema SQLite, autenticación, CRUD de catálogo, inventario, operaciones transaccionales/idempotentes del POS, historial de ventas, devoluciones y rollback, los 13 reportes JRXML/consultas, filtros, renderizado PNG de vista previa, exportación PDF, cálculos de carrito, comprobantes y recursos FXML/CSS. La carga visual JavaFX requiere un display accesible.
 

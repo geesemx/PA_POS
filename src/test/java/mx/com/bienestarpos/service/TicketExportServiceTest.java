@@ -5,6 +5,7 @@ import mx.com.bienestarpos.model.PricedSaleLine;
 import mx.com.bienestarpos.model.SaleReceipt;
 import mx.com.bienestarpos.util.ReceiptRenderer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.math.BigDecimal;
@@ -15,6 +16,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("unit")
 class TicketExportServiceTest {
     @TempDir Path tempDir;
 

@@ -33,9 +33,9 @@
     <HBox spacing="9" alignment="CENTER_LEFT">
         <Button text="Ver detalle" onAction="#showDetails" styleClass="secondary-button"/>
         <Button text="Ver ticket" onAction="#showTicket" styleClass="secondary-button"/>
-        <Button text="Ver devoluciones" onAction="#showReturns" styleClass="secondary-button"/>
+        <Button fx:id="showReturnsButton" text="Ver devoluciones" onAction="#showReturns" styleClass="secondary-button"/>
         <VBox HBox.hgrow="ALWAYS"/>
-        <Button text="Procesar devolución" onAction="#startReturn" styleClass="primary-button"/>
+        <Button fx:id="startReturnButton" text="Procesar devolución" onAction="#startReturn" styleClass="primary-button"/>
     </HBox>
     <padding><Insets top="2" right="2" bottom="2" left="2"/></padding>
 </VBox>

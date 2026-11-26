@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="mx.com.bienestarpos.controller.CategoriesController" spacing="12" styleClass="categories-root">
+    <HBox spacing="9" alignment="CENTER_LEFT" styleClass="sales-filter-panel">
+        <TextField fx:id="searchField" promptText="Buscar categoría o subcategoría" onAction="#refresh" HBox.hgrow="ALWAYS"/>
+        <Button text="Buscar" onAction="#refresh" styleClass="primary-button"/>
+        <Button text="Actualizar" onAction="#refresh" styleClass="secondary-button"/>
+    </HBox>
+    <HBox alignment="CENTER_LEFT" spacing="8"><Label text="Clasificaciones del catálogo" styleClass="panel-title"/><VBox HBox.hgrow="ALWAYS"/><Label fx:id="statusLabel" styleClass="success-text"/></HBox>
+    <HBox spacing="12" VBox.vgrow="ALWAYS" styleClass="category-columns">
+        <VBox spacing="8" HBox.hgrow="ALWAYS" styleClass="category-panel">
+            <HBox alignment="CENTER_LEFT" spacing="8"><Label text="Categorías" styleClass="panel-title"/><VBox HBox.hgrow="ALWAYS"/><Button text="Nueva categoría" onAction="#newCategory" styleClass="primary-button"/></HBox>
+            <TableView fx:id="categoriesTable" VBox.vgrow="ALWAYS" styleClass="data-table">
+                <columns><TableColumn fx:id="categoryNameColumn" text="Nombre" prefWidth="190"/><TableColumn fx:id="categoryStateColumn" text="Estado" prefWidth="85"/></columns>
+                <placeholder><Label text="No hay categorías para mostrar." styleClass="table-empty"/></placeholder>
+            </TableView>
+            <HBox spacing="7"><Button text="Editar" onAction="#editCategory" styleClass="secondary-button"/><Button fx:id="categoryStateButton" text="Dar de baja" onAction="#toggleCategory" styleClass="danger-button"/></HBox>
+        </VBox>
+        <VBox spacing="8" HBox.hgrow="ALWAYS" styleClass="category-panel">
+            <HBox alignment="CENTER_LEFT" spacing="8"><Label text="Subcategorías" styleClass="panel-title"/><VBox HBox.hgrow="ALWAYS"/><Button text="Nueva subcategoría" onAction="#newSubcategory" styleClass="primary-button"/></HBox>
+            <Label fx:id="selectedCategoryLabel" text="Selecciona una categoría" styleClass="page-subtitle"/>
+            <TableView fx:id="subcategoriesTable" VBox.vgrow="ALWAYS" styleClass="data-table">
+                <columns><TableColumn fx:id="subcategoryNameColumn" text="Nombre" prefWidth="170"/><TableColumn fx:id="subcategoryStateColumn" text="Estado" prefWidth="85"/></columns>
+                <placeholder><Label text="Selecciona una categoría para consultar sus subcategorías." styleClass="table-empty"/></placeholder>
+            </TableView>
+            <HBox spacing="7"><Button text="Editar" onAction="#editSubcategory" styleClass="secondary-button"/><Button fx:id="subcategoryStateButton" text="Dar de baja" onAction="#toggleSubcategory" styleClass="danger-button"/></HBox>
+        </VBox>
+    </HBox>
+    <padding><Insets top="2" right="2" bottom="2" left="2"/></padding>
+</VBox>

@@ -17,12 +17,12 @@
         <Button text="Limpiar" onAction="#clearFilters" styleClass="secondary-button"/>
     </HBox>
     <HBox alignment="CENTER_LEFT" spacing="10" styleClass="catalog-actions">
-        <Button text="＋  Nuevo producto" onAction="#newProduct" styleClass="primary-button"/>
-        <Button text="Editar" onAction="#editSelected" styleClass="secondary-button"/>
+        <Button fx:id="newProductButton" text="＋  Nuevo producto" onAction="#newProduct" styleClass="primary-button"/>
+        <Button fx:id="editButton" text="Editar" onAction="#editSelected" styleClass="secondary-button"/>
         <Button text="Detalles" onAction="#detailsSelected" styleClass="secondary-button"/>
-        <Button text="Dar de baja" onAction="#deactivateSelected" styleClass="danger-button"/>
+        <Button fx:id="deactivateButton" text="Dar de baja" onAction="#deactivateSelected" styleClass="danger-button"/>
         <VBox HBox.hgrow="ALWAYS"/>
-        <Button text="⚙  Categorías y subcategorías" onAction="#manageCategories" styleClass="secondary-button"/>
+        <Button fx:id="categoriesButton" text="⚙  Categorías y subcategorías" onAction="#manageCategories" styleClass="secondary-button"/>
     </HBox>
     <HBox alignment="CENTER_LEFT" spacing="8"><Label fx:id="resultCount" text="0 productos" styleClass="result-count"/><Label fx:id="errorLabel" styleClass="error-text"/></HBox>
     <TableView fx:id="productsTable" VBox.vgrow="ALWAYS" styleClass="data-table product-table">

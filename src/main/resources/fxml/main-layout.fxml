@@ -25,7 +25,7 @@
             <Button fx:id="returnsButton" text="↩   Devoluciones" onAction="#showReturns" maxWidth="Infinity" styleClass="nav-button"/>
             <Button fx:id="reportsButton" text="▧   Reportes" onAction="#showReports" maxWidth="Infinity" styleClass="nav-button"/>
             <Button fx:id="analyticsButton" text="⌁   Análisis inteligente" onAction="#showAnalytics" maxWidth="Infinity" styleClass="nav-button"/>
-            <Label text="ADMINISTRACIÓN" styleClass="menu-caption admin-caption"/>
+            <Label fx:id="adminSectionLabel" text="ADMINISTRACIÓN" styleClass="menu-caption admin-caption"/>
             <Button fx:id="usersButton" text="♙   Usuarios" onAction="#showUsers" maxWidth="Infinity" styleClass="nav-button"/>
             <Button fx:id="settingsButton" text="⚙   Configuración" onAction="#showSettings" maxWidth="Infinity" styleClass="nav-button"/>
             <VBox VBox.vgrow="ALWAYS"/>

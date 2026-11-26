@@ -5,6 +5,7 @@ import mx.com.bienestarpos.model.ReturnCommand;
 import mx.com.bienestarpos.model.ReturnLineRequest;
 import mx.com.bienestarpos.model.ReturnReceipt;
 import mx.com.bienestarpos.model.ReturnedSaleLine;
+import mx.com.bienestarpos.model.Permission;
 import mx.com.bienestarpos.util.CurrentSession;
 
 import java.time.LocalDateTime;
@@ -16,11 +17,13 @@ public class ReturnService {
     private final ReturnDao returns;
     public ReturnService(ReturnDao returns) { this.returns = Objects.requireNonNull(returns); }
     public List<ReturnedSaleLine> returnableLines(long saleId) {
+        AccessControlService.require(Permission.RETURNS);
         if (saleId <= 0) throw new IllegalArgumentException("Selecciona una venta válida.");
         return returns.findReturnableLines(saleId);
     }
-    public List<ReturnReceipt> history(long saleId) { return returns.findBySaleId(saleId); }
+    public List<ReturnReceipt> history(long saleId) { AccessControlService.require(Permission.RETURNS); return returns.findBySaleId(saleId); }
     public ReturnReceipt process(long saleId, String reason, List<ReturnLineRequest> lines) {
+        AccessControlService.require(Permission.RETURNS);
         if (CurrentSession.user().isEmpty()) throw new IllegalArgumentException("Inicia sesión para registrar una devolución.");
         if (reason == null || reason.trim().length() < 3 || reason.trim().length() > 500) throw new IllegalArgumentException("Escribe un motivo de devolución de 3 a 500 caracteres.");
         if (lines == null || lines.isEmpty()) throw new IllegalArgumentException("Agrega al menos un producto a la devolución.");

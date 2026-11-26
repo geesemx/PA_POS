@@ -99,10 +99,27 @@ Este plan registra el alcance académico completo. Las tareas pasan a completada
 - [x] Ejecutar pruebas y compilación de etapa.
 - [ ] Realizar QA visual JavaFX en escritorio con display accesible.
 
+## Etapa 9A — Catálogo de datos
+
+- [x] Agregar 20 categorías solicitadas con al menos dos subcategorías cada una.
+- [x] Sembrar 400 productos coherentes (20 por categoría) con precios de referencia MXN, códigos estables, barras, unidades y stock.
+- [x] Integrar carga reproducible en el inicializador SQLite existente, en transacción e idempotente sin sobrescribir filas existentes.
+- [x] Ejecutar pruebas de integridad/idempotencia y compilación final.
+
+## Etapa 9 — Catálogo, pruebas y documentación
+
+- [x] 9A: catálogo semilla reproducible: 20 categorías, al menos 40 subcategorías y 400 productos integrados con SQLite.
+- [x] 9B: imágenes locales asociadas con productos (20 ilustraciones compartidas por categoría, con respaldo local).
+- [x] 9C: pruebas unitarias e integración separadas; cobertura de persistencia, inventario, ventas, devoluciones, reportes y análisis.
+- [x] 9D: requisitos RF/RNF, contexto, arquitectura, tecnología, datos, interfaces, seguridad, calidad, validación y plantilla de levantamiento; referencias ISO documentales sin afirmar certificación.
+- [x] 9E: casos de uso, clases, arquitectura MVC, actividades y secuencias Mermaid organizadas por tipo; nombres cotejados con código y límites anotados.
+- [x] 9F: manual de usuario alineado al código real; protocolo UX para al menos tres participantes, ocho tareas y formatos vacíos de evidencia.
+- [ ] Ejecutar sesiones UX con participantes reales y documentar resultados observados (actividad posterior; no se inventan como entregable documental).
+
 ## Etapas funcionales — Pendientes de prompts específicos
 
 - [ ] Base MVC y navegación de escritorio.
-- [ ] Inicio de sesión, hash de contraseñas, roles y permisos.
+- [x] Inicio de sesión, hash de contraseñas, roles ADMIN/CAJERO y autorización por servicio; administración de cuentas en etapa de usuarios.
 - [ ] Dashboard administrativo.
 - [ ] Catálogo: productos, 20 categorías, subcategorías, búsqueda, imágenes y 400 productos.
 - [ ] Inventario, ajustes y movimientos con historial.
@@ -120,3 +137,37 @@ Este plan registra el alcance académico completo. Las tareas pasan a completada
 ## Registro de verificación
 
 Por cada etapa, anotar comandos ejecutados, resultado y limitaciones en `docs/PROGRESS.md`. No marcar elementos completos por haber escrito código solamente.
+
+## Revisión de módulos y navegación — 2026-11-26
+
+- [x] Separar destinos FXML/controladores de Ventas y Devoluciones.
+- [x] Conectar Devoluciones a consulta de venta, renglones pendientes, validación, procesamiento transaccional, historial y comprobante ya persistidos.
+- [x] Conectar la navegación de Categorías a una pantalla CRUD con búsqueda y gestión de subcategorías.
+- [x] Permitir activar categorías/subcategorías respetando estado y relaciones.
+- [x] Reemplazar el snapshot vacío de Dashboard por consultas SQLite verificadas.
+- [x] Añadir pruebas de navegación/bindings FXML, reactivación del catálogo y datos reales del Dashboard.
+- [x] Documentar módulos completos/incompletos y límites de verificación en `docs/REVISION_MODULOS.md`.
+- [x] Usuarios: altas, edición, baja lógica/reactivación, restablecimiento de contraseña, auditoría y autorización ADMIN/CAJERO.
+- [x] Configuración: preferencias del negocio, ventas/tickets/inventario, estado SQLite y respaldo validado.
+- [ ] QA gráfico JavaFX interactivo; el entorno actual no expone un display utilizable.
+
+## Administración de usuarios — 2026-11-26
+
+- [x] Añadir migración aditiva de esquema 6 para nombre/apellidos, auditoría administrativa y snapshot de identidad de cajero en ventas.
+- [x] Implementar DAO transaccional, servicio de validación, política central ADMIN/CAJERO y protecciones contra auto desactivación/degradación y pérdida del último administrador.
+- [x] Añadir pantalla FXML de administración con búsqueda/filtros, alta/edición, activación, restablecimiento de contraseña y consulta de bitácora.
+- [x] Restringir vistas y operaciones de servicio según rol; el cajero conserva POS, lectura del catálogo e historial propio.
+- [x] Documentar el módulo, matriz de permisos, migración y límites en `docs/usuarios.md`; actualizar manual, arquitectura, decisiones y progreso.
+- [ ] SUPERVISOR no se implementa: el esquema existente solo admite ADMIN/CAJERO y no existe política aprobada para un tercer rol.
+
+## Configuración — 2026-11-26
+
+- [x] Persistir datos del negocio, preferencias de venta/ticket y alertas en `app_setting` existente.
+- [x] Restringir configuración administrativa al rol ADMIN y validar formato/longitud de campos.
+- [x] Conectar confirmaciones con POS, ajustes de ticket con vista previa/exportación, y alertas configurables con Dashboard.
+- [x] Mostrar estado, ruta, tamaño, modificación y versión de SQLite sin ofrecer cambio de ruta.
+- [x] Crear respaldo mediante API online backup de SQLite, validar temporal y probar no reemplazo de base activa.
+- [x] Gestionar logo local controlado y persistir referencia relativa.
+- [x] Probar persistencia, permisos, ticket y respaldo con SQLite temporal; validar FXML estructuralmente.
+- [ ] Restauración no implementada; se documenta como capacidad futura, sin control de UI simulado.
+- [ ] QA visual con JavaFX requiere un escritorio con display utilizable.

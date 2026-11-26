@@ -2,6 +2,7 @@ package mx.com.bienestarpos.controller;
 
 import javafx.fxml.FXML;
 import javafx.scene.chart.LineChart;
+import javafx.scene.chart.XYChart;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -52,6 +53,9 @@ public class DashboardController {
         topProductsTable.getItems().setAll(snapshot.topProducts());
         recentSalesTable.getItems().setAll(snapshot.recentSales());
         inventoryAlertsTable.getItems().setAll(snapshot.inventoryAlerts());
+        XYChart.Series<String, Number> series = new XYChart.Series<>();
+        snapshot.sales().forEach(point -> series.getData().add(new XYChart.Data<>(point.label(), point.amount().doubleValue())));
+        salesChart.getData().setAll(series);
     }
 
     private void setProperty(TableColumn<?, ?> column, String propertyName) {

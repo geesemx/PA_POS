@@ -2,15 +2,19 @@ package mx.com.bienestarpos.controller;
 
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
+import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
 import mx.com.bienestarpos.exception.GlobalExceptionHandler;
 import mx.com.bienestarpos.service.DashboardService;
+import mx.com.bienestarpos.model.Permission;
+import mx.com.bienestarpos.service.AccessControlService;
 import mx.com.bienestarpos.util.NavigationManager;
 
 import java.io.IOException;
+import java.net.URL;
 import java.util.Map;
 
 public class MainLayoutController {
@@ -30,6 +34,7 @@ public class MainLayoutController {
     @FXML private Button analyticsButton;
     @FXML private Button usersButton;
     @FXML private Button settingsButton;
+    @FXML private Label adminSectionLabel;
 
     private final DashboardService dashboardService = new DashboardService();
     private Map<String, Button> navigationButtons;
@@ -46,11 +51,25 @@ public class MainLayoutController {
         mx.com.bienestarpos.util.CurrentSession.user().ifPresent(user -> {
             sessionDisplayName.setText(user.displayName());
             sessionRole.setText(user.role());
+            configureNavigation(user.role());
         });
-        showDashboard();
+        // FXMLLoader ejecuta initialize antes de que el layout tenga Scene/Window.
+        // Diferir la vista inicial evita acceder a una ventana nula si una vista anidada falla.
+        Platform.runLater(() -> { if (AccessControlService.allows(Permission.DASHBOARD)) showDashboard(); else showPos(); });
     }
 
+    private void configureNavigation(String role) {
+        boolean administrator = "ADMIN".equals(role);
+        setNavigationVisible(dashboardButton, administrator); setNavigationVisible(categoriesButton, administrator);
+        setNavigationVisible(inventoryButton, administrator); setNavigationVisible(returnsButton, administrator);
+        setNavigationVisible(reportsButton, administrator); setNavigationVisible(analyticsButton, administrator);
+        setNavigationVisible(usersButton, administrator); setNavigationVisible(settingsButton, administrator);
+        adminSectionLabel.setVisible(administrator); adminSectionLabel.setManaged(administrator);
+    }
+    private void setNavigationVisible(Button button, boolean visible) { button.setVisible(visible); button.setManaged(visible); }
+
     @FXML private void showDashboard() {
+        if (!authorized(Permission.DASHBOARD)) return;
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/dashboard.fxml"));
             Node dashboard = loader.load();
@@ -61,11 +80,12 @@ public class MainLayoutController {
             contentArea.getChildren().setAll(dashboard);
             select("dashboard");
         } catch (IOException | RuntimeException exception) {
-            GlobalExceptionHandler.show(contentArea.getScene().getWindow(), "No se pudo cargar el dashboard.", exception);
+            GlobalExceptionHandler.show(ownerWindow(), "No se pudo cargar /fxml/dashboard.fxml.", exception);
         }
     }
 
     @FXML private void showProducts() {
+        if (!authorized(Permission.PRODUCT_READ)) return;
         try {
             Node products = FXMLLoader.load(getClass().getResource("/fxml/products.fxml"));
             pageTitle.setText("Productos");
@@ -73,11 +93,12 @@ public class MainLayoutController {
             contentArea.getChildren().setAll(products);
             select("products");
         } catch (IOException | RuntimeException exception) {
-            GlobalExceptionHandler.show(contentArea.getScene().getWindow(), "No se pudo cargar el catálogo de productos.", exception);
+            GlobalExceptionHandler.show(ownerWindow(), "No se pudo cargar /fxml/products.fxml.", exception);
         }
     }
 
     @FXML private void showInventory() {
+        if (!authorized(Permission.INVENTORY_READ)) return;
         try {
             Node inventory = FXMLLoader.load(getClass().getResource("/fxml/inventory.fxml"));
             pageTitle.setText("Inventario");
@@ -85,11 +106,12 @@ public class MainLayoutController {
             contentArea.getChildren().setAll(inventory);
             select("inventory");
         } catch (IOException | RuntimeException exception) {
-            GlobalExceptionHandler.show(contentArea.getScene().getWindow(), "No se pudo cargar el inventario.", exception);
+            GlobalExceptionHandler.show(ownerWindow(), "No se pudo cargar /fxml/inventory.fxml.", exception);
         }
     }
 
     @FXML private void showPos() {
+        if (!authorized(Permission.POS)) return;
         try {
             Node pos = FXMLLoader.load(getClass().getResource("/fxml/pos.fxml"));
             pageTitle.setText("Punto de venta");
@@ -97,26 +119,34 @@ public class MainLayoutController {
             contentArea.getChildren().setAll(pos);
             select("pos");
         } catch (IOException | RuntimeException exception) {
-            GlobalExceptionHandler.show(contentArea.getScene().getWindow(), "No se pudo abrir la caja.", exception);
+            GlobalExceptionHandler.show(ownerWindow(), "No se pudo cargar /fxml/pos.fxml.", exception);
         }
     }
 
-    @FXML private void showCategories() { showPending("Categorías", "La administración de categorías se habilitará en su etapa.", "categories"); }
-    @FXML private void showSales() { showSalesHistory("Historial de ventas", "Consulta, filtra y reimprime tickets", "sales"); }
-    @FXML private void showReturns() { showSalesHistory("Historial y devoluciones", "Consulta ventas y registra devoluciones auditables", "returns"); }
+    @FXML private void showCategories() { if (authorized(Permission.CATEGORY_WRITE)) showView("/fxml/categories.fxml", "Categorías", "Administra categorías y subcategorías del catálogo", "categories"); }
+    @FXML private void showSales() { if (authorized(Permission.SALES_READ)) showSalesHistory("Historial de ventas", "Consulta, filtra y reimprime tickets", "sales"); }
+    @FXML private void showReturns() { if (authorized(Permission.RETURNS)) showView("/fxml/returns.fxml", "Devoluciones", "Consulta ventas elegibles y administra devoluciones", "returns"); }
+
+    private void showView(String resource, String title, String subtitle, String key) {
+        URL location = getClass().getResource(resource);
+        if (location == null) {
+            GlobalExceptionHandler.show(ownerWindow(), "No se encontró la vista " + resource,
+                    new IllegalStateException("No existe el recurso classpath " + resource));
+            return;
+        }
+        try {
+            Node view = new FXMLLoader(location).load();
+            pageTitle.setText(title); pageSubtitle.setText(subtitle);
+            contentArea.getChildren().setAll(view); select(key);
+        } catch (IOException | RuntimeException exception) {
+            GlobalExceptionHandler.show(ownerWindow(), "No se pudo cargar " + resource, exception);
+        }
+    }
 
     private void showSalesHistory(String title, String subtitle, String key) {
-        try {
-            Node view = FXMLLoader.load(getClass().getResource("/fxml/sales.fxml"));
-            pageTitle.setText(title);
-            pageSubtitle.setText(subtitle);
-            contentArea.getChildren().setAll(view);
-            select(key);
-        } catch (IOException | RuntimeException exception) {
-            GlobalExceptionHandler.show(contentArea.getScene().getWindow(), "No se pudo abrir el historial de ventas.", exception);
-        }
+        showView("/fxml/sales.fxml", title, subtitle, key);
     }
-    @FXML private void showReports() { showReportsView(); }
+    @FXML private void showReports() { if (authorized(Permission.REPORTS)) showReportsView(); }
 
     private void showReportsView() {
         try {
@@ -124,10 +154,10 @@ public class MainLayoutController {
             pageTitle.setText("Reportes"); pageSubtitle.setText("Análisis documentado de inventario, ventas y devoluciones");
             contentArea.getChildren().setAll(view); select("reports");
         } catch (IOException | RuntimeException exception) {
-            GlobalExceptionHandler.show(contentArea.getScene().getWindow(), "No se pudo abrir el módulo de reportes.", exception);
+            GlobalExceptionHandler.show(ownerWindow(), "No se pudo cargar /fxml/reports.fxml.", exception);
         }
     }
-    @FXML private void showAnalytics() { showAnalyticsView(); }
+    @FXML private void showAnalytics() { if (authorized(Permission.ANALYTICS)) showAnalyticsView(); }
 
     private void showAnalyticsView() {
         try {
@@ -137,11 +167,18 @@ public class MainLayoutController {
             contentArea.getChildren().setAll(view);
             select("analytics");
         } catch (IOException | RuntimeException exception) {
-            GlobalExceptionHandler.show(contentArea.getScene().getWindow(), "No se pudo abrir el análisis inteligente.", exception);
+            GlobalExceptionHandler.show(ownerWindow(), "No se pudo cargar /fxml/analytics.fxml.", exception);
         }
     }
-    @FXML private void showUsers() { showPending("Usuarios", "La administración de usuarios se habilitará en su etapa.", "users"); }
-    @FXML private void showSettings() { showPending("Configuración", "La configuración avanzada se habilitará en su etapa.", "settings"); }
+    @FXML private void showUsers() { if (authorized(Permission.USERS_MANAGE)) showView("/fxml/users.fxml", "Usuarios", "Crea cuentas, administra roles y revisa auditoría", "users"); }
+    @FXML private void showSettings() { if (authorized(Permission.SETTINGS)) showView("/fxml/settings.fxml", "Configuración", "Preferencias, seguridad y respaldos de SQLite", "settings"); }
+
+    private boolean authorized(Permission permission) {
+        if (AccessControlService.allows(permission)) return true;
+        GlobalExceptionHandler.show(ownerWindow(), "No tienes permiso para acceder a esta sección.",
+                new SecurityException("Permiso requerido: " + permission));
+        return false;
+    }
 
     private void showPending(String title, String message, String key) {
         Label heading = new Label("Módulo pendiente");
@@ -160,6 +197,10 @@ public class MainLayoutController {
     private void select(String selectedKey) {
         navigationButtons.forEach((key, button) -> button.getStyleClass().remove("nav-selected"));
         navigationButtons.get(selectedKey).getStyleClass().add("nav-selected");
+    }
+
+    private javafx.stage.Window ownerWindow() {
+        return contentArea == null || contentArea.getScene() == null ? null : contentArea.getScene().getWindow();
     }
 
     @FXML private void logout() { mx.com.bienestarpos.util.CurrentSession.clear(); NavigationManager.showLogin(); }

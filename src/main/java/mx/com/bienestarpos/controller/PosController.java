@@ -13,6 +13,7 @@ import javafx.stage.FileChooser;
 import javafx.stage.Window;
 import mx.com.bienestarpos.dao.impl.SqliteProductDao;
 import mx.com.bienestarpos.dao.impl.SqliteSaleDao;
+import mx.com.bienestarpos.dao.impl.SqliteSettingsDao;
 import mx.com.bienestarpos.model.Product;
 import mx.com.bienestarpos.model.PricedSaleLine;
 import mx.com.bienestarpos.model.SaleCartLine;
@@ -22,6 +23,7 @@ import mx.com.bienestarpos.model.ShoppingCart;
 import mx.com.bienestarpos.service.ProductService;
 import mx.com.bienestarpos.service.SaleService;
 import mx.com.bienestarpos.service.TicketExportService;
+import mx.com.bienestarpos.service.SettingsService;
 import mx.com.bienestarpos.util.CurrentSession;
 import mx.com.bienestarpos.util.ReceiptRenderer;
 
@@ -57,7 +59,8 @@ public class PosController {
 
     private final ProductService productService = new ProductService(new SqliteProductDao());
     private final SaleService saleService = new SaleService(new SqliteProductDao(), new SqliteSaleDao());
-    private final TicketExportService ticketExportService = new TicketExportService();
+    private final SettingsService settingsService = new SettingsService(new SqliteSettingsDao());
+    private final TicketExportService ticketExportService = new TicketExportService(settingsService);
     private final ShoppingCart cart = new ShoppingCart();
     private String idempotencyKey = SaleService.newIdempotencyKey();
     private boolean finalizing;
@@ -140,9 +143,8 @@ public class PosController {
 
     @FXML private void cancelSale() {
         if (cart.isEmpty()) { searchField.clear(); barcodeField.clear(); scanFeedback.setText("Venta cancelada."); barcodeField.requestFocus(); return; }
-        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION, "Se quitarán todos los artículos del carrito. No se registrará ninguna venta.", ButtonType.CANCEL, ButtonType.OK);
-        confirm.initOwner(cartTable.getScene().getWindow()); confirm.setTitle("Cancelar venta"); confirm.setHeaderText("¿Cancelar la operación actual?");
-        if (confirm.showAndWait().filter(ButtonType.OK::equals).isPresent()) {
+        boolean accepted = !settingsService.salesPreferences().confirmBeforeCancel() || confirmAction("Se quitarán todos los artículos del carrito. No se registrará ninguna venta.", "Cancelar venta", "¿Cancelar la operación actual?");
+        if (accepted) {
             cart.clear(); idempotencyKey = SaleService.newIdempotencyKey(); refreshCart(); searchField.clear(); barcodeField.clear(); barcodeField.requestFocus(); scanFeedback.setText("Venta cancelada.");
         }
     }
@@ -151,6 +153,7 @@ public class PosController {
         if (finalizing) return;
         if (cart.isEmpty()) { showError("Agrega productos antes de finalizar la venta."); return; }
         if (CurrentSession.user().isEmpty()) { showError("Inicia sesión antes de cobrar."); return; }
+        if (settingsService.salesPreferences().confirmBeforeSale() && !confirmAction("Total de la venta: "+money(cart.total()), "Confirmar venta", "¿Continuar al cobro?") ) return;
         finalizing = true; finalizeButton.setDisable(true);
         try {
             Optional<SaleReceipt> receipt = collectCashPayment();
@@ -201,8 +204,9 @@ public class PosController {
     private void showReceipt(SaleReceipt receipt) {
         Dialog<Void> dialog = new Dialog<>(); dialog.initOwner(cartTable.getScene().getWindow()); dialog.setTitle("Ticket de venta"); dialog.setHeaderText("Venta completada · " + receipt.folio()); dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
         Label logo = new Label("B"); logo.getStyleClass().add("receipt-logo");
-        Label business = new Label("BIENESTARPOS · TIENDA DE ABARROTES"); business.getStyleClass().add("receipt-business");
-        TextArea preview = new TextArea(ReceiptRenderer.asText(receipt)); preview.setEditable(false); preview.setWrapText(false); preview.getStyleClass().add("receipt-preview"); preview.setPrefColumnCount(46); preview.setPrefRowCount(26);
+        var ticket=settingsService.ticketConfiguration();
+        Label business = new Label(ticket.businessName()); business.getStyleClass().add("receipt-business");
+        TextArea preview = new TextArea(ReceiptRenderer.asText(receipt,ticket)); preview.setEditable(false); preview.setWrapText(false); preview.getStyleClass().add("receipt-preview"); preview.setPrefColumnCount(46); preview.setPrefRowCount(26);
         Button export = new Button("Exportar ticket imprimible (HTML)"); export.getStyleClass().add("primary-button");
         Label feedback = new Label(); feedback.getStyleClass().add("success-text");
         export.setOnAction(event -> exportReceipt(receipt, dialog.getOwner(), feedback));
@@ -223,6 +227,10 @@ public class PosController {
         lineCountLabel.setText(cart.lines().size() + (cart.lines().size() == 1 ? " línea" : " líneas"));
         subtotalLabel.setText(money(cart.subtotal())); discountLabel.setText("−" + money(cart.discountTotal())); totalLabel.setText(money(cart.total()));
         finalizeButton.setDisable(cart.isEmpty() || finalizing);
+    }
+
+    private boolean confirmAction(String message,String title,String header) {
+        Alert confirm=new Alert(Alert.AlertType.CONFIRMATION,message,ButtonType.CANCEL,ButtonType.OK); confirm.initOwner(cartTable.getScene().getWindow()); confirm.setTitle(title); confirm.setHeaderText(header); return confirm.showAndWait().filter(ButtonType.OK::equals).isPresent();
     }
 
     private void handleShortcut(KeyEvent event) {

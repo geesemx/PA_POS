@@ -14,18 +14,25 @@ public final class DatabaseInitializer {
             String url = DatabaseConfig.jdbcUrl();
             Path path = Path.of(url.substring("jdbc:sqlite:".length()));
             if (path.getParent() != null) Files.createDirectories(path.getParent());
-            try (var connection = DatabaseConnection.getConnection(); var statement = connection.createStatement()) {
+            try (var connection = DatabaseConnection.getConnection()) {
+                connection.setAutoCommit(false);
+                try (var statement = connection.createStatement()) {
                 statement.execute("""
                     CREATE TABLE IF NOT EXISTS app_user (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
                         username TEXT NOT NULL COLLATE NOCASE UNIQUE,
                         password_hash TEXT NOT NULL,
                         display_name TEXT NOT NULL,
+                        first_name TEXT NOT NULL DEFAULT '',
+                        last_name TEXT NOT NULL DEFAULT '',
                         role TEXT NOT NULL CHECK (role IN ('ADMIN', 'CAJERO')),
                         active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
                         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                     )
                     """);
+                ensureColumn(connection, "app_user", "first_name", "TEXT NOT NULL DEFAULT ''");
+                ensureColumn(connection, "app_user", "last_name", "TEXT NOT NULL DEFAULT ''");
+                statement.execute("UPDATE app_user SET first_name=display_name WHERE first_name=''");
                 statement.execute("""
                     CREATE TABLE IF NOT EXISTS app_setting (
                         setting_key TEXT PRIMARY KEY,
@@ -33,7 +40,22 @@ public final class DatabaseInitializer {
                         updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                     )
                     """);
-                statement.execute("INSERT INTO app_setting(setting_key, setting_value) VALUES ('schema_version', '5') ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value, updated_at=CURRENT_TIMESTAMP");
+                statement.execute("INSERT INTO app_setting(setting_key, setting_value) VALUES ('schema_version', '6') ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value, updated_at=CURRENT_TIMESTAMP");
+                statement.execute("""
+                    CREATE TABLE IF NOT EXISTS user_admin_audit (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        actor_user_id INTEGER NOT NULL REFERENCES app_user(id),
+                        affected_user_id INTEGER NOT NULL REFERENCES app_user(id),
+                        actor_username TEXT NOT NULL,
+                        affected_username TEXT NOT NULL,
+                        action TEXT NOT NULL CHECK(action IN ('CREATE','UPDATE','ROLE_CHANGE','DEACTIVATE','REACTIVATE','PASSWORD_RESET')),
+                        details TEXT NOT NULL,
+                        occurred_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    )
+                    """);
+                statement.execute("CREATE INDEX IF NOT EXISTS idx_user_admin_audit_target ON user_admin_audit(affected_user_id,occurred_at DESC)");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_user_admin_audit_update BEFORE UPDATE ON user_admin_audit BEGIN SELECT RAISE(ABORT, 'user audit events are immutable'); END");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_user_admin_audit_delete BEFORE DELETE ON user_admin_audit BEGIN SELECT RAISE(ABORT, 'user audit events cannot be deleted'); END");
                 statement.execute("""
                     CREATE TABLE IF NOT EXISTS category (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -107,12 +129,20 @@ public final class DatabaseInitializer {
                         idempotency_key TEXT NOT NULL UNIQUE,
                         sold_at TEXT NOT NULL,
                         cashier_user_id INTEGER NOT NULL REFERENCES app_user(id),
+                        cashier_username_snapshot TEXT NOT NULL DEFAULT '',
+                        cashier_name_snapshot TEXT NOT NULL DEFAULT '',
                         subtotal NUMERIC NOT NULL CHECK(subtotal >= 0),
                         discount_total NUMERIC NOT NULL CHECK(discount_total >= 0),
                         total NUMERIC NOT NULL CHECK(total > 0),
                         status TEXT NOT NULL CHECK(status IN ('COMPLETED'))
                     )
                     """);
+                ensureColumn(connection, "sale", "cashier_username_snapshot", "TEXT NOT NULL DEFAULT ''");
+                ensureColumn(connection, "sale", "cashier_name_snapshot", "TEXT NOT NULL DEFAULT ''");
+                // Existing installations already have this immutability trigger; pause it inside
+                // the migration transaction so the one-time snapshot backfill can run safely.
+                statement.execute("DROP TRIGGER IF EXISTS prevent_sale_update");
+                statement.execute("UPDATE sale SET cashier_username_snapshot=(SELECT username FROM app_user WHERE app_user.id=sale.cashier_user_id), cashier_name_snapshot=(SELECT display_name FROM app_user WHERE app_user.id=sale.cashier_user_id) WHERE cashier_username_snapshot='' OR cashier_name_snapshot=''");
                 statement.execute("""
                     CREATE TABLE IF NOT EXISTS sale_line (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -178,9 +208,21 @@ public final class DatabaseInitializer {
                         throw new SQLException("SQLite quick_check detectó una base de datos inconsistente.");
                     }
                 }
+                connection.commit();
+                }
             }
         } catch (Exception exception) {
             throw new DatabaseInitializationException("No fue posible inicializar la base de datos SQLite.", exception);
+        }
+    }
+
+    private static void ensureColumn(java.sql.Connection connection, String table, String column, String definition) throws SQLException {
+        boolean exists = false;
+        try (var statement = connection.createStatement(); var result = statement.executeQuery("PRAGMA table_info(" + table + ")")) {
+            while (result.next()) if (column.equalsIgnoreCase(result.getString("name"))) { exists = true; break; }
+        }
+        if (!exists) try (var statement = connection.createStatement()) {
+            statement.execute("ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition);
         }
     }
 }

@@ -44,6 +44,7 @@ public class ProductCatalogController {
     @FXML private TableColumn<Product, String> statusColumn;
     @FXML private Label resultCount;
     @FXML private Label errorLabel;
+    @FXML private javafx.scene.control.Button newProductButton, editButton, deactivateButton, categoriesButton;
 
     private final ProductService service = new ProductService(new SqliteProductDao());
     private final ProductImageStorage imageStorage = new ProductImageStorage();
@@ -53,6 +54,9 @@ public class ProductCatalogController {
     private volatile long searchGeneration;
 
     @FXML private void initialize() {
+        boolean canManage = mx.com.bienestarpos.service.AccessControlService.allows(mx.com.bienestarpos.model.Permission.PRODUCT_WRITE);
+        newProductButton.setDisable(!canManage); editButton.setDisable(!canManage); deactivateButton.setDisable(!canManage);
+        categoriesButton.setDisable(!mx.com.bienestarpos.service.AccessControlService.allows(mx.com.bienestarpos.model.Permission.CATEGORY_WRITE));
         codeColumn.setCellValueFactory(cell -> new javafx.beans.property.SimpleStringProperty(cell.getValue().internalCode()));
         nameColumn.setCellValueFactory(cell -> new javafx.beans.property.SimpleStringProperty(cell.getValue().name()));
         categoryColumn.setCellValueFactory(cell -> new javafx.beans.property.SimpleStringProperty(cell.getValue().categoryName()
@@ -84,11 +88,12 @@ public class ProductCatalogController {
         reload();
     }
 
-    @FXML private void newProduct() { showProductForm(null); }
-    @FXML private void editSelected() { Product p = productsTable.getSelectionModel().getSelectedItem(); if (p == null) showMessage("Selecciona un producto para editar."); else showProductForm(p); }
+    @FXML private void newProduct() { if (!mx.com.bienestarpos.service.AccessControlService.allows(mx.com.bienestarpos.model.Permission.PRODUCT_WRITE)) { showError("No tienes permiso para crear productos."); return; } showProductForm(null); }
+    @FXML private void editSelected() { if (!mx.com.bienestarpos.service.AccessControlService.allows(mx.com.bienestarpos.model.Permission.PRODUCT_WRITE)) { showError("No tienes permiso para editar productos."); return; } Product p = productsTable.getSelectionModel().getSelectedItem(); if (p == null) showMessage("Selecciona un producto para editar."); else showProductForm(p); }
     @FXML private void detailsSelected() { Product p = productsTable.getSelectionModel().getSelectedItem(); if (p == null) showMessage("Selecciona un producto para consultar sus detalles."); else showDetails(p); }
 
     @FXML private void deactivateSelected() {
+        if (!mx.com.bienestarpos.service.AccessControlService.allows(mx.com.bienestarpos.model.Permission.PRODUCT_WRITE)) { showError("No tienes permiso para dar de baja productos."); return; }
         Product product = productsTable.getSelectionModel().getSelectedItem();
         if (product == null) { showMessage("Selecciona un producto para darlo de baja."); return; }
         Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION, "Se ocultará “" + product.name() + "” del catálogo. No se borrará físicamente.", ButtonType.CANCEL, ButtonType.OK);
@@ -96,7 +101,7 @@ public class ProductCatalogController {
         if (confirmation.showAndWait().filter(ButtonType.OK::equals).isPresent()) runAction(() -> { service.deactivate(product.id()); reload(); });
     }
 
-    @FXML private void manageCategories() { showCategoryManager(); }
+    @FXML private void manageCategories() { if (!mx.com.bienestarpos.service.AccessControlService.allows(mx.com.bienestarpos.model.Permission.CATEGORY_WRITE)) { showError("No tienes permiso para administrar categorías."); return; } showCategoryManager(); }
 
     private void showProductForm(Product current) {
         Dialog<Product> dialog = new Dialog<>();
@@ -242,8 +247,16 @@ public class ProductCatalogController {
     private void showError(String message) { Alert alert = new Alert(Alert.AlertType.ERROR, message == null ? "Ocurrió un error." : message, ButtonType.OK); alert.initOwner(productsTable.getScene().getWindow()); alert.setHeaderText("No se pudo completar la operación"); alert.showAndWait(); }
     private void showMessage(String message) { Alert alert = new Alert(Alert.AlertType.INFORMATION, message, ButtonType.OK); alert.initOwner(productsTable.getScene().getWindow()); alert.setHeaderText(null); alert.showAndWait(); }
     private boolean confirm(String message) { Alert alert = new Alert(Alert.AlertType.CONFIRMATION, message, ButtonType.CANCEL, ButtonType.OK); alert.initOwner(productsTable.getScene().getWindow()); return alert.showAndWait().filter(ButtonType.OK::equals).isPresent(); }
-    private void previewStored(ImageView image, String relative) { try { Path base = Path.of(System.getProperty("bienestarpos.data.dir", "data")).toAbsolutePath().normalize(); Path path = base.resolve(relative).normalize(); if (path.startsWith(base) && java.nio.file.Files.exists(path)) image.setImage(new javafx.scene.image.Image(path.toUri().toString(), false)); else image.setImage(defaultImage()); } catch (RuntimeException exception) { image.setImage(defaultImage()); showMessage("No se pudo cargar la imagen del producto: " + exception.getMessage()); } }
-    private javafx.scene.image.Image defaultImage() { var resource = getClass().getResource("/images/product-placeholder.png"); return resource == null ? null : new javafx.scene.image.Image(resource.toExternalForm(), false); }
+    private void previewStored(ImageView image, String relative) { try { Path base = Path.of(System.getProperty("bienestarpos.data.dir", "data")).toAbsolutePath().normalize(); Path stored = Path.of(relative); if (stored.isAbsolute()) { image.setImage(defaultImage()); return; } Path path = base.resolve(stored).normalize(); if (path.startsWith(base) && java.nio.file.Files.isRegularFile(path)) { javafx.scene.image.Image loaded = new javafx.scene.image.Image(path.toUri().toString(), false); image.setImage(loaded.isError() ? defaultImage() : loaded); } else image.setImage(defaultImage()); } catch (RuntimeException exception) { image.setImage(defaultImage()); } }
+    private javafx.scene.image.Image defaultImage() {
+        var resource = getClass().getResource("/images/product-placeholder.png");
+        if (resource != null) {
+            var image = new javafx.scene.image.Image(resource.toExternalForm(), false);
+            if (!image.isError()) return image;
+        }
+        // La vista del catálogo sigue siendo utilizable aun si el recurso de respaldo falta.
+        return new javafx.scene.image.WritableImage(1, 1);
+    }
     private TextField field(String prompt) { TextField f = new TextField(); f.setPromptText(prompt); return f; }
     private Label label(String text) { Label label = new Label(text); label.getStyleClass().add("form-label"); return label; }
     private VBox formGrid(Object... pairs) { VBox box = new VBox(7); for (int i=0;i<pairs.length;i+=2) box.getChildren().addAll(label((String)pairs[i]), (javafx.scene.Node)pairs[i+1]); box.getStyleClass().add("product-form"); return box; }

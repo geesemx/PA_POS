@@ -12,10 +12,13 @@ import javafx.stage.FileChooser;
 import javafx.stage.Window;
 import mx.com.bienestarpos.dao.impl.SqliteReturnDao;
 import mx.com.bienestarpos.dao.impl.SqliteSaleDao;
+import mx.com.bienestarpos.dao.impl.SqliteSettingsDao;
 import mx.com.bienestarpos.model.*;
 import mx.com.bienestarpos.service.ReturnReceiptExportService;
 import mx.com.bienestarpos.service.ReturnService;
 import mx.com.bienestarpos.service.SalesHistoryService;
+import mx.com.bienestarpos.service.SettingsService;
+import mx.com.bienestarpos.service.TicketExportService;
 import mx.com.bienestarpos.util.ReceiptRenderer;
 import mx.com.bienestarpos.util.ReturnReceiptRenderer;
 
@@ -42,13 +45,17 @@ public class SalesHistoryController {
     @FXML private TableColumn<SaleListItem, String> totalColumn;
     @FXML private Label resultCount;
     @FXML private Label feedback;
+    @FXML private Button showReturnsButton, startReturnButton;
 
     private final SalesHistoryService history = new SalesHistoryService(new SqliteSaleDao());
     private final ReturnService returns = new ReturnService(new SqliteReturnDao());
     private final ReturnReceiptExportService returnExport = new ReturnReceiptExportService();
+    private final SettingsService settings = new SettingsService(new SqliteSettingsDao());
     private final DateTimeFormatter dateTime = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     @FXML private void initialize() {
+        boolean canReturn = mx.com.bienestarpos.service.AccessControlService.allows(mx.com.bienestarpos.model.Permission.RETURNS);
+        showReturnsButton.setDisable(!canReturn); startReturnButton.setDisable(!canReturn);
         folioColumn.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().folio()));
         dateColumn.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().soldAt().format(dateTime)));
         cashierColumn.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().cashierName() + " · " + cell.getValue().cashierUsername()));
@@ -95,7 +102,7 @@ public class SalesHistoryController {
     }
 
     private void showReceipt(SaleReceipt receipt, String title) {
-        TextArea preview = new TextArea(ReceiptRenderer.asText(receipt)); preview.setEditable(false); preview.setWrapText(false); preview.setPrefColumnCount(54); preview.setPrefRowCount(25);
+        TextArea preview = new TextArea(ReceiptRenderer.asText(receipt,settings.ticketConfiguration())); preview.setEditable(false); preview.setWrapText(false); preview.setPrefColumnCount(54); preview.setPrefRowCount(25);
         Button print = new Button("Imprimir ticket"); print.getStyleClass().add("primary-button");
         Button export = new Button("Exportar ticket HTML"); export.getStyleClass().add("secondary-button");
         Label status = new Label(); status.getStyleClass().add("success-text");
@@ -126,7 +133,7 @@ public class SalesHistoryController {
     private void exportSaleTicket(SaleReceipt receipt, Window owner, Label status) {
         FileChooser chooser = new FileChooser(); chooser.setTitle("Guardar ticket para reimpresión"); chooser.setInitialFileName(receipt.folio() + ".html"); chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Ticket HTML imprimible", "*.html"));
         var file = chooser.showSaveDialog(owner); if (file == null) return;
-        try { new mx.com.bienestarpos.service.TicketExportService().exportHtml(receipt, file.toPath()); status.setText("Ticket guardado: " + file.getAbsolutePath()); }
+        try { new TicketExportService(settings).exportHtml(receipt, file.toPath()); status.setText("Ticket guardado: " + file.getAbsolutePath()); }
         catch (Exception exception) { error("No se pudo exportar el ticket: " + exception.getMessage()); }
     }
 
@@ -165,7 +172,8 @@ public class SalesHistoryController {
                 BigDecimal amount = new BigDecimal(quantity.getText().trim().replace(',', '.'));
                 if (amount.signum() <= 0 || amount.scale() > 4 || amount.compareTo(line.returnableQuantity()) > 0) throw new IllegalArgumentException("La cantidad debe ser positiva y no superar el saldo pendiente.");
                 if (draft.getItems().stream().anyMatch(item -> item.original().saleLineId() == line.saleLineId())) throw new IllegalArgumentException("Ese producto ya está en la devolución.");
-                BigDecimal refund = line.unitPrice().multiply(amount).setScale(2, RoundingMode.HALF_UP).multiply(BigDecimal.valueOf(100).subtract(line.discountPercent())).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+                BigDecimal refund = amount.compareTo(line.returnableQuantity()) == 0 ? line.remainingRefund()
+                        : line.unitPrice().multiply(amount).setScale(2, RoundingMode.HALF_UP).multiply(BigDecimal.valueOf(100).subtract(line.discountPercent())).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP).min(line.remainingRefund());
                 draft.getItems().add(new DraftLine(line, amount, disposition.getValue(), refund)); status.setText(""); quantity.clear();
             } catch (RuntimeException exception) { status.setText(exception.getMessage()); }
         });

@@ -22,19 +22,19 @@
         </VBox>
         <VBox spacing="9" HBox.hgrow="ALWAYS" styleClass="stat-card">
             <HBox alignment="CENTER_LEFT"><Label text="PRODUCTOS" styleClass="stat-label"/><Label text="□" styleClass="stat-icon violet-icon"/></HBox>
-            <Label fx:id="productCountValue" text="—" styleClass="stat-value"/><Label text="Catálogo pendiente" styleClass="stat-footnote"/>
+            <Label fx:id="productCountValue" text="—" styleClass="stat-value"/><Label text="Productos activos" styleClass="stat-footnote"/>
         </VBox>
         <VBox spacing="9" HBox.hgrow="ALWAYS" styleClass="stat-card">
             <HBox alignment="CENTER_LEFT"><Label text="BAJO STOCK" styleClass="stat-label"/><Label text="!" styleClass="stat-icon amber-icon"/></HBox>
-            <Label fx:id="lowStockValue" text="—" styleClass="stat-value"/><Label text="Inventario pendiente" styleClass="stat-footnote"/>
+            <Label fx:id="lowStockValue" text="—" styleClass="stat-value"/><Label text="En mínimo configurado" styleClass="stat-footnote"/>
         </VBox>
         <VBox spacing="9" HBox.hgrow="ALWAYS" styleClass="stat-card">
             <HBox alignment="CENTER_LEFT"><Label text="AGOTADOS" styleClass="stat-label"/><Label text="×" styleClass="stat-icon red-icon"/></HBox>
-            <Label fx:id="outOfStockValue" text="—" styleClass="stat-value"/><Label text="Inventario pendiente" styleClass="stat-footnote"/>
+            <Label fx:id="outOfStockValue" text="—" styleClass="stat-value"/><Label text="Sin existencias" styleClass="stat-footnote"/>
         </VBox>
     </HBox>
     <HBox spacing="16" VBox.vgrow="ALWAYS">
-        <VBox spacing="12" HBox.hgrow="1" styleClass="panel-card">
+        <VBox spacing="12" HBox.hgrow="ALWAYS" styleClass="panel-card">
             <HBox alignment="CENTER_LEFT"><VBox spacing="3" HBox.hgrow="ALWAYS"><Label text="Ventas" styleClass="panel-title"/><Label text="Actividad de ventas" styleClass="panel-subtitle"/></VBox><Label text="HOY" styleClass="period-chip"/></HBox>
             <StackPane VBox.vgrow="ALWAYS" minHeight="180" styleClass="chart-wrap">
                 <LineChart fx:id="salesChart" animated="false" legendVisible="false" createSymbols="true" horizontalGridLinesVisible="true" verticalGridLinesVisible="false" styleClass="sales-chart">
@@ -52,14 +52,14 @@
         </VBox>
     </HBox>
     <HBox spacing="16" VBox.vgrow="ALWAYS">
-        <VBox spacing="12" HBox.hgrow="1" styleClass="panel-card">
+        <VBox spacing="12" HBox.hgrow="ALWAYS" styleClass="panel-card">
             <VBox spacing="3"><Label text="Ventas recientes" styleClass="panel-title"/><Label text="Últimas operaciones registradas" styleClass="panel-subtitle"/></VBox>
             <TableView fx:id="recentSalesTable" VBox.vgrow="ALWAYS" styleClass="data-table">
                 <columns><TableColumn text="Ticket" prefWidth="130"/><TableColumn text="Hora" prefWidth="85"/><TableColumn text="Total" prefWidth="105"/></columns>
                 <placeholder><Label fx:id="recentSalesEmpty" text="Aún no hay ventas registradas" styleClass="table-empty"/></placeholder>
             </TableView>
         </VBox>
-        <VBox spacing="12" HBox.hgrow="1" styleClass="panel-card">
+        <VBox spacing="12" HBox.hgrow="ALWAYS" styleClass="panel-card">
             <VBox spacing="3"><Label text="Alertas de inventario" styleClass="panel-title"/><Label text="Productos que requieren atención" styleClass="panel-subtitle"/></VBox>
             <TableView fx:id="inventoryAlertsTable" VBox.vgrow="ALWAYS" styleClass="data-table">
                 <columns><TableColumn text="Producto" prefWidth="190"/><TableColumn text="Estado" prefWidth="145"/></columns>

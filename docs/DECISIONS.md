@@ -126,3 +126,57 @@
 - **Decisión:** El análisis inicial es determinista y local: consulta ventas completadas, líneas, devoluciones, existencias y mínimo configurado desde SQLite. El promedio diario requiere fechas de inicio y fin; la cobertura es `existencia / promedio diario`; el objetivo es 14 días de cobertura; la sugerencia es `ceil(max(mínimo, promedio × 14) - existencia)`, sin permitir valores negativos. Sin periodo completo no se extrapola demanda y se indica base limitada; solo se cubre el faltante contra el mínimo configurado. Menos de 14 días se etiqueta como historial limitado.
 - **Motivo:** Entregar recomendaciones reproducibles y disponibles sin API ni costo, evitando presentar estimaciones como predicciones seguras. Esta regla no considera lead time, múltiplos de compra, caducidad, temporada ni pedidos pendientes.
 - **Privacidad y extensión:** Un adaptador futuro `InsightProvider` puede recibir únicamente el resumen agregado que sea necesario, solo si el usuario/configuración lo habilita; la API local no lo instancia y la ausencia del proveedor no afecta la operación. Credenciales se leerían en tiempo de ejecución de un almacén seguro del sistema, jamás del código ni de la base SQLite. No enviar nombres de clientes, usuarios, folios ni líneas identificables por defecto. El resumen estadístico local permanece como fuente verificable; texto externo se identificaría como generado, no modificaría cifras, y no es condición para usar el módulo.
+
+## D-022 — Separación de pruebas por etiquetas JUnit
+
+- **Estado:** Aceptada para etapa 9C.
+- **Decisión:** Las pruebas usan las etiquetas `unit` e `integration`; los perfiles Maven `unit-tests` e `integration-tests` permiten ejecutar cada grupo por separado, mientras `mvn test` conserva la ejecución completa. Las pruebas de integración crean su propia SQLite temporal con JUnit `@TempDir`.
+- **Motivo:** Validar reglas aisladas y persistencia real sin tocar datos del usuario, con resultados reproducibles.
+
+## D-023 — Especificación académica basada en evidencia
+
+- **Estado:** Aceptada para etapa 9D.
+- **Decisión:** Los requisitos, estados, características de calidad y evidencias documentados deben trazarse al código, pruebas o necesidades explícitamente suministradas. Los datos faltantes del negocio se dejan como preguntas/plantillas; las referencias ISO se usan como estructura orientativa y no como declaración de certificación.
+- **Motivo:** Mantener una especificación revisable y académicamente útil sin convertir supuestos en hechos ni presentar una evaluación formal inexistente.
+
+## D-024 — Diagramas Mermaid trazados al código
+
+- **Estado:** Aceptada para etapa 9E.
+- **Decisión:** Los diagramas UML se mantienen como fuente Mermaid bajo `docs/uml/`, agrupados por tipo. Se incluyen solo clases, métodos, actores y flujos observados; estados no implementados se anotan por separado.
+- **Motivo:** Mantener diagramas editables y revisables junto al código, evitando que una imagen exportada o una propuesta futura se confunda con el comportamiento actual.
+
+## D-025 — Manual y evaluación UX basados en evidencia
+
+- **Estado:** Aceptada para etapa 9F.
+- **Decisión:** Documentar los flujos disponibles y marcar los destinos pendientes del código. El plan UX exige al menos tres participantes reales, consentimiento y entorno de prueba; las plantillas permanecen vacías hasta observar sesiones. La ejecución y sus hallazgos se reportan por separado del protocolo.
+- **Motivo:** Evitar instrucciones engañosas y preservar la integridad académica al distinguir el plan de investigación de resultados efectivamente recopilados.
+
+## D-026 — Vistas dedicadas para categorías y devoluciones
+
+- **Estado:** Aceptada para la revisión de módulos.
+- **Decisión:** Categorías y Devoluciones tienen FXML/controladores propios. Ventas conserva su historial/ticket; Devoluciones usa `ReturnService` y DAO existentes para consultar ventas, cantidades pendientes, disposición, confirmación, historial y comprobante. Categorías delega su persistencia a `ProductService`/`ProductDao`; reactivar una clasificación no reactiva productos automáticamente.
+- **Motivo:** Evitar que distintos destinos del menú presenten la misma vista y mantener las reglas de negocio/transacciones existentes en las capas de servicio/DAO.
+
+## D-027 — Dashboard respaldado por métricas SQLite
+
+- **Estado:** Aceptada para la revisión de módulos.
+- **Decisión:** `DashboardDao` concentra consultas de lectura; el servicio pide snapshot del día actual. Métricas ausentes por falta de ventas se muestran como cero y listas/gráficos mantienen estados vacíos; no se usan datos simulados.
+- **Motivo:** El catálogo, inventario y ventas ya están persistidos, por lo que conservar un dashboard permanentemente vacío ocultaba capacidades existentes.
+
+## D-028 — Roles iniciales y administración segura de cuentas
+
+- **Estado:** Aceptada para el módulo de usuarios.
+- **Decisión:** Mantener los únicos roles definidos por el esquema vigente (`ADMIN`, `CAJERO`). `AccessControlService` aplica permisos en vistas y servicios; CAJERO puede usar POS, leer productos y consultar exclusivamente ventas propias. Todas las demás capacidades actuales requieren ADMIN.
+- **Motivo:** No existe una definición de permisos aprobada para `SUPERVISOR`; añadirlo sin política coherente crearía permisos ambiguos y exigiría alterar la restricción del esquema.
+
+## D-029 — Identidad histórica y auditoría de administración
+
+- **Estado:** Aceptada para el módulo de usuarios.
+- **Decisión:** No borrar cuentas; desactivarlas y conservar sus referencias. Guardar un snapshot de usuario/nombre en nuevas ventas y backfill en las existentes. Registrar cambios administrativos en una tabla append-only sin contraseñas ni hashes. Proteger la última cuenta ADMIN activa.
+- **Motivo:** Preservar trazabilidad de ventas e inventario aunque cambie el nombre de cuenta y evitar el bloqueo administrativo por error.
+
+## D-030 — Preferencias de configuración y respaldo SQLite
+
+- **Estado:** Aceptada para el módulo Configuración.
+- **Decisión:** Persistir preferencias con claves en `app_setting`, sin tabla adicional. Mantener moneda MXN y prohibición de stock insuficiente como reglas fijas; permitir configurar confirmaciones, presentación de tickets y visibilidad de alertas. Guardar logos dentro de `bienestarpos.data.dir`. Para respaldos usar la API online backup del driver SQLite, validar un archivo temporal y moverlo al destino tras `quick_check`. No habilitar restauración ni modificación de la ruta activa en esta etapa.
+- **Motivo:** Dar personalización segura sin cambiar reglas monetarias/inventario no diseñadas para configuración, y generar copias consistentes mientras SQLite controla transacciones activas.

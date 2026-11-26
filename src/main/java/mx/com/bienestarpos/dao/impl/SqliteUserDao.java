@@ -18,7 +18,7 @@ public class SqliteUserDao implements UserDao {
 
     @Override
     public User createFirstAdmin(String username, String displayName, char[] password) {
-        String sql = "INSERT INTO app_user(username,password_hash,display_name,role) VALUES(?,?,?,'ADMIN')";
+        String sql = "INSERT INTO app_user(username,password_hash,display_name,first_name,last_name,role) VALUES(?,?,?,?,'','ADMIN')";
         try (var connection = DatabaseConnection.getConnection()) {
             connection.setAutoCommit(false);
             try {
@@ -29,6 +29,7 @@ public class SqliteUserDao implements UserDao {
                     statement.setString(1, username.trim());
                     statement.setString(2, PasswordHasher.hash(password));
                     statement.setString(3, displayName.trim());
+                    statement.setString(4, displayName.trim());
                     statement.executeUpdate();
                 }
                 long id;

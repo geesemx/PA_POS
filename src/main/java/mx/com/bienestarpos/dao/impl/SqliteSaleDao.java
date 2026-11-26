@@ -21,11 +21,12 @@ import java.util.UUID;
 
 public class SqliteSaleDao implements SaleDao {
     @Override public List<SaleListItem> findSales(SaleSearchFilter filter) {
-        StringBuilder sql = new StringBuilder("SELECT s.id,s.folio,s.sold_at,u.username,u.display_name,s.total,p.payment_method,s.status,COUNT(l.id) AS item_count FROM sale s JOIN app_user u ON u.id=s.cashier_user_id JOIN sale_payment p ON p.sale_id=s.id LEFT JOIN sale_line l ON l.sale_id=s.id WHERE 1=1");
-        if (filter != null && filter.query() != null && !filter.query().isBlank()) sql.append(" AND (s.folio LIKE ? ESCAPE '\\' OR u.username LIKE ? ESCAPE '\\' OR u.display_name LIKE ? ESCAPE '\\')");
+        StringBuilder sql = new StringBuilder("SELECT s.id,s.folio,s.sold_at,COALESCE(NULLIF(s.cashier_username_snapshot,''),u.username) AS cashier_username,COALESCE(NULLIF(s.cashier_name_snapshot,''),u.display_name) AS cashier_name,s.total,p.payment_method,s.status,COUNT(l.id) AS item_count FROM sale s JOIN app_user u ON u.id=s.cashier_user_id JOIN sale_payment p ON p.sale_id=s.id LEFT JOIN sale_line l ON l.sale_id=s.id WHERE 1=1");
+        if (filter != null && filter.query() != null && !filter.query().isBlank()) sql.append(" AND (s.folio LIKE ? ESCAPE '\\' OR COALESCE(NULLIF(s.cashier_username_snapshot,''),u.username) LIKE ? ESCAPE '\\' OR COALESCE(NULLIF(s.cashier_name_snapshot,''),u.display_name) LIKE ? ESCAPE '\\')");
         if (filter != null && filter.fromDate() != null) sql.append(" AND substr(s.sold_at,1,10)>=?");
         if (filter != null && filter.toDate() != null) sql.append(" AND substr(s.sold_at,1,10)<=?");
         if (filter != null && filter.paymentMethod() != null) sql.append(" AND p.payment_method=?");
+        if (filter != null && filter.cashierUserId() != null) sql.append(" AND s.cashier_user_id=?");
         sql.append(" GROUP BY s.id ORDER BY s.sold_at DESC,s.id DESC");
         try (var connection = DatabaseConnection.getConnection(); var statement = connection.prepareStatement(sql.toString())) {
             int index = 1;
@@ -35,10 +36,11 @@ public class SqliteSaleDao implements SaleDao {
             }
             if (filter != null && filter.fromDate() != null) statement.setString(index++, filter.fromDate().toString());
             if (filter != null && filter.toDate() != null) statement.setString(index++, filter.toDate().toString());
-            if (filter != null && filter.paymentMethod() != null) statement.setString(index, filter.paymentMethod().name());
+            if (filter != null && filter.paymentMethod() != null) statement.setString(index++, filter.paymentMethod().name());
+            if (filter != null && filter.cashierUserId() != null) statement.setLong(index, filter.cashierUserId());
             try (var result = statement.executeQuery()) {
                 List<SaleListItem> items = new ArrayList<>();
-                while (result.next()) items.add(new SaleListItem(result.getLong("id"), result.getString("folio"), java.time.LocalDateTime.parse(result.getString("sold_at").replace(' ', 'T')), result.getString("username"), result.getString("display_name"), new BigDecimal(result.getString("total")), PaymentMethod.valueOf(result.getString("payment_method")), result.getInt("item_count"), result.getString("status")));
+                while (result.next()) items.add(new SaleListItem(result.getLong("id"), result.getString("folio"), java.time.LocalDateTime.parse(result.getString("sold_at").replace(' ', 'T')), result.getString("cashier_username"), result.getString("cashier_name"), new BigDecimal(result.getString("total")), PaymentMethod.valueOf(result.getString("payment_method")), result.getInt("item_count"), result.getString("status")));
                 return items;
             }
         } catch (SQLException exception) { throw failure("consultar historial de ventas", exception); }
@@ -98,10 +100,16 @@ public class SqliteSaleDao implements SaleDao {
     }
 
     private long insertSale(Connection c, SaleCommand cmd, String folio) throws SQLException {
-        String sql = "INSERT INTO sale(folio,idempotency_key,sold_at,cashier_user_id,subtotal,discount_total,total,status) VALUES(?,?,?,?,?,?,?,'COMPLETED')";
+        String username, displayName;
+        try (var user = c.prepareStatement("SELECT username,display_name FROM app_user WHERE id=? AND active=1")) {
+            user.setLong(1, cmd.cashierUserId());
+            try (var rs = user.executeQuery()) { if (!rs.next()) throw new SQLException("El cajero ya no está activo."); username = rs.getString(1); displayName = rs.getString(2); }
+        }
+        String sql = "INSERT INTO sale(folio,idempotency_key,sold_at,cashier_user_id,cashier_username_snapshot,cashier_name_snapshot,subtotal,discount_total,total,status) VALUES(?,?,?,?,?,?,?,?,?,'COMPLETED')";
         try (var statement = c.prepareStatement(sql)) {
             statement.setString(1, folio); statement.setString(2, cmd.idempotencyKey()); statement.setString(3, cmd.soldAt().toString());
-            statement.setLong(4, cmd.cashierUserId()); statement.setBigDecimal(5, cmd.subtotal()); statement.setBigDecimal(6, cmd.discountTotal()); statement.setBigDecimal(7, cmd.total());
+            statement.setLong(4, cmd.cashierUserId()); statement.setString(5, username); statement.setString(6, displayName);
+            statement.setBigDecimal(7, cmd.subtotal()); statement.setBigDecimal(8, cmd.discountTotal()); statement.setBigDecimal(9, cmd.total());
             if (statement.executeUpdate() != 1) throw new SQLException("No se pudo guardar la venta.");
         }
         try (var statement = c.createStatement(); var result = statement.executeQuery("SELECT last_insert_rowid()")) {
@@ -165,7 +173,8 @@ public class SqliteSaleDao implements SaleDao {
             try (var rs = statement.executeQuery()) {
                 if (!rs.next()) throw new SQLException("No se pudo recuperar el comprobante de venta.");
                 folio = rs.getString("folio"); soldAt = java.time.LocalDateTime.parse(rs.getString("sold_at").replace(' ', 'T'));
-                username = rs.getString("username"); displayName = rs.getString("display_name");
+                username = rs.getString("cashier_username_snapshot"); if (username == null || username.isBlank()) username = rs.getString("username");
+                displayName = rs.getString("cashier_name_snapshot"); if (displayName == null || displayName.isBlank()) displayName = rs.getString("display_name");
                 subtotal = new BigDecimal(rs.getString("subtotal")); discount = new BigDecimal(rs.getString("discount_total")); total = new BigDecimal(rs.getString("total"));
                 method = PaymentMethod.valueOf(rs.getString("payment_method")); received = new BigDecimal(rs.getString("amount_received")); change = new BigDecimal(rs.getString("change_amount"));
             }
@@ -175,7 +184,9 @@ public class SqliteSaleDao implements SaleDao {
             statement.setLong(1, saleId);
             try (var rs = statement.executeQuery()) { while (rs.next()) lines.add(new PricedSaleLine(rs.getLong("product_id"), rs.getString("product_code"), rs.getString("product_name"), new BigDecimal(rs.getString("quantity")), new BigDecimal(rs.getString("unit_price")), new BigDecimal(rs.getString("discount_percent")), new BigDecimal(rs.getString("subtotal")), new BigDecimal(rs.getString("discount_amount")), new BigDecimal(rs.getString("total")))); }
         }
-        return new SaleReceipt(saleId, folio, soldAt, username, displayName, lines, subtotal, discount, total, method, received, change);
+        long cashierUserId;
+        try (var statement = c.prepareStatement("SELECT cashier_user_id FROM sale WHERE id=?")) { statement.setLong(1, saleId); try (var rs = statement.executeQuery()) { if (!rs.next()) throw new SQLException("No se encontró el usuario de la venta."); cashierUserId = rs.getLong(1); } }
+        return new SaleReceipt(saleId, cashierUserId, folio, soldAt, username, displayName, lines, subtotal, discount, total, method, received, change);
     }
 
     private IllegalStateException failure(String message, SQLException cause) { return new IllegalStateException(message + ": " + cause.getMessage(), cause); }

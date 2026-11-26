@@ -2,6 +2,7 @@ package mx.com.bienestarpos.service;
 
 import mx.com.bienestarpos.util.ProductImageStorage;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
@@ -9,6 +10,7 @@ import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("unit")
 class ProductImageStorageTest {
     @TempDir Path tempDir;
 

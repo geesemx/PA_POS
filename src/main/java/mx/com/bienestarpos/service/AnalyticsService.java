@@ -5,6 +5,7 @@ import mx.com.bienestarpos.model.AnalyticsFilter;
 import mx.com.bienestarpos.model.AnalyticsRawData;
 import mx.com.bienestarpos.model.AnalyticsSnapshot;
 import mx.com.bienestarpos.model.ProductAnalysis;
+import mx.com.bienestarpos.model.Permission;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -22,6 +23,7 @@ public class AnalyticsService {
     public AnalyticsService(AnalyticsDao dao) { this.dao = java.util.Objects.requireNonNull(dao); }
 
     public AnalyticsSnapshot analyze(AnalyticsFilter filter) {
+        AccessControlService.require(Permission.ANALYTICS);
         if (filter != null && filter.fromDate() != null && filter.toDate() != null && filter.fromDate().isAfter(filter.toDate()))
             throw new IllegalArgumentException("La fecha inicial no puede ser posterior a la fecha final.");
         AnalyticsRawData raw = dao.load(filter);

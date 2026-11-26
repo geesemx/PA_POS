@@ -37,6 +37,7 @@ public class ReportsController {
     private GeneratedReport lastGenerated;
 
     @FXML private void initialize() {
+        mx.com.bienestarpos.service.AccessControlService.require(mx.com.bienestarpos.model.Permission.REPORTS);
         reportSelector.setItems(FXCollections.observableArrayList(ReportDefinition.values()));
         reportSelector.getSelectionModel().selectFirst();
         categorySelector.getItems().add(new ReportFilterOption(null, "Todas las categorías"));

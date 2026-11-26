@@ -5,6 +5,7 @@ import mx.com.bienestarpos.model.GeneratedReport;
 import mx.com.bienestarpos.model.ReportDefinition;
 import mx.com.bienestarpos.model.ReportFilter;
 import mx.com.bienestarpos.model.ReportRow;
+import mx.com.bienestarpos.model.Permission;
 import net.sf.jasperreports.engine.JasperCompileManager;
 import net.sf.jasperreports.engine.JasperExportManager;
 import net.sf.jasperreports.engine.JasperFillManager;
@@ -29,6 +30,7 @@ public class ReportService {
     public ReportService(ReportDao dao) { this.dao = java.util.Objects.requireNonNull(dao); }
 
     public GeneratedReport generate(ReportDefinition definition, ReportFilter filter) {
+        AccessControlService.require(Permission.REPORTS);
         if (definition == null) throw new IllegalArgumentException("Selecciona un reporte.");
         validate(filter);
         List<ReportRow> rows = dao.query(definition, filter);
@@ -44,6 +46,7 @@ public class ReportService {
     }
 
     public byte[] exportPdf(GeneratedReport report) {
+        AccessControlService.require(Permission.REPORTS);
         if (report == null) throw new IllegalArgumentException("Genera un reporte antes de exportar a PDF.");
         try { return JasperExportManager.exportReportToPdf(report.document()); }
         catch (Exception exception) { throw new IllegalStateException("No se pudo generar el PDF del reporte.", exception); }

@@ -3,11 +3,13 @@ package mx.com.bienestarpos.service;
 import mx.com.bienestarpos.model.Product;
 import mx.com.bienestarpos.model.ShoppingCart;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 
 import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("unit")
 class ShoppingCartTest {
     private Product product(BigDecimal stock) { return new Product(1L, "P-1", "750001", "Producto", "", 1, "Cat", null, null, BigDecimal.ONE, new BigDecimal("10.00"), stock, BigDecimal.ZERO, "Pieza", null, true, null, null); }
 

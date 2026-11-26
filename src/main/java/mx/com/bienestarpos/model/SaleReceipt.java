@@ -4,9 +4,16 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
-public record SaleReceipt(long id, String folio, LocalDateTime soldAt, String cashierUsername,
+public record SaleReceipt(long id, long cashierUserId, String folio, LocalDateTime soldAt, String cashierUsername,
                           String cashierName, List<PricedSaleLine> lines, BigDecimal subtotal,
                           BigDecimal discountTotal, BigDecimal total, PaymentMethod paymentMethod,
                           BigDecimal amountReceived, BigDecimal changeAmount) {
     public SaleReceipt { lines = List.copyOf(lines); }
+    public SaleReceipt(long id, String folio, LocalDateTime soldAt, String cashierUsername,
+                       String cashierName, List<PricedSaleLine> lines, BigDecimal subtotal,
+                       BigDecimal discountTotal, BigDecimal total, PaymentMethod paymentMethod,
+                       BigDecimal amountReceived, BigDecimal changeAmount) {
+        this(id, 0, folio, soldAt, cashierUsername, cashierName, lines, subtotal, discountTotal, total,
+                paymentMethod, amountReceived, changeAmount);
+    }
 }

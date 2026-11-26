@@ -6,7 +6,6 @@
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.Priority?>
 <?import javafx.scene.layout.VBox?>
 <VBox fx:id="posRoot" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="mx.com.bienestarpos.controller.PosController" spacing="13" focusTraversable="true" styleClass="pos-root">
@@ -16,7 +15,7 @@
         <Label fx:id="cashierLabel" text="Cajero" styleClass="status-pill"/>
     </HBox>
     <HBox spacing="14" VBox.vgrow="ALWAYS" styleClass="pos-columns">
-        <VBox spacing="10" HBox.hgrow="1" styleClass="pos-panel">
+        <VBox spacing="10" HBox.hgrow="ALWAYS" styleClass="pos-panel">
             <HBox spacing="8" alignment="CENTER_LEFT"><Label text="Buscar" styleClass="panel-title"/><Label text="F2" styleClass="key-badge"/></HBox>
             <TextField fx:id="searchField" promptText="Nombre, código interno o barcode…" styleClass="search-field"/>
             <HBox spacing="8" alignment="CENTER_LEFT"><Label text="Escáner" styleClass="panel-title"/><Label text="USB teclado · Enter" styleClass="panel-subtitle"/></HBox>
@@ -28,7 +27,7 @@
             </TableView>
             <Button text="＋  Agregar producto seleccionado" onAction="#addSelectedProduct" maxWidth="Infinity" styleClass="primary-button"/>
         </VBox>
-        <VBox spacing="10" HBox.hgrow="1.25" styleClass="pos-panel cart-panel">
+        <VBox spacing="10" HBox.hgrow="ALWAYS" styleClass="pos-panel cart-panel">
             <HBox alignment="CENTER_LEFT" spacing="8"><Label text="Carrito" styleClass="panel-title"/><Label fx:id="lineCountLabel" text="0 líneas" styleClass="result-count"/></HBox>
             <TableView fx:id="cartTable" VBox.vgrow="ALWAYS" styleClass="data-table cart-table">
                 <columns><TableColumn fx:id="cartCodeColumn" text="Código" prefWidth="77"/><TableColumn fx:id="cartNameColumn" text="Producto" prefWidth="155"/><TableColumn fx:id="cartQuantityColumn" text="Cant." prefWidth="63"/><TableColumn fx:id="cartUnitPriceColumn" text="Precio" prefWidth="83"/><TableColumn fx:id="cartDiscountColumn" text="Desc." prefWidth="58"/><TableColumn fx:id="cartTotalColumn" text="Importe" prefWidth="89"/></columns>
@@ -41,9 +40,9 @@
                 <VBox HBox.hgrow="ALWAYS"/>
             </HBox>
             <VBox spacing="6" styleClass="sale-summary">
-                <HBox><Label text="Subtotal" styleClass="summary-label"/><VBox HBox.hgrow="ALWAYS"/><Label fx:id="subtotalLabel" text="$0.00" styleClass="summary-value"/></HBox>
-                <HBox><Label text="Descuentos" styleClass="summary-label"/><VBox HBox.hgrow="ALWAYS"/><Label fx:id="discountLabel" text="−$0.00" styleClass="summary-discount"/></HBox>
-                <HBox styleClass="total-row"><Label text="TOTAL" styleClass="grand-total-label"/><VBox HBox.hgrow="ALWAYS"/><Label fx:id="totalLabel" text="$0.00" styleClass="grand-total-value"/></HBox>
+                <HBox><Label text="Subtotal" styleClass="summary-label"/><VBox HBox.hgrow="ALWAYS"/><Label fx:id="subtotalLabel" text="\$0.00" styleClass="summary-value"/></HBox>
+                <HBox><Label text="Descuentos" styleClass="summary-label"/><VBox HBox.hgrow="ALWAYS"/><Label fx:id="discountLabel" text="−\$0.00" styleClass="summary-discount"/></HBox>
+                <HBox styleClass="total-row"><Label text="TOTAL" styleClass="grand-total-label"/><VBox HBox.hgrow="ALWAYS"/><Label fx:id="totalLabel" text="\$0.00" styleClass="grand-total-value"/></HBox>
             </VBox>
             <HBox spacing="9">
                 <Button text="Cancelar venta" onAction="#cancelSale" maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="secondary-button cancel-sale-button"/>

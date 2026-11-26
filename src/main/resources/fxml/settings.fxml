@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="mx.com.bienestarpos.controller.SettingsController" spacing="12" styleClass="settings-root">
+    <VBox spacing="3"><Label text="Configuración del negocio" styleClass="section-title"/><Label text="Personaliza la operación y la presentación del punto de venta." styleClass="page-subtitle"/></VBox>
+    <TabPane fx:id="settingsTabs" VBox.vgrow="ALWAYS" styleClass="settings-tabs">
+        <tabs>
+            <Tab text="Datos del negocio" closable="false"><VBox spacing="10" styleClass="settings-panel">
+                <HBox spacing="12"><VBox spacing="4" HBox.hgrow="ALWAYS"><Label text="Nombre comercial *" styleClass="form-label"/><TextField fx:id="businessNameField" promptText="Nombre del negocio"/></VBox><VBox spacing="4" HBox.hgrow="ALWAYS"><Label text="Propietario (opcional)" styleClass="form-label"/><TextField fx:id="ownerField"/></VBox></HBox>
+                <VBox spacing="4"><Label text="Dirección" styleClass="form-label"/><TextField fx:id="addressField"/></VBox>
+                <HBox spacing="12"><VBox spacing="4" HBox.hgrow="ALWAYS"><Label text="Teléfono" styleClass="form-label"/><TextField fx:id="phoneField" promptText="+52 ..."/></VBox><VBox spacing="4" HBox.hgrow="ALWAYS"><Label text="Correo electrónico" styleClass="form-label"/><TextField fx:id="emailField"/></VBox><VBox spacing="4" HBox.hgrow="ALWAYS"><Label text="RFC (opcional)" styleClass="form-label"/><TextField fx:id="taxIdField"/></VBox></HBox>
+                <VBox spacing="4"><Label text="Mensaje de ticket" styleClass="form-label"/><TextField fx:id="ticketMessageField" promptText="Mensaje al cliente"/></VBox>
+                <HBox spacing="8" alignment="CENTER_LEFT"><Label text="Logotipo local" styleClass="form-label"/><ImageView fx:id="logoPreview" fitWidth="56" fitHeight="42" preserveRatio="true"/><Label fx:id="logoPathLabel" text="Sin logotipo" styleClass="setting-hint" HBox.hgrow="ALWAYS"/><Button text="Seleccionar imagen" onAction="#chooseLogo" styleClass="secondary-button"/></HBox>
+            </VBox></Tab>
+            <Tab text="Ventas" closable="false"><VBox spacing="12" styleClass="settings-panel">
+                <Label text="Moneda operativa: MXN · La aplicación no convierte divisas." styleClass="setting-callout"/>
+                <CheckBox fx:id="confirmSaleCheck" text="Confirmar antes de registrar una venta"/>
+                <CheckBox fx:id="confirmCancelCheck" text="Confirmar antes de cancelar un carrito con artículos"/>
+                <Label text="Las ventas con existencias insuficientes no están permitidas. Esta política fija no se modifica desde Configuración." wrapText="true" styleClass="setting-hint"/>
+            </VBox></Tab>
+            <Tab text="Tickets" closable="false"><VBox spacing="12" styleClass="settings-panel">
+                <HBox spacing="8" alignment="CENTER_LEFT"><Label text="Formato de impresión" styleClass="form-label"/><ComboBox fx:id="paperFormatCombo" prefWidth="150"/></HBox>
+                <CheckBox fx:id="showCashierCheck" text="Mostrar cajero"/><CheckBox fx:id="showDateCheck" text="Mostrar fecha y hora"/><CheckBox fx:id="showFolioCheck" text="Mostrar folio"/><CheckBox fx:id="showProductsCheck" text="Mostrar detalle de productos"/><CheckBox fx:id="showDiscountsCheck" text="Mostrar descuentos"/>
+                <Button text="Vista previa de encabezado y pie" onAction="#previewTicket" styleClass="secondary-button"/>
+                <Label text="La exportación HTML permite imprimir desde el navegador. La impresión directa depende de las impresoras disponibles en el sistema." wrapText="true" styleClass="setting-hint"/>
+            </VBox></Tab>
+            <Tab text="Inventario" closable="false"><VBox spacing="12" styleClass="settings-panel">
+                <CheckBox fx:id="lowStockAlertsCheck" text="Mostrar alertas de inventario bajo en Dashboard"/>
+                <Label text="Los niveles bajos se calculan con el stock mínimo individual de cada producto; no se sustituye por un umbral global." wrapText="true" styleClass="setting-hint"/>
+                <Label text="Los productos agotados no se pueden agregar a una venta. Esa regla se aplica en el servicio del POS." wrapText="true" styleClass="setting-hint"/>
+            </VBox></Tab>
+            <Tab text="Seguridad" closable="false"><VBox spacing="12" styleClass="settings-panel">
+                <Label text="Acceso administrativo" styleClass="panel-title"/><Label text="Solo ADMIN puede consultar o modificar estas preferencias. El servicio valida permisos y las operaciones de respaldo no cambian la ruta activa." wrapText="true" styleClass="setting-hint"/>
+                <Label text="Las contraseñas se validan en el módulo Usuarios y se almacenan con PBKDF2-HMAC-SHA256 con salt aleatorio. La política de roles y permisos no se configura desde esta pantalla." wrapText="true" styleClass="setting-hint"/>
+            </VBox></Tab>
+            <Tab text="Sistema y respaldos" closable="false"><VBox spacing="10" styleClass="settings-panel">
+                <Label text="Estado de SQLite" styleClass="panel-title"/><Label fx:id="connectionLabel" text="Comprobando…"/><Label fx:id="databasePathLabel" wrapText="true" styleClass="setting-hint"/><Label fx:id="databaseSizeLabel"/><Label fx:id="schemaVersionLabel"/><Label fx:id="storagePathLabel" wrapText="true" styleClass="setting-hint"/><Label fx:id="backupDateLabel"/>
+                <HBox spacing="8"><Button text="Actualizar estado" onAction="#refreshSystemInfo" styleClass="secondary-button"/><Button text="Crear respaldo SQLite…" onAction="#createBackup" styleClass="primary-button"/></HBox>
+                <Label text="La restauración automática no está disponible. No se cambia ni se reemplaza la base activa desde esta pantalla." wrapText="true" styleClass="setting-callout"/>
+            </VBox></Tab>
+        </tabs>
+    </TabPane>
+    <HBox alignment="CENTER_LEFT" spacing="10"><Label fx:id="statusLabel" styleClass="success-text" HBox.hgrow="ALWAYS"/><Button text="Guardar cambios" onAction="#save" styleClass="primary-button"/></HBox>
+    <padding><Insets top="2" right="2" bottom="2" left="2"/></padding>
+</VBox>

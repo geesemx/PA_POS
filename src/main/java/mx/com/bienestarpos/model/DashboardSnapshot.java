@@ -27,7 +27,17 @@ public record DashboardSnapshot(
     }
 
     public record SalesPoint(String label, BigDecimal amount) { }
-    public record TopProduct(String name, long quantity) { }
-    public record RecentSale(String ticket, String time, BigDecimal total) { }
-    public record InventoryAlert(String product, String detail) { }
+    public record TopProduct(String name, long quantity) {
+        public String getName() { return name; }
+        public long getQuantity() { return quantity; }
+    }
+    public record RecentSale(String ticket, String time, BigDecimal total) {
+        public String getTicket() { return ticket; }
+        public String getTime() { return time; }
+        public BigDecimal getTotal() { return total; }
+    }
+    public record InventoryAlert(String product, String detail) {
+        public String getProduct() { return product; }
+        public String getDetail() { return detail; }
+    }
 }

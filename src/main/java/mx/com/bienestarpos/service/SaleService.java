@@ -3,6 +3,7 @@ package mx.com.bienestarpos.service;
 import mx.com.bienestarpos.interfaces.ProductDao;
 import mx.com.bienestarpos.interfaces.SaleDao;
 import mx.com.bienestarpos.model.PaymentResult;
+import mx.com.bienestarpos.model.Permission;
 import mx.com.bienestarpos.model.PricedSaleLine;
 import mx.com.bienestarpos.model.Product;
 import mx.com.bienestarpos.model.SaleCommand;
@@ -25,6 +26,8 @@ public class SaleService {
     public SaleService(ProductDao products, SaleDao sales) { this.products = java.util.Objects.requireNonNull(products); this.sales = java.util.Objects.requireNonNull(sales); }
 
     public SaleReceipt checkoutCash(List<SaleLineRequest> requests, BigDecimal amountReceived, long cashierUserId, String idempotencyKey) {
+        AccessControlService.require(Permission.POS);
+        if (CurrentSession.requireUser().id() != cashierUserId) throw new SecurityException("La venta debe atribuirse a la sesión autenticada.");
         if (requests == null || requests.isEmpty()) throw new IllegalArgumentException("Agrega al menos un producto al carrito.");
         if (cashierUserId <= 0) throw new IllegalArgumentException("Inicia sesión antes de finalizar la venta.");
         if (idempotencyKey == null || idempotencyKey.isBlank() || idempotencyKey.length() > 80) throw new IllegalArgumentException("No se pudo validar la llave de la operación.");

@@ -12,6 +12,7 @@ import mx.com.bienestarpos.util.CurrentSession;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.math.BigDecimal;
@@ -21,6 +22,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("integration")
 class SalesAndReturnServiceTest {
     @TempDir Path tempDir;
     private SqliteProductDao products;
@@ -76,11 +78,13 @@ class SalesAndReturnServiceTest {
         assertEquals(sale.folio(), partial.originalSaleFolio()); assertEquals(0, new BigDecimal("15.00").compareTo(partial.totalRefund()));
         assertEquals(0, new BigDecimal("8").compareTo(products.findProduct(productId).orElseThrow().stock()));
         assertEquals(0, new BigDecimal("2").compareTo(returnDao.findReturnableLines(sale.id()).getFirst().returnableQuantity()));
+        assertEquals(0, new BigDecimal("30.00").compareTo(returnDao.findReturnableLines(sale.id()).getFirst().remainingRefund()));
 
         ReturnReceipt remainder = returns.process(sale.id(), "Producto dañado", List.of(new ReturnLineRequest(saleLineId, new BigDecimal("2"), ReturnDisposition.DISCARD)));
         assertEquals(0, new BigDecimal("30.00").compareTo(remainder.totalRefund()));
         assertEquals(0, new BigDecimal("8").compareTo(products.findProduct(productId).orElseThrow().stock()), "discarded goods must not increase stock");
         assertEquals(0, BigDecimal.ZERO.compareTo(returnDao.findReturnableLines(sale.id()).getFirst().returnableQuantity()));
+        assertEquals(0, BigDecimal.ZERO.compareTo(returnDao.findReturnableLines(sale.id()).getFirst().remainingRefund()));
         assertEquals(2, returns.history(sale.id()).size());
         assertEquals(3, new SqliteInventoryDao().findMovements("", null).size(), "entry + sale + one restocked return");
         assertEquals(1, returnDao.findBySaleId(sale.id()).get(1).lines().size());

@@ -67,6 +67,8 @@ public class SqliteProductDao implements ProductDao {
         } catch (SQLException e) { throw failure("dar de baja categoría", e); }
     }
 
+    @Override public void activateCategory(long id) { updateActiveState("category", id, true, "activar categoría"); }
+
     @Override public Subcategory saveSubcategory(Subcategory item) {
         String sql = item.id() == null ? "INSERT INTO subcategory(category_id,name,description) VALUES(?,?,?)" : "UPDATE subcategory SET category_id=?,name=?,description=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND active=1";
         try (var c = DatabaseConnection.getConnection(); var ps = c.prepareStatement(sql, java.sql.Statement.RETURN_GENERATED_KEYS)) {
@@ -81,6 +83,8 @@ public class SqliteProductDao implements ProductDao {
     @Override public void deactivateSubcategory(long id) {
         updateActive("subcategory", id, "dar de baja subcategoría");
     }
+
+    @Override public void activateSubcategory(long id) { updateActiveState("subcategory", id, true, "activar subcategoría"); }
 
     @Override public List<Product> findProducts(String search, Long categoryId, boolean activeOnly, String sortBy, boolean ascending) {
         String column = switch (sortBy == null ? "name" : sortBy) {
@@ -136,6 +140,15 @@ public class SqliteProductDao implements ProductDao {
         if (!List.of("product", "subcategory").contains(table)) throw new IllegalArgumentException("Tabla inválida.");
         try (var c = DatabaseConnection.getConnection(); var ps = c.prepareStatement("UPDATE " + table + " SET active=0,updated_at=CURRENT_TIMESTAMP WHERE id=? AND active=1")) {
             ps.setLong(1, id); if (ps.executeUpdate() == 0) throw new SQLException("El registro ya no existe o está inactivo.");
+        } catch (SQLException e) { throw failure(action, e); }
+    }
+
+    private void updateActiveState(String table, long id, boolean active, String action) {
+        if (!List.of("category", "subcategory").contains(table)) throw new IllegalArgumentException("Tabla inválida.");
+        String sql = "UPDATE " + table + " SET active=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND active=?";
+        try (var c = DatabaseConnection.getConnection(); var ps = c.prepareStatement(sql)) {
+            ps.setInt(1, active ? 1 : 0); ps.setLong(2, id); ps.setInt(3, active ? 0 : 1);
+            if (ps.executeUpdate() == 0) throw new SQLException("El registro ya no existe o ya tiene ese estado.");
         } catch (SQLException e) { throw failure(action, e); }
     }
 

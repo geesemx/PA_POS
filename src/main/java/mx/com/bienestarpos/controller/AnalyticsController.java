@@ -32,6 +32,7 @@ public class AnalyticsController {
     private final NumberFormat money = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("es-MX"));
 
     @FXML private void initialize() {
+        mx.com.bienestarpos.service.AccessControlService.require(mx.com.bienestarpos.model.Permission.ANALYTICS);
         codeColumn.setCellValueFactory(new PropertyValueFactory<>("code")); nameColumn.setCellValueFactory(new PropertyValueFactory<>("name"));
         stockColumn.setCellValueFactory(new PropertyValueFactory<>("stock")); minimumColumn.setCellValueFactory(new PropertyValueFactory<>("minimumStock"));
         soldColumn.setCellValueFactory(new PropertyValueFactory<>("quantitySold")); coverageColumn.setCellValueFactory(new PropertyValueFactory<>("coverageDays"));

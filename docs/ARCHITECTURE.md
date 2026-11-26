@@ -18,6 +18,12 @@ La etapa 7 incorpora JasperReports 7.1.1 y `jasperreports-pdf`. `ReportDefinitio
 
 La etapa 8 incorpora `AnalyticsDao`/`SqliteAnalyticsDao` para leer de SQLite totales reales de ventas, devoluciones, tendencia diaria y ventas por producto junto con stock/mínimo actual. `AnalyticsService` calcula indicadores y recomendación determinista; `AnalyticsController` coordina filtros, tabla/gráfica/resumen y el FXML dedicado. No llama a servicios externos. Un proveedor futuro debe ser opcional y separado del resultado estadístico verificable, enviar datos mínimos y gestionar credenciales fuera del código.
 
+La revisión de navegación añadió `DashboardDao`/`SqliteDashboardDao` para que `DashboardService` consulte métricas reales de venta diaria, catálogo, inventario, productos vendidos, operaciones recientes y alertas. Se añadieron destinos independientes `categories.fxml`/`CategoriesController` y `returns.fxml`/`ReturnsController`; el primero delega CRUD a `ProductService` y el segundo delega consulta/devolución a `SalesHistoryService`/`ReturnService`, sin SQL en controladores.
+
+La administración de usuarios se implementa con `ManagedUser`, `UserRole`, `Permission`, `UserAdministrationDao`/`SqliteUserAdministrationDao`, `UserManagementService` y `AccessControlService`; `UsersController` presenta el módulo. El DAO efectúa transacciones y vuelve a verificar que el actor sea ADMIN activo. `DatabaseInitializer` migra aditivamente el esquema a versión 6, añade nombres, bitácora inmutable y snapshots de cajero por venta. Los permisos son una política fija de aplicación: ADMIN accede a todos los permisos definidos; CAJERO accede a POS, lectura de productos e historial de sus propias ventas. El esquema acepta solamente esos dos roles.
+
+Configuración usa `SettingsController`, `SettingsService`, `SettingsDao`/`SqliteSettingsDao` y los modelos `AppSettings`, `TicketConfiguration` y `DatabaseSystemInfo`. Guarda valores en `app_setting` existente en una transacción. Las preferencias de venta/ticket se integran a `PosController`, `SalesHistoryController`, `TicketExportService` y `ReceiptRenderer`; las alertas del Dashboard consultan la preferencia mediante el servicio. El estado del sistema consulta ruta/metadatos SQLite y `quick_check`. El respaldo invoca `SQLiteConnection.getDatabase().backup`, valida el archivo temporal y su esquema, y solo entonces lo mueve al destino. No existe restauración ni cambio de ruta activa desde la UI.
+
 ## Capas
 
 ```text
@@ -51,6 +57,16 @@ El controlador de login delega en `AuthenticationService`, que consulta `UserDao
 - Las devoluciones no eliminan ni modifican ventas. El importe devuelto se calcula desde el precio, descuento y cantidad del renglón vendido y queda registrado en un comprobante separado.
 - Los reportes usan datos persistidos; sus consultas SQL viven en `reports/sql/{inventory,sales,returns,executive}` y las plantillas de diseño en `reports/{inventory,sales,returns,executive}`. El filtro de categoría/subcategoría sobre ventas usa la clasificación actual del producto, pues no hay snapshot histórico en las ventas existentes.
 - La conexión del profesor tiene prioridad si está disponible; cualquier adaptador provisional debe quedar aislado y documentado.
+
+## Pruebas automatizadas
+
+JUnit 5 distingue pruebas unitarias (`@Tag("unit")`) de integración (`@Tag("integration")`). La suite unitaria prueba reglas y formatos; la de integración inicializa SQLite en una carpeta temporal por prueba y usa DAOs JDBC reales, además de probar transacciones, reportes y análisis. Comandos: `mvn -Punit-tests test`, `mvn -Pintegration-tests test` o `mvn test` para ambas. Las verificaciones estructurales FXML no sustituyen la carga de controles ni el QA visual en una sesión JavaFX con display.
+
+La descripción académica y su matriz de requisitos mantenibles están en `docs/documentacion_academica/`; sus estados deben actualizarse cuando cambien el código o la evidencia. No constituye certificación ni dictamen de conformidad ISO.
+
+Los diagramas Mermaid trazados a clases y flujos observados están en `docs/uml/`, agrupados por tipo. Las capacidades pendientes se anotan sin conectarlas como comportamiento implementado.
+
+El manual de usuario (`docs/manual_usuario.md`) diferencia los flujos disponibles de los destinos pendientes y refleja limitaciones observadas en el código. El plan de evaluación UX (`docs/ux/`) es un protocolo con formatos en blanco: no contiene participantes, observaciones ni resultados inventados. Su ejecución requiere participantes reales, consentimiento y entorno aislado.
 
 ## Decisiones aún pendientes
 

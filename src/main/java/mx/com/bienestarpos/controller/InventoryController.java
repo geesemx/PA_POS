@@ -54,6 +54,7 @@ public class InventoryController {
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", Locale.forLanguageTag("es-MX"));
 
     @FXML private void initialize() {
+        mx.com.bienestarpos.service.AccessControlService.require(mx.com.bienestarpos.model.Permission.INVENTORY_READ);
         stockCodeColumn.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().internalCode()));
         stockNameColumn.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().name()));
         stockCategoryColumn.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().categoryName() + (c.getValue().subcategoryName() == null ? "" : " / " + c.getValue().subcategoryName())));

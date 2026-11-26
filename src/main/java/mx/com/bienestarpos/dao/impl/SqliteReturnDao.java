@@ -21,14 +21,14 @@ import java.util.UUID;
 
 public class SqliteReturnDao implements ReturnDao {
     @Override public List<ReturnedSaleLine> findReturnableLines(long saleId) {
-        String sql = "SELECT l.id AS sale_line_id,l.product_id,l.product_code,l.product_name,l.quantity AS sold_quantity,l.unit_price,l.discount_percent,COALESCE(SUM(r.quantity),0) AS returned_quantity FROM sale_line l JOIN sale s ON s.id=l.sale_id LEFT JOIN sale_return_line r ON r.sale_line_id=l.id WHERE l.sale_id=? AND s.status='COMPLETED' GROUP BY l.id ORDER BY l.id";
+        String sql = "SELECT l.id AS sale_line_id,l.product_id,l.product_code,l.product_name,l.quantity AS sold_quantity,l.unit_price,l.discount_percent,COALESCE(SUM(r.quantity),0) AS returned_quantity,l.total-COALESCE(SUM(r.refund_amount),0) AS remaining_refund FROM sale_line l JOIN sale s ON s.id=l.sale_id LEFT JOIN sale_return_line r ON r.sale_line_id=l.id WHERE l.sale_id=? AND s.status='COMPLETED' GROUP BY l.id ORDER BY l.id";
         try (var connection = DatabaseConnection.getConnection(); var statement = connection.prepareStatement(sql)) {
             statement.setLong(1, saleId);
             try (var result = statement.executeQuery()) {
                 List<ReturnedSaleLine> lines = new ArrayList<>();
                 while (result.next()) {
                     BigDecimal sold = decimal(result, "sold_quantity"), returned = decimal(result, "returned_quantity");
-                    lines.add(new ReturnedSaleLine(result.getLong("sale_line_id"), result.getLong("product_id"), result.getString("product_code"), result.getString("product_name"), sold, returned, sold.subtract(returned), decimal(result, "unit_price"), decimal(result, "discount_percent")));
+                    lines.add(new ReturnedSaleLine(result.getLong("sale_line_id"), result.getLong("product_id"), result.getString("product_code"), result.getString("product_name"), sold, returned, sold.subtract(returned), decimal(result, "unit_price"), decimal(result, "discount_percent"), decimal(result, "remaining_refund")));
                 }
                 return lines;
             }

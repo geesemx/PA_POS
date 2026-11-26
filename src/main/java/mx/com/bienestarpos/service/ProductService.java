@@ -2,6 +2,7 @@ package mx.com.bienestarpos.service;
 
 import mx.com.bienestarpos.exception.ProductValidationException;
 import mx.com.bienestarpos.interfaces.ProductDao;
+import mx.com.bienestarpos.model.Permission;
 import mx.com.bienestarpos.model.Category;
 import mx.com.bienestarpos.model.Product;
 import mx.com.bienestarpos.model.Subcategory;
@@ -18,9 +19,12 @@ public class ProductService {
     }
     public List<Category> categories() { return dao.findCategories(true); }
     public List<Subcategory> subcategories(long categoryId) { return dao.findSubcategories(categoryId, true); }
+    public List<Category> allCategories() { return dao.findCategories(false); }
+    public List<Subcategory> allSubcategories(long categoryId) { return dao.findSubcategories(categoryId, false); }
     public Product get(long id) { return dao.findProduct(id).filter(Product::active).orElseThrow(() -> new ProductValidationException("El producto no existe o está inactivo.")); }
 
     public Product save(Product product) {
+        AccessControlService.require(Permission.PRODUCT_WRITE);
         validate(product);
         if (product.id() == null && product.stock().compareTo(BigDecimal.ZERO) != 0) {
             throw new ProductValidationException("Las existencias iniciales se registran desde Inventario para conservar su historial.");
@@ -35,25 +39,40 @@ public class ProductService {
         return dao.saveProduct(product);
     }
 
-    public void deactivate(long id) { get(id); dao.deactivateProduct(id); }
+    public void deactivate(long id) { AccessControlService.require(Permission.PRODUCT_WRITE); get(id); dao.deactivateProduct(id); }
 
     public Category saveCategory(Category category) {
+        AccessControlService.require(Permission.CATEGORY_WRITE);
         if (category.name() == null || category.name().isBlank()) throw new ProductValidationException("El nombre de la categoría es obligatorio.");
         return dao.saveCategory(category);
     }
     public void deactivateCategory(long id) {
+        AccessControlService.require(Permission.CATEGORY_WRITE);
         if (dao.findCategories(true).stream().noneMatch(c -> c.id() == id)) throw new ProductValidationException("La categoría ya no existe o está inactiva.");
         dao.deactivateCategory(id);
     }
+    public void activateCategory(long id) {
+        AccessControlService.require(Permission.CATEGORY_WRITE);
+        if (dao.findCategories(false).stream().noneMatch(c -> c.id() == id && !c.active())) throw new ProductValidationException("La categoría no existe o ya está activa.");
+        dao.activateCategory(id);
+    }
     public Subcategory saveSubcategory(Subcategory item) {
+        AccessControlService.require(Permission.CATEGORY_WRITE);
         if (item.name() == null || item.name().isBlank()) throw new ProductValidationException("El nombre de la subcategoría es obligatorio.");
         boolean categoryExists = dao.findCategories(true).stream().anyMatch(c -> c.id() == item.categoryId());
         if (!categoryExists) throw new ProductValidationException("Selecciona una categoría activa.");
         return dao.saveSubcategory(item);
     }
     public void deactivateSubcategory(long id, long categoryId) {
+        AccessControlService.require(Permission.CATEGORY_WRITE);
         if (dao.findSubcategories(categoryId, true).stream().noneMatch(s -> s.id() == id)) throw new ProductValidationException("La subcategoría ya no existe o está inactiva.");
         dao.deactivateSubcategory(id);
+    }
+    public void activateSubcategory(long id, long categoryId) {
+        AccessControlService.require(Permission.CATEGORY_WRITE);
+        if (dao.findSubcategories(categoryId, false).stream().noneMatch(s -> s.id() == id && !s.active())) throw new ProductValidationException("La subcategoría no existe o ya está activa.");
+        if (dao.findCategories(true).stream().noneMatch(c -> c.id() == categoryId)) throw new ProductValidationException("Activa primero la categoría asociada.");
+        dao.activateSubcategory(id);
     }
 
     private void validate(Product p) {
