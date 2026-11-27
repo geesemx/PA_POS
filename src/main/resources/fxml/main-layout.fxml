@@ -18,6 +18,7 @@
             <Label text="MENÚ PRINCIPAL" styleClass="menu-caption"/>
             <Button fx:id="dashboardButton" text="▦   Dashboard" onAction="#showDashboard" maxWidth="Infinity" styleClass="nav-button nav-selected"/>
             <Button fx:id="posButton" text="▣   Punto de venta" onAction="#showPos" maxWidth="Infinity" styleClass="nav-button"/>
+            <Button fx:id="cashButton" text="💵   Control de caja" onAction="#showCash" maxWidth="Infinity" styleClass="nav-button"/>
             <Button fx:id="productsButton" text="◫   Productos" onAction="#showProducts" maxWidth="Infinity" styleClass="nav-button"/>
             <Button fx:id="categoriesButton" text="▤   Categorías" onAction="#showCategories" maxWidth="Infinity" styleClass="nav-button"/>
             <Button fx:id="inventoryButton" text="▥   Inventario" onAction="#showInventory" maxWidth="Infinity" styleClass="nav-button"/>

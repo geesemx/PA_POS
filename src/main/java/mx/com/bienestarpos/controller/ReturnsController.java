@@ -129,13 +129,14 @@ public class ReturnsController {
                 column("Disposición", 170, d -> d.disposition().label()),
                 column("Reembolso", 95, d -> money(d.refund())));
         TextArea reason = new TextArea(); reason.setPromptText("Motivo (3 a 500 caracteres)"); reason.setPrefRowCount(2); reason.setWrapText(true);
+        ComboBox<RefundMethod> refundMethod = new ComboBox<>(FXCollections.observableArrayList(RefundMethod.values())); refundMethod.getSelectionModel().select(RefundMethod.CASH);
         Label status = new Label(); status.getStyleClass().add("error-text");
         add.setOnAction(event -> addReturnLine(available, draft, amount, disposition, status));
         Button remove = new Button("Quitar seleccionado"); remove.getStyleClass().add("danger-button");
         remove.setOnAction(event -> { DraftLine selected = draft.getSelectionModel().getSelectedItem(); if (selected != null) draft.getItems().remove(selected); });
         VBox content = new VBox(8, new Label("Productos pendientes"), available,
                 new HBox(8, amount, disposition, add), new Label("Devolución preparada"), draft, remove,
-                new Label("Motivo"), reason, status);
+                new Label("Método de reembolso"), refundMethod, new Label("Motivo"), reason, status);
         content.setPrefWidth(690); dialog.getDialogPane().setContent(content);
         dialog.setResultConverter(button -> null);
         Button confirmButton = (Button) dialog.getDialogPane().lookupButton(confirm);
@@ -150,7 +151,7 @@ public class ReturnsController {
                 alert.initOwner(dialog.getDialogPane().getScene().getWindow()); alert.setTitle("Confirmar operación"); alert.setHeaderText("Devolución asociada a " + sale.folio());
                 if (alert.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
                 List<ReturnLineRequest> requests = draft.getItems().stream().map(d -> new ReturnLineRequest(d.source().saleLineId(), d.amount(), d.disposition())).toList();
-                ReturnReceipt receipt = returns.process(sale.id(), reason.getText(), requests);
+                ReturnReceipt receipt = returns.process(sale.id(), reason.getText(), requests, refundMethod.getValue());
                 dialog.setResult(receipt); dialog.close();
             } catch (RuntimeException exception) { status.setText(exception.getMessage()); }
         });

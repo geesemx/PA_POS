@@ -1,5 +1,55 @@
 # Progreso real
 
+## Etapa 10B — Persistencia base de control de caja — 2026-11-27
+
+- Se migró de forma aditiva el esquema SQLite a versión 7. Se agregaron `cash_session`, `cash_movement`, `cash_audit`, `cash_x_report` y `cash_z_report`, restricciones, índices e inmutabilidad para movimientos y auditoría.
+- `CashSession`, `CashMovement` y `CashMovementType` definen el modelo inicial; `CashDao`/`SqliteCashDao` y `CashService` permiten abrir turno con fondo inicial (incluido cero), consultar turno abierto, registrar entradas/retiros/gastos y consultar movimientos. Apertura y movimientos más su auditoría comparten transacción.
+- Se agregaron permisos independientes de caja. `CAJERO` puede operar/cerrar su turno y consultar estado/corte X; el historial completo queda administrativo.
+- Verificación: `mvn -q -DskipTests package` completó; `mvn -q test` completó con la suite total sin fallas. Las pruebas nuevas cubren inicialización versión 7, apertura, duplicado, movimiento persistente, auditoría e inmutabilidad.
+- Límite de esta subetapa: no hay todavía UI, saldo/cálculo, integración transaccional con ventas/devoluciones, corte X generado ni cierre/arqueo Z. La venta actual sigue sin requerir turno abierto hasta completar 10C.
+
+## Etapa 10C — Integración transaccional con ventas y devoluciones — 2026-11-27
+
+- La migración añade `sale.cash_session_id` y `sale_return.refund_method`; las devoluciones existentes quedan como `UNKNOWN`, sin atribuirlas a efectivo.
+- Una venta nueva requiere turno abierto. El DAO asocia la venta al turno y registra `SALE` por el total neto cobrado más la auditoría, en la misma transacción que la venta, el pago y el inventario. Reintentos idempotentes devuelven la venta existente sin crear otro movimiento.
+- Las devoluciones solicitan método (`CASH`, `CARD` o `TRANSFER`). Un reembolso en efectivo requiere turno abierto y fondos disponibles, crea un `REFUND` más auditoría dentro de la misma transacción de devolución e inventario; tarjeta/transferencia no cambia el efectivo físico. Las dos pantallas existentes incluyen selector de método.
+- Verificación: `mvn -q -DskipTests package` y `mvn -q test` completaron sin fallas; pruebas de integración verifican rollback de venta/devolución, ingreso único, reembolso efectivo, devolución no monetaria en caja y método histórico desconocido mediante la migración.
+- Pendiente: pago mixto todavía no existe en el POS; la política actual continúa registrando solo pagos en efectivo. No hay aún UI de control de turnos, cortes X/Z ni arqueo.
+
+## Etapa 10D — Estado y movimientos de caja — 2026-11-27
+
+- Se agregó la vista `cash.fxml` y `CashController`, conectados al sidebar para ADMIN y CAJERO. Presenta turno/folio, cajero de apertura, hora, fondo, ventas en efectivo, entradas, retiros, gastos, devoluciones, efectivo esperado y lista de movimientos recientes.
+- La pantalla permite abrir caja con fondo inicial (incluido cero), registrar entradas, retiros y gastos. Los gastos distinguen pago en efectivo de registro sin salida física; retiros y gastos pagados en efectivo se rechazan si exceden el disponible.
+- `CashService.snapshot()` calcula el esperado desde movimientos persistidos; no usa saldos simulados. Se amplió la validación estructural FXML para la nueva vista y sus bindings.
+- Verificación: `mvn -q test` completó sin fallas y `git diff --check` no reportó errores. La revisión gráfica real JavaFX sigue pendiente por falta de sesión de escritorio accesible.
+- Pendiente: cortes X/Z e historial de cortes.
+
+## Etapa 10E — Corte X — 2026-11-27
+
+- `CashService.cutX()` toma estado del turno y resumen de ventas agrupado por forma de pago/descuentos, genera folio `CX-*` y persiste snapshot JSON con los valores y movimientos observados. Guarda auditoría de la consulta.
+- La interfaz permite consultar el corte X; repetirlo crea folios independientes y no altera el saldo ni el estado `OPEN`.
+- Verificación: `CashServiceIntegrationTest` comprueba múltiples cortes, snapshot esperado y acumulados intactos. `mvn -q test` completó sin fallas; `git diff --check` está limpio.
+
+## Etapa 10F — Arqueo y corte Z — 2026-11-27
+
+- El inicializador pasa a versión 8 y crea `cash_count_detail` con valor, cantidad y subtotal por denominación. La lista de billetes/monedas está centralizada en `CashService` y puede extenderse.
+- La pantalla captura cantidades, calcula el total contado, exige observaciones si hay diferencia y solicita confirmación explícita. El DAO vuelve a comprobar turno abierto, esperado y número de movimientos; una caja cambiada durante el arqueo se rechaza para repetir el conteo.
+- El cierre persiste conteo, esperado, diferencia, snapshot Z, detalle de denominaciones y auditoría en una transacción; cambia el turno a `CLOSED`. El índice único de turno abierto y validaciones de servicio/DAO impiden nuevas operaciones y cierres repetidos.
+- Verificación: pruebas de arqueo exacto, diferencia documentada, persistencia de 12 denominaciones, cierre, rechazo posterior, migración versión 8 y suite completa `mvn -q test` sin fallas.
+
+## Etapa 10G — Historial y salidas imprimibles — 2026-11-27
+
+- Se habilitó el historial de cortes X/Z con detalle histórico de snapshots y arqueo. CAJERO consulta sus propios cortes; ADMIN puede consultar todos los usuarios.
+- Desde el detalle se puede exportar HTML local con formato de impresión o enviar a `PrinterJob` de JavaFX. El comportamiento no depende del renderizador JasperReports existente.
+- Verificación de integración general: recursos FXML/bindings, suite completa y persistencia SQLite de sesiones/cortes. La impresión física depende de una impresora disponible; no hay QA visual JavaFX real en esta sesión.
+
+## Etapa 10H — Integridad y pruebas finales de caja — 2026-11-27
+
+- Se añadieron triggers SQLite para impedir cambios/borrado de turnos cerrados, cortes X/Z y conteos por denominación; las consultas de turnos históricos verifican alcance propio o administrativo.
+- La suite cubre apertura/duplicado, movimientos y fondos disponibles, venta/refund asociados y rollback, X repetible, arqueo, diferencia, cierre, fallos transaccionales, persistencia y permisos.
+- Verificación final automatizada: `mvn -q test` completó; `CashServiceIntegrationTest` reportó 6 pruebas, 0 fallas/errores; `git diff --check` limpio. La carga visual JavaFX y dispositivos de impresión no se pudieron comprobar en este entorno.
+- El refinamiento de requisitos agregó categoría y referencia opcional a gastos, conteos de operación explícitos en snapshots, protecciones SQLite contra operaciones tardías en turnos cerrados y migración aditiva a esquema versión 9. La suite final `mvn -q clean package` reportó 8 pruebas de caja, 0 fallas/errores.
+
 ## Estado inicial — 2026-11-24
 
 - El directorio de trabajo `/home/juangs/Projects/BienestarPOS` no contiene código fuente, `pom.xml`, README ni estructura de aplicación visible.

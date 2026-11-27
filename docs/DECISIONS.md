@@ -192,3 +192,57 @@
 - **Estado:** Aceptada para corregir la compilación de reportes.
 - **Decisión:** Fijar `jasperreports`, PDF y `jasperreports-jdt` a la misma versión 7.1.1; invocar `JRJdtCompiler` desde `ReportService` después de cargar el JRXML. Mantener JPMS y declarar en `module-info.java` JDT/ECJ y los módulos runtime que Jasper carga como extensiones, sin eliminar el descriptor modular.
 - **Motivo:** El compilador JDK predeterminado deriva el classpath desde `java.class.path`, incompleto en el lanzamiento modular de JavaFX; además, el módulo automático Jasper core no incorpora todos sus módulos de ejecución al grafo JPMS. Así se evita depender de fallback y se conserva la arquitectura modular.
+
+## D-033 — Turno único inicial de caja
+
+- **Estado:** Aceptada para subetapa 10B; extensible.
+- **Decisión:** La primera implementación identifica una terminal lógica estable (`CAJA-1`) y SQLite impide más de un turno abierto en ella mediante índice único parcial. El modelo conserva `terminal_code` para habilitar varias cajas más adelante. Aperturas, movimientos y auditoría se escriben transaccionalmente; los movimientos y eventos de auditoría no se actualizan ni eliminan.
+- **Motivo:** Asegurar exclusión de turnos duplicados incluso ante intentos concurrentes sin introducir una interfaz de administración de terminales todavía.
+
+## D-034 — Permisos de operación de turno para CAJERO
+
+- **Estado:** Aceptada para subetapa 10B.
+- **Decisión:** `CAJERO` puede abrir caja, registrar movimientos, consultar el estado/corte X y cerrar su turno; la consulta global del historial queda reservada a `ADMIN`.
+- **Motivo:** El cajero requiere administrar su turno operativo; el historial de otros usuarios necesita acceso administrativo separado.
+
+## D-035 — Método de reembolso persistido
+
+- **Estado:** Aceptada para subetapa 10C.
+- **Decisión:** Cada devolución nueva requiere método `CASH`, `CARD` o `TRANSFER`. Solo efectivo crea movimiento `REFUND`; las filas históricas reciben `UNKNOWN` y quedan excluidas de efectivo esperado.
+- **Motivo:** La tabla de devoluciones previa no contenía medio de pago; no es válido inferir que un reembolso histórico redujo el cajón.
+
+## D-036 — Vista operativa de caja sobre movimientos persistidos
+
+- **Estado:** Aceptada para subetapa 10D.
+- **Decisión:** El estado de caja se deriva de los movimientos asociados al turno y muestra la lista persistida más reciente primero. Las operaciones manuales usan formularios JavaFX coordinados por `CashController`; los cálculos y autorización permanecen en servicio/DAO.
+- **Motivo:** Mantener la interfaz alineada con el libro de movimientos y evitar saldos editables o ficticios.
+
+## D-037 — Corte X como snapshot inmutable
+
+- **Estado:** Aceptada para subetapa 10E.
+- **Decisión:** Cada corte X persiste folio, turno, usuario, hora y snapshot JSON de ventas, movimientos y efectivo esperado; generar un corte no cierra ni reinicia el turno.
+- **Motivo:** Conservar los valores observados en cada consulta parcial para su reproducción histórica.
+
+## D-038 — Cierre Z con validación del libro observado
+
+- **Estado:** Aceptada para subetapa 10F.
+- **Decisión:** El servicio envía el efectivo esperado y número de movimientos leídos al DAO; el cierre vuelve a validarlos en la transacción. Si el libro cambió durante el conteo, se cancela y requiere repetir el arqueo. La actualización de turno, reporte Z, detalle por denominación y auditoría se confirma o revierte completa.
+- **Motivo:** Evitar cerrar con conteo comparado contra una versión distinta de los movimientos que quedan asociados al corte.
+
+## D-039 — Historial y salida imprimible de caja
+
+- **Estado:** Aceptada para subetapa 10G.
+- **Decisión:** Limitar historial de cortes por usuario (CAJERO) o acceso global (ADMIN). Mostrar snapshots persistidos y permitir exportación HTML imprimible e impresión con `PrinterJob`; el flujo de caja no depende de JasperReports.
+- **Motivo:** Mantener disponibles los comprobantes aun si la integración Jasper de caja aún no está definida, sin bloquear consultas o cierres.
+
+## D-040 — Inmutabilidad SQLite del libro de caja
+
+- **Estado:** Aceptada para subetapa 10H.
+- **Decisión:** Triggers impiden editar/eliminar movimientos, auditoría, snapshots X/Z, denominaciones arqueadas, turnos eliminados y turnos cerrados ya confirmados. El cierre conserva su única transición válida `OPEN` a `CLOSED`.
+- **Motivo:** La restricción de inmutabilidad debe proteger los datos aunque una operación intente omitir los servicios.
+
+## D-041 — Clasificación y referencia de gastos de caja
+
+- **Estado:** Aceptada para subetapa 10H.
+- **Decisión:** Guardar categoría de gasto separada del concepto y permitir referencia/comprobante opcional; guardar por separado si el gasto generó salida física.
+- **Motivo:** Hacer consultables las categorías y asegurar que gastos no pagados desde caja no reduzcan efectivo esperado.

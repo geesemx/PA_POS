@@ -61,8 +61,9 @@ public class SqliteSaleDao implements SaleDao {
                 Optional<SaleReceipt> duplicate = findByIdempotencyKey(connection, command.idempotencyKey());
                 if (duplicate.isPresent()) { connection.commit(); return duplicate.get(); }
                 verifyCashier(connection, command.cashierUserId());
+                long cashSessionId = requireOpenCashSession(connection);
                 String folio = "BPOS-" + command.soldAt().format(DateTimeFormatter.ofPattern("yyyyMMdd")) + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(java.util.Locale.ROOT);
-                long saleId = insertSale(connection, command, folio);
+                long saleId = insertSale(connection, command, folio, cashSessionId);
                 for (PricedSaleLine line : command.lines()) {
                     StockBalance balance = readStock(connection, line);
                     BigDecimal after = balance.stock().subtract(line.quantity());
@@ -72,6 +73,7 @@ public class SqliteSaleDao implements SaleDao {
                     insertSaleMovement(connection, line, command, balance.stock(), after, folio);
                 }
                 insertPayment(connection, saleId, command);
+                insertCashSaleMovement(connection, cashSessionId, saleId, command, folio);
                 connection.commit();
                 return loadReceipt(connection, saleId);
             } catch (SQLException | RuntimeException exception) {
@@ -99,17 +101,17 @@ public class SqliteSaleDao implements SaleDao {
         }
     }
 
-    private long insertSale(Connection c, SaleCommand cmd, String folio) throws SQLException {
+    private long insertSale(Connection c, SaleCommand cmd, String folio, long cashSessionId) throws SQLException {
         String username, displayName;
         try (var user = c.prepareStatement("SELECT username,display_name FROM app_user WHERE id=? AND active=1")) {
             user.setLong(1, cmd.cashierUserId());
             try (var rs = user.executeQuery()) { if (!rs.next()) throw new SQLException("El cajero ya no está activo."); username = rs.getString(1); displayName = rs.getString(2); }
         }
-        String sql = "INSERT INTO sale(folio,idempotency_key,sold_at,cashier_user_id,cashier_username_snapshot,cashier_name_snapshot,subtotal,discount_total,total,status) VALUES(?,?,?,?,?,?,?,?,?,'COMPLETED')";
+        String sql = "INSERT INTO sale(folio,idempotency_key,sold_at,cashier_user_id,cashier_username_snapshot,cashier_name_snapshot,subtotal,discount_total,total,status,cash_session_id) VALUES(?,?,?,?,?,?,?,?,?,'COMPLETED',?)";
         try (var statement = c.prepareStatement(sql)) {
             statement.setString(1, folio); statement.setString(2, cmd.idempotencyKey()); statement.setString(3, cmd.soldAt().toString());
             statement.setLong(4, cmd.cashierUserId()); statement.setString(5, username); statement.setString(6, displayName);
-            statement.setBigDecimal(7, cmd.subtotal()); statement.setBigDecimal(8, cmd.discountTotal()); statement.setBigDecimal(9, cmd.total());
+            statement.setBigDecimal(7, cmd.subtotal()); statement.setBigDecimal(8, cmd.discountTotal()); statement.setBigDecimal(9, cmd.total()); statement.setLong(10, cashSessionId);
             if (statement.executeUpdate() != 1) throw new SQLException("No se pudo guardar la venta.");
         }
         try (var statement = c.createStatement(); var result = statement.executeQuery("SELECT last_insert_rowid()")) {
@@ -117,6 +119,19 @@ public class SqliteSaleDao implements SaleDao {
             return result.getLong(1);
         }
     }
+
+    private long requireOpenCashSession(Connection c) throws SQLException {
+        try (var s=c.prepareStatement("SELECT id FROM cash_session WHERE terminal_code='CAJA-1' AND status='OPEN'")) {
+            try(var r=s.executeQuery()){if(!r.next())throw new SQLException("Abre la caja antes de registrar una venta.");return r.getLong(1);}
+        }
+    }
+
+    private void insertCashSaleMovement(Connection c,long sessionId,long saleId,SaleCommand command,String folio)throws SQLException{
+        String sql="INSERT INTO cash_movement(session_id,movement_type,amount,user_id,occurred_at,concept,reference,sale_id) VALUES(?,'SALE',?,?,?,?,?,?)";
+        try(var s=c.prepareStatement(sql)){s.setLong(1,sessionId);s.setBigDecimal(2,command.total());s.setLong(3,command.cashierUserId());s.setString(4,command.soldAt().toString());s.setString(5,"Venta en efectivo");s.setString(6,folio);s.setLong(7,saleId);if(s.executeUpdate()!=1)throw new SQLException("No se registró el efectivo de la venta.");}
+        try(var s=c.prepareStatement("INSERT INTO cash_audit(session_id,user_id,action,record_type,record_id,occurred_at,details) VALUES(?,?,'SALE','cash_movement',?,?,?)")){s.setLong(1,sessionId);s.setLong(2,command.cashierUserId());s.setLong(3,lastId(c));s.setString(4,command.soldAt().toString());s.setString(5,"Entrada de efectivo por venta "+folio+"; total="+command.total().toPlainString());s.executeUpdate();}
+    }
+    private long lastId(Connection c)throws SQLException{try(var s=c.createStatement();var r=s.executeQuery("SELECT last_insert_rowid()")){if(!r.next())throw new SQLException("No se obtuvo el identificador del movimiento.");return r.getLong(1);}}
 
     private record StockBalance(BigDecimal stock) { }
     private StockBalance readStock(Connection c, PricedSaleLine line) throws SQLException {

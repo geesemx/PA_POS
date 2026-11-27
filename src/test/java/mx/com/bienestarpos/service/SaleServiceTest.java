@@ -40,6 +40,7 @@ class SaleServiceTest {
         DatabaseInitializer.initialize();
         cashier = new AuthenticationService(new SqliteUserDao()).createFirstAdmin("cashier", "Cajera de prueba", "cajera-segura-123".toCharArray());
         CurrentSession.start(cashier);
+        new mx.com.bienestarpos.service.CashService(new mx.com.bienestarpos.dao.impl.SqliteCashDao()).open(BigDecimal.ZERO, "Prueba");
         productDao = new SqliteProductDao();
         saleDao = new SqliteSaleDao();
         sales = new SaleService(productDao, saleDao);
@@ -67,6 +68,7 @@ class SaleServiceTest {
         assertTrue(saleDao.findByIdempotencyKey("checkout-1").isPresent());
         try (var connection = DatabaseConnection.getConnection(); var statement = connection.createStatement()) {
             assertEquals(1, count(statement, "sale")); assertEquals(1, count(statement, "sale_line")); assertEquals(1, count(statement, "sale_payment"));
+            assertEquals(1, count(statement, "cash_movement WHERE movement_type='SALE'"));
         }
     }
 
@@ -87,6 +89,7 @@ class SaleServiceTest {
         assertEquals(1, new SqliteInventoryDao().findMovements("", null).size());
         try (var connection = DatabaseConnection.getConnection(); var statement = connection.createStatement()) {
             assertEquals(0, count(statement, "sale")); assertEquals(0, count(statement, "sale_line")); assertEquals(0, count(statement, "sale_payment"));
+            assertEquals(0, count(statement, "cash_movement WHERE movement_type='SALE'"));
         }
     }
 

@@ -10,7 +10,9 @@ import java.util.Set;
 /** Política central de autorización para la sesión autenticada. */
 public final class AccessControlService {
     private static final Set<Permission> ADMIN = EnumSet.allOf(Permission.class);
-    private static final Set<Permission> CASHIER = EnumSet.of(Permission.POS, Permission.PRODUCT_READ, Permission.SALES_READ);
+    private static final Set<Permission> CASHIER = EnumSet.of(Permission.POS, Permission.PRODUCT_READ,
+            Permission.SALES_READ, Permission.CASH_OPEN, Permission.CASH_MOVEMENT,
+            Permission.CASH_X_READ, Permission.CASH_Z_CLOSE, Permission.CASH_HISTORY_OWN);
     private AccessControlService() { }
 
     public static boolean allows(Permission permission) {

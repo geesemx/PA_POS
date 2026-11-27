@@ -118,8 +118,20 @@ Este plan registra el alcance académico completo. Las tareas pasan a completada
 - [x] 9E: casos de uso, clases, arquitectura MVC, actividades y secuencias Mermaid organizadas por tipo; nombres cotejados con código y límites anotados.
 - [x] 9F: manual de usuario alineado al código real; protocolo UX para al menos tres participantes, ocho tareas y formatos vacíos de evidencia.
 - [ ] Ejecutar sesiones UX con participantes reales y documentar resultados observados (actividad posterior; no se inventan como entregable documental).
+- [x] Control de caja por turno con cortes X/Z y persistencia SQLite (etapa 10; QA gráfico físico pendiente).
 
 ## Etapas funcionales — Pendientes de prompts específicos
+
+## Etapa 10 — Control de caja, cortes X y Z
+
+- [x] 10A: analizar arquitectura, ventas, pagos, devoluciones, SQLite, permisos, reportes y riesgos de integración.
+- [x] 10B: agregar esquema aditivo de turnos, movimientos, auditoría y reportes X/Z; modelos, DAO y servicio básico de apertura/entradas/retiros/gastos.
+- [x] 10C: integrar caja de forma transaccional con ventas y devoluciones; método de reembolso explícito.
+- [x] 10D: completar estado de caja, apertura y formularios de movimientos.
+- [x] 10E: generar y persistir cortes X históricos reproducibles.
+- [x] 10F: arqueo por denominación y cierre Z atómico, con bloqueo de movimientos posteriores.
+- [x] 10G: historial, detalle y reportes imprimibles/exportables.
+- [x] 10H: pruebas integrales de ventas, reembolsos, cortes, concurrencia e integridad.
 
 - [ ] Base MVC y navegación de escritorio.
 - [x] Inicio de sesión, hash de contraseñas, roles ADMIN/CAJERO y autorización por servicio; administración de cuentas en etapa de usuarios.

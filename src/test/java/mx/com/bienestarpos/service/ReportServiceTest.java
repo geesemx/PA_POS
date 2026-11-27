@@ -42,6 +42,7 @@ class ReportServiceTest {
         DatabaseInitializer.initialize();
         User cashier = new AuthenticationService(new SqliteUserDao()).createFirstAdmin("reportuser", "Cajero Reporte", "reporte-seguro-123".toCharArray());
         CurrentSession.start(cashier); userId = cashier.id();
+        new mx.com.bienestarpos.service.CashService(new mx.com.bienestarpos.dao.impl.SqliteCashDao()).open(BigDecimal.ZERO, "Prueba");
         var products = new SqliteProductDao(); var catalog = new ProductService(products);
         Category category = catalog.saveCategory(new Category(null, "Abarrotes", "", true)); categoryId = category.id();
         Subcategory subcategory = catalog.saveSubcategory(new Subcategory(null, categoryId, category.name(), "Granos", "", true)); subcategoryId = subcategory.id();
@@ -52,7 +53,7 @@ class ReportServiceTest {
         try (var connection = mx.com.bienestarpos.config.DatabaseConnection.getConnection(); var statement = connection.prepareStatement("SELECT id FROM sale_line WHERE sale_id=?")) {
             statement.setLong(1, sale.id()); try (var result = statement.executeQuery()) { assertTrue(result.next()); saleLineId = result.getLong(1); }
         } catch (Exception exception) { throw new IllegalStateException(exception); }
-        new ReturnService(new SqliteReturnDao()).process(sale.id(), "Cambio solicitado", List.of(new ReturnLineRequest(saleLineId, BigDecimal.ONE, ReturnDisposition.RESTOCK)));
+        new ReturnService(new SqliteReturnDao()).process(sale.id(), "Cambio solicitado", List.of(new ReturnLineRequest(saleLineId, BigDecimal.ONE, ReturnDisposition.RESTOCK)), mx.com.bienestarpos.model.RefundMethod.CASH);
         reportDao = new SqliteReportDao(); reports = new ReportService(reportDao);
         filter = new ReportFilter(LocalDate.now(), LocalDate.now(), categoryId, subcategoryId, userId, 10);
     }

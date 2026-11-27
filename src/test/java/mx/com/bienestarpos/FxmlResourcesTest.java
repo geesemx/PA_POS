@@ -49,7 +49,7 @@ class FxmlResourcesTest {
         Set<String> validPriorities = Set.of("ALWAYS", "SOMETIMES", "NEVER");
         for (String resource : List.of("/fxml/pos.fxml", "/fxml/dashboard.fxml", "/fxml/main-layout.fxml",
                 "/fxml/products.fxml", "/fxml/inventory.fxml", "/fxml/sales.fxml", "/fxml/returns.fxml",
-                "/fxml/categories.fxml", "/fxml/users.fxml", "/fxml/settings.fxml", "/fxml/reports.fxml", "/fxml/analytics.fxml")) {
+                "/fxml/categories.fxml", "/fxml/users.fxml", "/fxml/settings.fxml", "/fxml/reports.fxml", "/fxml/analytics.fxml", "/fxml/cash.fxml")) {
             String xml;
             try (InputStream input = getClass().getResourceAsStream(resource)) {
                 assertNotNull(input, "Falta " + resource);
@@ -125,6 +125,7 @@ class FxmlResourcesTest {
         assertControllerBindings("/fxml/returns.fxml", "mx/com/bienestarpos/controller/ReturnsController.java");
         assertControllerBindings("/fxml/reports.fxml", "mx/com/bienestarpos/controller/ReportsController.java");
         assertControllerBindings("/fxml/analytics.fxml", "mx/com/bienestarpos/controller/AnalyticsController.java");
+        assertControllerBindings("/fxml/cash.fxml", "mx/com/bienestarpos/controller/CashController.java");
         assertNotNull(getClass().getResource("/css/app.css"));
         assertNotNull(getClass().getResource("/fxml/main-layout.fxml"), "main-layout.fxml debe estar disponible en el classpath Maven");
         assertNotNull(getClass().getResource("/images/product-placeholder.png"));

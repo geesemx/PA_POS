@@ -40,7 +40,7 @@ public final class DatabaseInitializer {
                         updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                     )
                     """);
-                statement.execute("INSERT INTO app_setting(setting_key, setting_value) VALUES ('schema_version', '6') ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value, updated_at=CURRENT_TIMESTAMP");
+                statement.execute("INSERT INTO app_setting(setting_key, setting_value) VALUES ('schema_version', '9') ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value, updated_at=CURRENT_TIMESTAMP");
                 statement.execute("""
                     CREATE TABLE IF NOT EXISTS user_admin_audit (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -203,6 +203,121 @@ public final class DatabaseInitializer {
                 statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_sale_return_delete BEFORE DELETE ON sale_return BEGIN SELECT RAISE(ABORT, 'sale returns cannot be deleted'); END");
                 statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_sale_return_line_update BEFORE UPDATE ON sale_return_line BEGIN SELECT RAISE(ABORT, 'sale return lines are immutable'); END");
                 statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_sale_return_line_delete BEFORE DELETE ON sale_return_line BEGIN SELECT RAISE(ABORT, 'sale return lines cannot be deleted'); END");
+                statement.execute("""
+                    CREATE TABLE IF NOT EXISTS cash_session (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        folio TEXT NOT NULL UNIQUE,
+                        terminal_code TEXT NOT NULL DEFAULT 'CAJA-1',
+                        opened_by INTEGER NOT NULL REFERENCES app_user(id),
+                        opened_at TEXT NOT NULL,
+                        opening_fund NUMERIC NOT NULL CHECK(opening_fund >= 0),
+                        opening_notes TEXT NOT NULL DEFAULT '',
+                        status TEXT NOT NULL CHECK(status IN ('OPEN','CLOSED')),
+                        closed_by INTEGER REFERENCES app_user(id),
+                        closed_at TEXT,
+                        expected_cash NUMERIC CHECK(expected_cash >= 0),
+                        counted_cash NUMERIC CHECK(counted_cash >= 0),
+                        difference NUMERIC,
+                        closing_notes TEXT NOT NULL DEFAULT '',
+                        CHECK((status='OPEN' AND closed_at IS NULL AND closed_by IS NULL) OR
+                              (status='CLOSED' AND closed_at IS NOT NULL AND closed_by IS NOT NULL))
+                    )
+                    """);
+                statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_cash_one_open_terminal ON cash_session(terminal_code) WHERE status='OPEN'");
+                statement.execute("CREATE INDEX IF NOT EXISTS idx_cash_session_opened ON cash_session(opened_at DESC)");
+                statement.execute("CREATE INDEX IF NOT EXISTS idx_cash_session_user ON cash_session(opened_by,opened_at DESC)");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_closed_cash_session_update BEFORE UPDATE ON cash_session WHEN OLD.status='CLOSED' BEGIN SELECT RAISE(ABORT, 'closed cash sessions are immutable'); END");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_cash_session_delete BEFORE DELETE ON cash_session BEGIN SELECT RAISE(ABORT, 'cash sessions cannot be deleted'); END");
+                statement.execute("""
+                    CREATE TABLE IF NOT EXISTS cash_movement (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        session_id INTEGER NOT NULL REFERENCES cash_session(id),
+                        movement_type TEXT NOT NULL CHECK(movement_type IN ('OPENING','CASH_IN','CASH_OUT','EXPENSE','SALE','REFUND','CASH_ADJUSTMENT')),
+                        amount NUMERIC NOT NULL CHECK(amount > 0 OR (movement_type='OPENING' AND amount=0)),
+                        user_id INTEGER NOT NULL REFERENCES app_user(id),
+                        occurred_at TEXT NOT NULL,
+                        concept TEXT NOT NULL,
+                        expense_category TEXT NOT NULL DEFAULT '',
+                        reference TEXT NOT NULL DEFAULT '',
+                        notes TEXT NOT NULL DEFAULT '',
+                        sale_id INTEGER REFERENCES sale(id),
+                        return_id INTEGER REFERENCES sale_return(id),
+                        expense_paid_cash INTEGER NOT NULL DEFAULT 1 CHECK(expense_paid_cash IN (0,1)),
+                        UNIQUE(movement_type,sale_id),
+                        UNIQUE(movement_type,return_id)
+                    )
+                    """);
+                ensureColumn(connection, "cash_movement", "expense_category", "TEXT NOT NULL DEFAULT ''");
+                statement.execute("CREATE INDEX IF NOT EXISTS idx_cash_movement_session_date ON cash_movement(session_id,occurred_at,id)");
+                statement.execute("CREATE INDEX IF NOT EXISTS idx_cash_movement_type_date ON cash_movement(movement_type,occurred_at DESC)");
+                statement.execute("CREATE INDEX IF NOT EXISTS idx_cash_movement_user ON cash_movement(user_id,occurred_at DESC)");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_cash_movement_update BEFORE UPDATE ON cash_movement BEGIN SELECT RAISE(ABORT, 'cash movements are immutable'); END");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_cash_movement_delete BEFORE DELETE ON cash_movement BEGIN SELECT RAISE(ABORT, 'cash movements cannot be deleted'); END");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_cash_movement_on_closed BEFORE INSERT ON cash_movement WHEN (SELECT status FROM cash_session WHERE id=NEW.session_id)!='OPEN' BEGIN SELECT RAISE(ABORT, 'cannot add movement to a closed cash session'); END");
+                statement.execute("""
+                    CREATE TABLE IF NOT EXISTS cash_audit (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        session_id INTEGER REFERENCES cash_session(id),
+                        user_id INTEGER NOT NULL REFERENCES app_user(id),
+                        action TEXT NOT NULL,
+                        record_type TEXT NOT NULL,
+                        record_id INTEGER,
+                        occurred_at TEXT NOT NULL,
+                        details TEXT NOT NULL
+                    )
+                    """);
+                statement.execute("CREATE INDEX IF NOT EXISTS idx_cash_audit_session_date ON cash_audit(session_id,occurred_at DESC)");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_cash_audit_update BEFORE UPDATE ON cash_audit BEGIN SELECT RAISE(ABORT, 'cash audit events are immutable'); END");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_cash_audit_delete BEFORE DELETE ON cash_audit BEGIN SELECT RAISE(ABORT, 'cash audit events cannot be deleted'); END");
+                statement.execute("""
+                    CREATE TABLE IF NOT EXISTS cash_x_report (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        folio TEXT NOT NULL UNIQUE,
+                        session_id INTEGER NOT NULL REFERENCES cash_session(id),
+                        user_id INTEGER NOT NULL REFERENCES app_user(id),
+                        created_at TEXT NOT NULL,
+                        snapshot_json TEXT NOT NULL
+                    )
+                    """);
+                statement.execute("CREATE INDEX IF NOT EXISTS idx_cash_x_session_date ON cash_x_report(session_id,created_at DESC)");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_cash_x_update BEFORE UPDATE ON cash_x_report BEGIN SELECT RAISE(ABORT, 'cash X reports are immutable'); END");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_cash_x_delete BEFORE DELETE ON cash_x_report BEGIN SELECT RAISE(ABORT, 'cash X reports cannot be deleted'); END");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_cash_x_on_closed BEFORE INSERT ON cash_x_report WHEN (SELECT status FROM cash_session WHERE id=NEW.session_id)!='OPEN' BEGIN SELECT RAISE(ABORT, 'cannot create X report for a closed cash session'); END");
+                statement.execute("""
+                    CREATE TABLE IF NOT EXISTS cash_z_report (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        folio TEXT NOT NULL UNIQUE,
+                        session_id INTEGER NOT NULL UNIQUE REFERENCES cash_session(id),
+                        user_id INTEGER NOT NULL REFERENCES app_user(id),
+                        created_at TEXT NOT NULL,
+                        expected_cash NUMERIC NOT NULL CHECK(expected_cash >= 0),
+                        counted_cash NUMERIC NOT NULL CHECK(counted_cash >= 0),
+                        difference NUMERIC NOT NULL,
+                        snapshot_json TEXT NOT NULL,
+                        closing_notes TEXT NOT NULL DEFAULT ''
+                    )
+                    """);
+                statement.execute("CREATE INDEX IF NOT EXISTS idx_cash_z_date ON cash_z_report(created_at DESC)");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_cash_z_update BEFORE UPDATE ON cash_z_report BEGIN SELECT RAISE(ABORT, 'cash Z reports are immutable'); END");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_cash_z_delete BEFORE DELETE ON cash_z_report BEGIN SELECT RAISE(ABORT, 'cash Z reports cannot be deleted'); END");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_cash_z_on_closed BEFORE INSERT ON cash_z_report WHEN (SELECT status FROM cash_session WHERE id=NEW.session_id)!='OPEN' BEGIN SELECT RAISE(ABORT, 'cannot create Z report for a closed cash session'); END");
+                statement.execute("""
+                    CREATE TABLE IF NOT EXISTS cash_count_detail (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        z_report_id INTEGER NOT NULL REFERENCES cash_z_report(id),
+                        denomination_code TEXT NOT NULL,
+                        denomination_label TEXT NOT NULL,
+                        denomination_value NUMERIC NOT NULL CHECK(denomination_value > 0),
+                        quantity INTEGER NOT NULL CHECK(quantity >= 0),
+                        subtotal NUMERIC NOT NULL CHECK(subtotal >= 0),
+                        UNIQUE(z_report_id,denomination_code)
+                    )
+                    """);
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_cash_count_update BEFORE UPDATE ON cash_count_detail BEGIN SELECT RAISE(ABORT, 'cash counts are immutable'); END");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_cash_count_delete BEFORE DELETE ON cash_count_detail BEGIN SELECT RAISE(ABORT, 'cash counts cannot be deleted'); END");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_cash_count_after_close BEFORE INSERT ON cash_count_detail WHEN (SELECT cs.status FROM cash_session cs JOIN cash_z_report z ON z.session_id=cs.id WHERE z.id=NEW.z_report_id)!='OPEN' BEGIN SELECT RAISE(ABORT, 'cannot add count detail after cash session close'); END");
+                ensureColumn(connection, "sale", "cash_session_id", "INTEGER REFERENCES cash_session(id)");
+                ensureColumn(connection, "sale_return", "refund_method", "TEXT NOT NULL DEFAULT 'UNKNOWN'");
                 try (var query = statement.executeQuery("PRAGMA quick_check")) {
                     if (!query.next() || !"ok".equalsIgnoreCase(query.getString(1))) {
                         throw new SQLException("SQLite quick_check detectó una base de datos inconsistente.");

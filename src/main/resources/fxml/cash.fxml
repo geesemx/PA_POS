@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="mx.com.bienestarpos.controller.CashController" spacing="14" styleClass="cash-root">
+    <HBox alignment="CENTER_LEFT" spacing="12" styleClass="cash-header">
+        <VBox spacing="3" HBox.hgrow="ALWAYS"><Label text="Control de caja" styleClass="panel-title"/><Label fx:id="statusLabel" text="Consultando turno…" styleClass="cash-status"/></VBox>
+        <Label text="Cajero" styleClass="form-label"/><Label fx:id="cashierLabel" text="—" styleClass="cash-user"/>
+        <Button text="Actualizar" onAction="#refresh" styleClass="secondary-button"/>
+    </HBox>
+    <GridPane hgap="10" vgap="10" styleClass="cash-metrics">
+        <columnConstraints><ColumnConstraints hgrow="ALWAYS"/><ColumnConstraints hgrow="ALWAYS"/><ColumnConstraints hgrow="ALWAYS"/></columnConstraints>
+        <VBox GridPane.columnIndex="0" GridPane.rowIndex="0" styleClass="cash-metric"><Label text="FONDO INICIAL" styleClass="stat-label"/><Label fx:id="openingFundLabel" text="$0.00" styleClass="stat-value"/><Label text="Apertura del turno" styleClass="stat-footnote"/></VBox>
+        <VBox GridPane.columnIndex="1" GridPane.rowIndex="0" styleClass="cash-metric"><Label text="VENTAS EN EFECTIVO" styleClass="stat-label"/><Label fx:id="salesLabel" text="$0.00" styleClass="stat-value"/><Label text="Cobros registrados" styleClass="stat-footnote"/></VBox>
+        <VBox GridPane.columnIndex="2" GridPane.rowIndex="0" styleClass="cash-metric"><Label text="EFECTIVO ESPERADO" styleClass="stat-label"/><Label fx:id="expectedLabel" text="$0.00" styleClass="cash-total"/><Label text="Estimación del turno" styleClass="stat-footnote"/></VBox>
+        <VBox GridPane.columnIndex="0" GridPane.rowIndex="1" styleClass="cash-metric"><Label text="ENTRADAS" styleClass="stat-label"/><Label fx:id="cashInLabel" text="$0.00" styleClass="cash-value-positive"/></VBox>
+        <VBox GridPane.columnIndex="1" GridPane.rowIndex="1" styleClass="cash-metric"><Label text="RETIROS" styleClass="stat-label"/><Label fx:id="cashOutLabel" text="$0.00" styleClass="cash-value-negative"/></VBox>
+        <VBox GridPane.columnIndex="2" GridPane.rowIndex="1" styleClass="cash-metric"><Label text="GASTOS · DEVOLUCIONES" styleClass="stat-label"/><HBox spacing="12"><Label fx:id="expensesLabel" text="$0.00"/><Label fx:id="refundsLabel" text="$0.00"/></HBox></VBox>
+    </GridPane>
+    <HBox spacing="8" styleClass="cash-actions">
+        <Button fx:id="openButton" text="Abrir caja" onAction="#openCash" styleClass="primary-button"/>
+        <Button fx:id="cashInButton" text="Entrada de efectivo" onAction="#cashIn" styleClass="secondary-button"/>
+        <Button fx:id="cashOutButton" text="Retiro" onAction="#cashOut" styleClass="secondary-button"/>
+        <Button fx:id="expenseButton" text="Registrar gasto" onAction="#expense" styleClass="secondary-button"/>
+        <Button fx:id="cutXButton" text="Corte X" onAction="#cutX" styleClass="secondary-button"/>
+        <Button fx:id="cutZButton" text="Arqueo y corte Z" onAction="#cutZ" styleClass="danger-button"/>
+        <Button text="Historial de cortes" onAction="#history" styleClass="secondary-button"/>
+        <Label HBox.hgrow="ALWAYS"/><Label text="Apertura:" styleClass="form-label"/><Label fx:id="openedLabel" text="—" styleClass="cash-user"/>
+    </HBox>
+    <VBox spacing="8" styleClass="panel-card" VBox.vgrow="ALWAYS">
+        <HBox alignment="CENTER_LEFT"><Label text="Movimientos del turno" styleClass="panel-title"/><Label HBox.hgrow="ALWAYS"/><Label text="Más recientes primero" styleClass="panel-subtitle"/></HBox>
+        <ListView fx:id="movementsList" VBox.vgrow="ALWAYS" styleClass="cash-movement-list"/>
+        <Label fx:id="feedbackLabel" text="" styleClass="error-text"/>
+    </VBox>
+    <padding><Insets top="0" right="0" bottom="0" left="0"/></padding>
+</VBox>

@@ -39,6 +39,7 @@ class SalesAndReturnServiceTest {
         DatabaseInitializer.initialize();
         cashier = new AuthenticationService(new SqliteUserDao()).createFirstAdmin("cashier", "Cajera de prueba", "cajera-segura-123".toCharArray());
         CurrentSession.start(cashier);
+        new mx.com.bienestarpos.service.CashService(new mx.com.bienestarpos.dao.impl.SqliteCashDao()).open(BigDecimal.ZERO, "Prueba");
         products = new SqliteProductDao(); saleDao = new SqliteSaleDao(); returnDao = new SqliteReturnDao();
         sales = new SaleService(products, saleDao); returns = new ReturnService(returnDao); history = new SalesHistoryService(saleDao);
         ProductService catalog = new ProductService(products);
@@ -74,39 +75,60 @@ class SalesAndReturnServiceTest {
         SaleReceipt sale = createSale();
         long saleLineId = originalLineId(sale.id());
 
-        ReturnReceipt partial = returns.process(sale.id(), "Empaque íntegro", List.of(new ReturnLineRequest(saleLineId, BigDecimal.ONE, ReturnDisposition.RESTOCK)));
+        ReturnReceipt partial = returns.process(sale.id(), "Empaque íntegro", List.of(new ReturnLineRequest(saleLineId, BigDecimal.ONE, ReturnDisposition.RESTOCK)), mx.com.bienestarpos.model.RefundMethod.CASH);
         assertEquals(sale.folio(), partial.originalSaleFolio()); assertEquals(0, new BigDecimal("15.00").compareTo(partial.totalRefund()));
         assertEquals(0, new BigDecimal("8").compareTo(products.findProduct(productId).orElseThrow().stock()));
         assertEquals(0, new BigDecimal("2").compareTo(returnDao.findReturnableLines(sale.id()).getFirst().returnableQuantity()));
         assertEquals(0, new BigDecimal("30.00").compareTo(returnDao.findReturnableLines(sale.id()).getFirst().remainingRefund()));
 
-        ReturnReceipt remainder = returns.process(sale.id(), "Producto dañado", List.of(new ReturnLineRequest(saleLineId, new BigDecimal("2"), ReturnDisposition.DISCARD)));
+        ReturnReceipt remainder = returns.process(sale.id(), "Producto dañado", List.of(new ReturnLineRequest(saleLineId, new BigDecimal("2"), ReturnDisposition.DISCARD)), mx.com.bienestarpos.model.RefundMethod.CASH);
         assertEquals(0, new BigDecimal("30.00").compareTo(remainder.totalRefund()));
         assertEquals(0, new BigDecimal("8").compareTo(products.findProduct(productId).orElseThrow().stock()), "discarded goods must not increase stock");
         assertEquals(0, BigDecimal.ZERO.compareTo(returnDao.findReturnableLines(sale.id()).getFirst().returnableQuantity()));
         assertEquals(0, BigDecimal.ZERO.compareTo(returnDao.findReturnableLines(sale.id()).getFirst().remainingRefund()));
         assertEquals(2, returns.history(sale.id()).size());
+        try (var c = DatabaseConnection.getConnection(); var s = c.createStatement(); var r = s.executeQuery("SELECT COUNT(*) FROM cash_movement WHERE movement_type='REFUND'")) {
+            assertTrue(r.next()); assertEquals(2, r.getInt(1));
+        }
         assertEquals(3, new SqliteInventoryDao().findMovements("", null).size(), "entry + sale + one restocked return");
         assertEquals(1, returnDao.findBySaleId(sale.id()).get(1).lines().size());
         assertFalse(remainder.lines().getFirst().disposition() == ReturnDisposition.RESTOCK);
-        assertThrows(IllegalArgumentException.class, () -> returns.process(sale.id(), "Duplicada", List.of(new ReturnLineRequest(saleLineId, BigDecimal.ONE, ReturnDisposition.RESTOCK))));
+        assertThrows(IllegalArgumentException.class, () -> returns.process(sale.id(), "Duplicada", List.of(new ReturnLineRequest(saleLineId, BigDecimal.ONE, ReturnDisposition.RESTOCK)), mx.com.bienestarpos.model.RefundMethod.CASH));
+    }
+
+    @Test void nonCashRefundIsRecordedWithoutChangingDrawerAndLegacyMethodIsUnknown() throws Exception {
+        SaleReceipt sale = createSale();
+        long saleLineId = originalLineId(sale.id());
+        var result = returns.process(sale.id(), "Reembolso por transferencia",
+                List.of(new ReturnLineRequest(saleLineId, BigDecimal.ONE, ReturnDisposition.DISCARD)),
+                mx.com.bienestarpos.model.RefundMethod.TRANSFER);
+        assertEquals(0, new BigDecimal("15.00").compareTo(result.totalRefund()));
+        try (var c = DatabaseConnection.getConnection(); var s = c.prepareStatement("SELECT refund_method FROM sale_return WHERE id=?")) {
+            s.setLong(1, result.id()); try (var r = s.executeQuery()) { assertTrue(r.next()); assertEquals("TRANSFER", r.getString(1)); }
+        }
+        try (var c = DatabaseConnection.getConnection(); var s = c.createStatement(); var r = s.executeQuery("SELECT COUNT(*) FROM cash_movement WHERE movement_type='REFUND'")) {
+            assertTrue(r.next()); assertEquals(0, r.getInt(1));
+        }
     }
 
     @Test void rejectsInvalidSaleLineQuantityAndReason() throws Exception {
-        assertThrows(IllegalArgumentException.class, () -> returns.process(999, "No existe", List.of(new ReturnLineRequest(1, BigDecimal.ONE, ReturnDisposition.RESTOCK))));
+        assertThrows(IllegalArgumentException.class, () -> returns.process(999, "No existe", List.of(new ReturnLineRequest(1, BigDecimal.ONE, ReturnDisposition.RESTOCK)), mx.com.bienestarpos.model.RefundMethod.CASH));
         SaleReceipt sale = createSale();
         long finalSaleLineId = originalLineId(sale.id());
-        assertThrows(IllegalArgumentException.class, () -> returns.process(sale.id(), "  ", List.of(new ReturnLineRequest(finalSaleLineId, BigDecimal.ONE, ReturnDisposition.RESTOCK))));
-        assertThrows(IllegalArgumentException.class, () -> returns.process(sale.id(), "Motivo válido", List.of(new ReturnLineRequest(finalSaleLineId, new BigDecimal("4"), ReturnDisposition.RESTOCK))));
+        assertThrows(IllegalArgumentException.class, () -> returns.process(sale.id(), "  ", List.of(new ReturnLineRequest(finalSaleLineId, BigDecimal.ONE, ReturnDisposition.RESTOCK)), mx.com.bienestarpos.model.RefundMethod.CASH));
+        assertThrows(IllegalArgumentException.class, () -> returns.process(sale.id(), "Motivo válido", List.of(new ReturnLineRequest(finalSaleLineId, new BigDecimal("4"), ReturnDisposition.RESTOCK)), mx.com.bienestarpos.model.RefundMethod.CASH));
     }
 
     @Test void rollsBackReturnHeaderLineAndStockWhenMovementInsertFails() throws Exception {
         SaleReceipt sale = createSale();
         long saleLineId = originalLineId(sale.id());
         try (var connection = DatabaseConnection.getConnection(); var statement = connection.createStatement()) { statement.execute("CREATE TRIGGER fail_return_movement BEFORE INSERT ON inventory_movement WHEN NEW.movement_type='RETURN' BEGIN SELECT RAISE(ABORT,'forced return failure'); END"); }
-        assertThrows(IllegalStateException.class, () -> returns.process(sale.id(), "Prueba de rollback", List.of(new ReturnLineRequest(saleLineId, BigDecimal.ONE, ReturnDisposition.RESTOCK))));
+        assertThrows(IllegalStateException.class, () -> returns.process(sale.id(), "Prueba de rollback", List.of(new ReturnLineRequest(saleLineId, BigDecimal.ONE, ReturnDisposition.RESTOCK)), mx.com.bienestarpos.model.RefundMethod.CASH));
         assertEquals(0, new BigDecimal("7").compareTo(products.findProduct(productId).orElseThrow().stock()));
         assertTrue(returnDao.findBySaleId(sale.id()).isEmpty());
+        try (var connection = DatabaseConnection.getConnection(); var statement = connection.createStatement(); var result = statement.executeQuery("SELECT COUNT(*) FROM cash_movement WHERE movement_type='REFUND'")) {
+            assertTrue(result.next()); assertEquals(0, result.getInt(1));
+        }
         assertEquals(0, BigDecimal.ZERO.compareTo(returnDao.findReturnableLines(sale.id()).getFirst().previouslyReturned()));
         assertEquals(2, new SqliteInventoryDao().findMovements("", null).size());
     }

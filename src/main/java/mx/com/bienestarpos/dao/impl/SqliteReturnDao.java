@@ -8,6 +8,7 @@ import mx.com.bienestarpos.model.ReturnReceipt;
 import mx.com.bienestarpos.model.ReturnReceiptLine;
 import mx.com.bienestarpos.model.ReturnLineRequest;
 import mx.com.bienestarpos.model.ReturnedSaleLine;
+import mx.com.bienestarpos.model.RefundMethod;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -53,6 +54,9 @@ public class SqliteReturnDao implements ReturnDao {
                 for (PreparedLine line : prepared) {
                     insertLine(connection, returnId, line);
                     if (line.request().disposition() == ReturnDisposition.RESTOCK) restoreStock(connection, line, command, folio, reason);
+                }
+                if (command.refundMethod() == RefundMethod.CASH && total.signum() > 0) {
+                    recordCashRefund(connection, command, returnId, total, folio);
                 }
                 connection.commit();
                 return loadReceipt(connection, returnId);
@@ -114,11 +118,26 @@ public class SqliteReturnDao implements ReturnDao {
     }
 
     private long insertHeader(Connection c, String folio, ReturnCommand cmd, String reason, BigDecimal total) throws SQLException {
-        try (var statement = c.prepareStatement("INSERT INTO sale_return(folio,sale_id,returned_at,user_id,reason,total_refund) VALUES(?,?,?,?,?,?)")) {
-            statement.setString(1, folio); statement.setLong(2, cmd.saleId()); statement.setString(3, cmd.returnedAt().toString()); statement.setLong(4, cmd.userId()); statement.setString(5, reason); statement.setBigDecimal(6, total);
+        try (var statement = c.prepareStatement("INSERT INTO sale_return(folio,sale_id,returned_at,user_id,reason,total_refund,refund_method) VALUES(?,?,?,?,?,?,?)")) {
+            statement.setString(1, folio); statement.setLong(2, cmd.saleId()); statement.setString(3, cmd.returnedAt().toString()); statement.setLong(4, cmd.userId()); statement.setString(5, reason); statement.setBigDecimal(6, total); statement.setString(7,cmd.refundMethod().name());
             if (statement.executeUpdate() != 1) throw new SQLException("No se pudo registrar la devolución.");
         }
         try (var statement = c.createStatement(); var result = statement.executeQuery("SELECT last_insert_rowid()")) { if (!result.next()) throw new SQLException("No se obtuvo el folio interno de devolución."); return result.getLong(1); }
+    }
+
+    private void recordCashRefund(Connection c,ReturnCommand cmd,long returnId,BigDecimal amount,String folio)throws SQLException{
+        long sessionId;
+        try(var s=c.prepareStatement("SELECT id FROM cash_session WHERE terminal_code='CAJA-1' AND status='OPEN'")){try(var r=s.executeQuery()){if(!r.next())throw new IllegalStateException("Abre la caja antes de reembolsar en efectivo.");sessionId=r.getLong(1);}}
+        BigDecimal available;
+        String balanceSql="SELECT COALESCE(SUM(CASE WHEN movement_type IN ('OPENING','CASH_IN','SALE','CASH_ADJUSTMENT') THEN amount WHEN movement_type IN ('CASH_OUT','REFUND') OR (movement_type='EXPENSE' AND expense_paid_cash=1) THEN -amount ELSE 0 END),0) FROM cash_movement WHERE session_id=?";
+        try(var s=c.prepareStatement(balanceSql)){s.setLong(1,sessionId);try(var r=s.executeQuery()){r.next();available=new BigDecimal(r.getString(1));}}
+        if(amount.compareTo(available)>0)throw new IllegalStateException("El reembolso supera el efectivo disponible en caja.");
+        try(var s=c.prepareStatement("INSERT INTO cash_movement(session_id,movement_type,amount,user_id,occurred_at,concept,reference,return_id) VALUES(?,'REFUND',?,?,?,?,?,?)")){
+            s.setLong(1,sessionId);s.setBigDecimal(2,amount);s.setLong(3,cmd.userId());s.setString(4,cmd.returnedAt().toString());s.setString(5,"Reembolso en efectivo");s.setString(6,folio);s.setLong(7,returnId);if(s.executeUpdate()!=1)throw new SQLException("No se registró el reembolso de caja.");
+        }
+        try(var s=c.prepareStatement("INSERT INTO cash_audit(session_id,user_id,action,record_type,record_id,occurred_at,details) VALUES(?,?,'REFUND','cash_movement',?,?,?)")){
+            s.setLong(1,sessionId);s.setLong(2,cmd.userId());s.setLong(3,lastId(c));s.setString(4,cmd.returnedAt().toString());s.setString(5,"Salida de efectivo por devolución "+folio+"; importe="+amount.toPlainString());s.executeUpdate();
+        }
     }
 
     private void insertLine(Connection c, long returnId, PreparedLine line) throws SQLException {
@@ -163,5 +182,6 @@ public class SqliteReturnDao implements ReturnDao {
     }
 
     private BigDecimal decimal(java.sql.ResultSet result, String column) throws SQLException { return new BigDecimal(result.getString(column)); }
+    private long lastId(Connection c)throws SQLException{try(var s=c.createStatement();var r=s.executeQuery("SELECT last_insert_rowid()")){if(!r.next())throw new SQLException("No se obtuvo el identificador del movimiento.");return r.getLong(1);}}
     private IllegalStateException failure(String message, SQLException cause) { return new IllegalStateException(message + ": " + cause.getMessage(), cause); }
 }

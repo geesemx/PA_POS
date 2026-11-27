@@ -25,6 +25,7 @@ public class MainLayoutController {
     @FXML private Label sessionRole;
     @FXML private Button dashboardButton;
     @FXML private Button posButton;
+    @FXML private Button cashButton;
     @FXML private Button productsButton;
     @FXML private Button categoriesButton;
     @FXML private Button inventoryButton;
@@ -42,7 +43,7 @@ public class MainLayoutController {
     @FXML
     private void initialize() {
         navigationButtons = Map.ofEntries(
-                Map.entry("dashboard", dashboardButton), Map.entry("pos", posButton),
+                Map.entry("dashboard", dashboardButton), Map.entry("pos", posButton), Map.entry("cash", cashButton),
                 Map.entry("products", productsButton), Map.entry("categories", categoriesButton),
                 Map.entry("inventory", inventoryButton), Map.entry("sales", salesButton),
                 Map.entry("returns", returnsButton), Map.entry("reports", reportsButton),
@@ -122,6 +123,8 @@ public class MainLayoutController {
             GlobalExceptionHandler.show(ownerWindow(), "No se pudo cargar /fxml/pos.fxml.", exception);
         }
     }
+
+    @FXML private void showCash() { if (authorized(Permission.CASH_X_READ)) showView("/fxml/cash.fxml", "Control de caja", "Turno, efectivo y movimientos auditables", "cash"); }
 
     @FXML private void showCategories() { if (authorized(Permission.CATEGORY_WRITE)) showView("/fxml/categories.fxml", "Categorías", "Administra categorías y subcategorías del catálogo", "categories"); }
     @FXML private void showSales() { if (authorized(Permission.SALES_READ)) showSalesHistory("Historial de ventas", "Consulta, filtra y reimprime tickets", "sales"); }

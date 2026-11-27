@@ -34,6 +34,7 @@ class AnalyticsServiceTest {
         DatabaseInitializer.initialize();
         user = new AuthenticationService(new SqliteUserDao()).createFirstAdmin("analyst", "Analista", "analisis-seguro-123".toCharArray());
         CurrentSession.start(user);
+        new mx.com.bienestarpos.service.CashService(new mx.com.bienestarpos.dao.impl.SqliteCashDao()).open(BigDecimal.ZERO, "Prueba");
         ProductService catalog = new ProductService(new SqliteProductDao());
         Category category = catalog.saveCategory(new Category(null, "Despensa", "", true));
         product = catalog.save(new Product(null, "DES-1", "", "Frijol", "", category.id(), category.name(), null, null,
@@ -63,7 +64,7 @@ class AnalyticsServiceTest {
             statement.setLong(1, product.id());
             try (var result = statement.executeQuery()) { assertTrue(result.next()); saleLineId = result.getLong(1); }
         } catch (Exception exception) { throw new IllegalStateException(exception); }
-        new ReturnService(new SqliteReturnDao()).process(1, "Devolución de prueba", List.of(new ReturnLineRequest(saleLineId, BigDecimal.ONE, ReturnDisposition.DISCARD)));
+        new ReturnService(new SqliteReturnDao()).process(1, "Devolución de prueba", List.of(new ReturnLineRequest(saleLineId, BigDecimal.ONE, ReturnDisposition.DISCARD)), mx.com.bienestarpos.model.RefundMethod.CASH);
         AnalyticsSnapshot afterReturn = analytics.analyze(new AnalyticsFilter(LocalDate.now().minusDays(13), LocalDate.now()));
         assertEquals(new BigDecimal("20"), afterReturn.returnedAmount());
         assertEquals(new BigDecimal("80"), afterReturn.netSales());

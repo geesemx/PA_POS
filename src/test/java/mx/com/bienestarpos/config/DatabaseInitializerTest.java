@@ -25,11 +25,11 @@ class DatabaseInitializerTest {
                 }
                 try (var result = statement.executeQuery("SELECT setting_value FROM app_setting WHERE setting_key='schema_version'")) {
                     assertTrue(result.next());
-                    assertEquals("6", result.getString(1));
+                    assertEquals("9", result.getString(1));
                 }
-                try (var result = statement.executeQuery("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('category','subcategory','product','inventory_movement','sale','sale_line','sale_payment','sale_return','sale_return_line','user_admin_audit')")) {
+                try (var result = statement.executeQuery("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('category','subcategory','product','inventory_movement','sale','sale_line','sale_payment','sale_return','sale_return_line','user_admin_audit','cash_session','cash_movement','cash_audit','cash_x_report','cash_z_report','cash_count_detail')")) {
                     assertTrue(result.next());
-                    assertEquals(10, result.getInt(1));
+                    assertEquals(16, result.getInt(1));
                 }
             }
         } finally {

@@ -41,6 +41,17 @@
 .page-subtitle { -fx-font-size: 12px; -fx-text-fill: #64748B; }
 .status-pill { -fx-background-color: #EAF6EE; -fx-background-radius: 20px; -fx-padding: 8px 12px; -fx-text-fill: #168044; -fx-font-size: 10px; -fx-font-weight: 700; }
 .content-area { -fx-background-color: transparent; }
+.cash-root { -fx-background-color: transparent; }
+.cash-header, .cash-actions { -fx-background-color: transparent; }
+.cash-status { -fx-text-fill: #15803D; -fx-font-size: 11px; -fx-font-weight: 700; }
+.cash-user { -fx-text-fill: #334155; -fx-font-size: 10px; -fx-font-weight: 600; }
+.cash-metrics { -fx-fill-width: true; }
+.cash-metric { -fx-background-color: white; -fx-background-radius: 10px; -fx-border-color: #E7ECF3; -fx-border-radius: 10px; -fx-padding: 12px 14px; -fx-spacing: 5px; }
+.cash-metric .stat-value { -fx-font-size: 20px; }
+.cash-total { -fx-text-fill: #2563EB; -fx-font-size: 23px; -fx-font-weight: 800; }
+.cash-value-positive { -fx-text-fill: #15803D; -fx-font-size: 17px; -fx-font-weight: 700; }
+.cash-value-negative { -fx-text-fill: #B45309; -fx-font-size: 17px; -fx-font-weight: 700; }
+.cash-movement-list { -fx-background-radius: 8px; -fx-border-radius: 8px; -fx-border-color: #E8EDF3; -fx-font-size: 10px; }
 
 /* Tarjetas y dashboard */
 .dashboard-root { -fx-background-color: transparent; }
