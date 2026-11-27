@@ -48,7 +48,7 @@ Las pruebas de integración pueden producir warnings de carga nativa de SQLite/J
 | Inventario | Entrada, salida, ajustes positivos/negativos, usuario, saldos, rechazo de stock negativo, filtros e inmutabilidad. |
 | POS | Carrito, fusión de lecturas repetidas, cantidades, descuentos, subtotal/total y límites; checkout real, efectivo, cambio, stock, movimiento, folio, idempotencia y rollback inducido. |
 | Devoluciones | Devolución parcial y total, saldo remanente, disposiciones reintegro/descarte, motivo, movimiento y rollback inducido. |
-| Reportes | Los 13 JRXML se compilan/llenan desde SQL y SQLite de prueba, filtros, PNG de preview y PDF; el estado vacío no inventa líneas. |
+| Reportes | Las 16 definiciones se compilan/llenan desde SQL y SQLite de prueba, filtros, PNG de preview, PDF y CSV; el estado vacío no inventa líneas. |
 | Análisis | Consulta de ventas/devoluciones/stock desde SQLite, totales, intervalo completo/incompleto, cobertura, recomendación y datos limitados. |
 | Catálogo 9A/9B | Reejecución de seed sin duplicados, 20 categorías, 40 subcategorías, 400 productos, relaciones y rutas de 20 ilustraciones locales decodificables con ImageIO. |
 | Recursos UI | Revisión estructural de FXML, IDs/manejadores, CSS y existencia de recursos en classpath. |

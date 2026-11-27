@@ -180,3 +180,15 @@
 - **Estado:** Aceptada para el módulo Configuración.
 - **Decisión:** Persistir preferencias con claves en `app_setting`, sin tabla adicional. Mantener moneda MXN y prohibición de stock insuficiente como reglas fijas; permitir configurar confirmaciones, presentación de tickets y visibilidad de alertas. Guardar logos dentro de `bienestarpos.data.dir`. Para respaldos usar la API online backup del driver SQLite, validar un archivo temporal y moverlo al destino tras `quick_check`. No habilitar restauración ni modificación de la ruta activa en esta etapa.
 - **Motivo:** Dar personalización segura sin cambiar reglas monetarias/inventario no diseñadas para configuración, y generar copias consistentes mientras SQLite controla transacciones activas.
+
+## D-031 — Extensión de reportes con CSV y cortes verificables
+
+- **Estado:** Aceptada para completar el módulo de reportes.
+- **Decisión:** Mantener JasperReports/PDF como documento paginado y exportar CSV directamente desde las mismas filas JDBC ya verificadas. Agregar filtros parametrizados y resúmenes/gráficas JavaFX sobre datos reales. No calcular utilidad histórica mientras `sale_line` no conserve costo de adquisición por transacción.
+- **Motivo:** Ampliar el análisis operativo con cajero, pago, producto y detalle de devoluciones sin duplicar la persistencia ni presentar precios de compra actuales como costos históricos.
+
+## D-032 — Compilación JRXML en el entorno modular
+
+- **Estado:** Aceptada para corregir la compilación de reportes.
+- **Decisión:** Fijar `jasperreports`, PDF y `jasperreports-jdt` a la misma versión 7.1.1; invocar `JRJdtCompiler` desde `ReportService` después de cargar el JRXML. Mantener JPMS y declarar en `module-info.java` JDT/ECJ y los módulos runtime que Jasper carga como extensiones, sin eliminar el descriptor modular.
+- **Motivo:** El compilador JDK predeterminado deriva el classpath desde `java.class.path`, incompleto en el lanzamiento modular de JavaFX; además, el módulo automático Jasper core no incorpora todos sus módulos de ejecución al grafo JPMS. Así se evita depender de fallback y se conserva la arquitectura modular.

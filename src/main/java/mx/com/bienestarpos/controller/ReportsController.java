@@ -4,6 +4,8 @@ import javafx.concurrent.Task;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
+import javafx.scene.Node;
+import javafx.scene.chart.*;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.VBox;
@@ -19,19 +21,25 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class ReportsController {
+    private static final Logger LOGGER = Logger.getLogger(ReportsController.class.getName());
     @FXML private ComboBox<ReportDefinition> reportSelector;
     @FXML private DatePicker fromDate;
     @FXML private DatePicker toDate;
     @FXML private ComboBox<ReportFilterOption> categorySelector;
     @FXML private ComboBox<ReportFilterOption> subcategorySelector;
     @FXML private ComboBox<ReportFilterOption> userSelector;
+    @FXML private ComboBox<ReportFilterOption> productSelector;
+    @FXML private ComboBox<PaymentMethod> paymentSelector;
     @FXML private Spinner<Integer> resultLimit;
     @FXML private Button generateButton;
     @FXML private ProgressIndicator progressIndicator;
     @FXML private Label statusLabel;
     @FXML private Button exportButton;
+    @FXML private Button exportCsvButton;
 
     private final ReportService reports = new ReportService(new SqliteReportDao());
     private GeneratedReport lastGenerated;
@@ -47,9 +55,14 @@ public class ReportsController {
         subcategorySelector.getSelectionModel().selectFirst(); subcategorySelector.setDisable(true);
         userSelector.getItems().add(new ReportFilterOption(null, "Todos los usuarios"));
         userSelector.getItems().addAll(new SqliteReportDao().users()); userSelector.getSelectionModel().selectFirst();
+        productSelector.getItems().add(new ReportFilterOption(null, "Todos los productos"));
+        productSelector.getItems().addAll(new SqliteReportDao().products()); productSelector.getSelectionModel().selectFirst();
+        paymentSelector.setItems(FXCollections.observableArrayList(PaymentMethod.values()));
         resultLimit.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 1000, 20));
         categorySelector.valueProperty().addListener((observable, oldValue, value) -> updateSubcategories(value));
-        progressIndicator.setVisible(false); progressIndicator.setManaged(false); exportButton.setDisable(true);
+        reportSelector.valueProperty().addListener((observable, oldValue, value) -> updateApplicableFilters(value));
+        updateApplicableFilters(reportSelector.getValue());
+        progressIndicator.setVisible(false); progressIndicator.setManaged(false); exportButton.setDisable(true); exportCsvButton.setDisable(true);
     }
 
     private void updateSubcategories(ReportFilterOption category) {
@@ -60,6 +73,12 @@ public class ReportsController {
         subcategorySelector.setDisable(false);
     }
 
+    private void updateApplicableFilters(ReportDefinition definition) {
+        boolean inventory = definition != null && definition.group().equals("Inventario");
+        fromDate.setDisable(inventory); toDate.setDisable(inventory); userSelector.setDisable(inventory);
+        paymentSelector.setDisable(inventory);
+    }
+
     @FXML private void generate() {
         ReportDefinition definition = reportSelector.getValue();
         if (definition == null) { statusLabel.setText("Selecciona un reporte."); return; }
@@ -67,7 +86,7 @@ public class ReportsController {
         generateButton.setDisable(true); progressIndicator.setVisible(true); progressIndicator.setManaged(true); statusLabel.setText("Consultando la base de datos y generando el reporte…");
         Task<GeneratedReport> task = new Task<>() { @Override protected GeneratedReport call() { return reports.generate(definition, filter); } };
         task.setOnSucceeded(event -> {
-            lastGenerated = task.getValue(); generateButton.setDisable(false); progressIndicator.setVisible(false); progressIndicator.setManaged(false); exportButton.setDisable(false);
+            lastGenerated = task.getValue(); generateButton.setDisable(false); progressIndicator.setVisible(false); progressIndicator.setManaged(false); exportButton.setDisable(false); exportCsvButton.setDisable(false);
             statusLabel.setText(lastGenerated.rows().size() + (lastGenerated.rows().size() == 1 ? " fila encontrada." : " filas encontradas."));
             showPreview(lastGenerated);
         });
@@ -80,11 +99,21 @@ public class ReportsController {
     }
 
     @FXML private void exportPdf() { if (lastGenerated != null) choosePdfDestination(lastGenerated, statusLabel); }
+    @FXML private void exportCsv() { if (lastGenerated != null) chooseCsvDestination(lastGenerated); }
+
+    @FXML private void clearFilters() {
+        fromDate.setValue(null); toDate.setValue(null);
+        categorySelector.getSelectionModel().selectFirst(); subcategorySelector.getSelectionModel().selectFirst();
+        userSelector.getSelectionModel().selectFirst(); productSelector.getSelectionModel().selectFirst();
+        paymentSelector.getSelectionModel().clearSelection(); resultLimit.getValueFactory().setValue(20);
+        statusLabel.setText("Filtros limpiados.");
+    }
 
     private ReportFilter selectedFilter() {
-        ReportFilterOption category = categorySelector.getValue(), subcategory = subcategorySelector.getValue(), user = userSelector.getValue();
+        ReportFilterOption category = categorySelector.getValue(), subcategory = subcategorySelector.getValue(), user = userSelector.getValue(), product = productSelector.getValue();
         return new ReportFilter(fromDate.getValue(), toDate.getValue(), category == null ? null : category.id(),
-                subcategory == null ? null : subcategory.id(), user == null ? null : user.id(), resultLimit.getValue());
+                subcategory == null ? null : subcategory.id(), user == null ? null : user.id(), resultLimit.getValue(),
+                product == null ? null : product.id(), paymentSelector.getValue());
     }
 
     private void showPreview(GeneratedReport generated) {
@@ -99,12 +128,38 @@ public class ReportsController {
                 pages.getChildren().add(page);
             }
         } catch (RuntimeException exception) { showError("No se pudo mostrar la vista previa.", exception); return; }
+        Node chart = createChart(generated);
+        if (chart != null) pages.getChildren().add(0, chart);
         ScrollPane scroll = new ScrollPane(pages); scroll.setFitToWidth(true); scroll.setPrefViewportWidth(1030); scroll.setPrefViewportHeight(680);
         Button export = new Button("Exportar PDF"); export.getStyleClass().add("primary-button"); Label feedback = new Label(); feedback.getStyleClass().add("success-text");
         export.setOnAction(event -> choosePdfDestination(generated, feedback));
         dialog.getDialogPane().setContent(new VBox(9, scroll, new javafx.scene.layout.HBox(10, export, feedback)));
         dialog.getDialogPane().setPrefWidth(1080); dialog.showAndWait();
     }
+
+    private Node createChart(GeneratedReport generated) {
+        ReportDefinition definition = generated.definition();
+        boolean daily = definition == ReportDefinition.DAILY_SALES;
+        boolean supported = daily || definition == ReportDefinition.SALES_CATEGORY
+                || definition == ReportDefinition.TOP_PRODUCTS || definition == ReportDefinition.SALES_BY_CASHIER
+                || definition == ReportDefinition.SALES_BY_PAYMENT;
+        if (!supported || generated.rows().isEmpty()) return null;
+        CategoryAxis categories = new CategoryAxis(); categories.setLabel(daily ? "Fecha" : "Grupo");
+        NumberAxis values = new NumberAxis();
+        boolean byQuantity = definition == ReportDefinition.TOP_PRODUCTS;
+        values.setLabel(byQuantity ? "Unidades vendidas" : "Importe (MXN)");
+        XYChart<String, Number> chart = daily
+                ? new LineChart<>(categories, values) : new BarChart<>(categories, values);
+        chart.setTitle(definition.title()); chart.setLegendVisible(false); chart.setAnimated(false);
+        XYChart.Series<String, Number> series = new XYChart.Series<>();
+        generated.rows().stream().limit(definition == ReportDefinition.TOP_PRODUCTS ? 15 : 100)
+                .forEach(row -> series.getData().add(new XYChart.Data<>(row.item(),
+                        byQuantity ? safeDouble(row.quantity()) : safeDouble(row.amount()))));
+        chart.getData().add(series); chart.setPrefHeight(310); chart.setMinHeight(260);
+        return chart;
+    }
+
+    private double safeDouble(java.math.BigDecimal value) { return value == null ? 0d : value.doubleValue(); }
 
     private void choosePdfDestination(GeneratedReport report, Label feedback) {
         FileChooser chooser = new FileChooser(); chooser.setTitle("Guardar reporte PDF");
@@ -116,7 +171,19 @@ public class ReportsController {
         } catch (IOException | RuntimeException exception) { showError("No se pudo exportar el PDF.", exception); }
     }
 
+    private void chooseCsvDestination(GeneratedReport report) {
+        FileChooser chooser = new FileChooser(); chooser.setTitle("Guardar reporte CSV");
+        chooser.setInitialFileName(report.definition().id() + "-" + LocalDate.now() + ".csv");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Archivo CSV", "*.csv"));
+        var file = chooser.showSaveDialog(generateButton.getScene().getWindow()); if (file == null) return;
+        try {
+            Files.write(file.toPath(), reports.exportCsv(report));
+            statusLabel.setText("CSV exportado correctamente: " + file.getAbsolutePath());
+        } catch (IOException | RuntimeException exception) { showError("No se pudo exportar el CSV.", exception); }
+    }
+
     private void showError(String message, Throwable exception) {
+        if (exception != null) LOGGER.log(Level.SEVERE, message + " report=" + (reportSelector.getValue() == null ? "none" : reportSelector.getValue().id()), exception);
         Alert alert = new Alert(Alert.AlertType.ERROR, exception == null ? message : message + "\n" + exception.getMessage(), ButtonType.OK);
         if (generateButton.getScene() != null) alert.initOwner(generateButton.getScene().getWindow()); alert.setHeaderText("Módulo de reportes"); alert.showAndWait();
     }

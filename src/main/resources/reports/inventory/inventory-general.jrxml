@@ -5,6 +5,7 @@
     <property name="net.sf.jasperreports.default.font.name" value="SansSerif"/>
     <property name="net.sf.jasperreports.default.pdf.encoding" value="Identity-H"/>
     <parameter name="P_REPORT_TITLE" class="java.lang.String"/>
+    <parameter name="P_BUSINESS_NAME" class="java.lang.String"/>
     <parameter name="P_PERIOD_LABEL" class="java.lang.String"/>
     <parameter name="P_GENERATED_AT" class="java.lang.String"/>
     <parameter name="P_SHOW_TOTAL" class="java.lang.Boolean"/>
@@ -20,8 +21,8 @@
             <text><![CDATA[B]]></text>
             <box><pen lineWidth="0.0"/></box>
         </element>
-        <element kind="staticText" x="50" y="4" width="380" height="17" forecolor="#64748B" fontSize="9.0" bold="true">
-            <text><![CDATA[BIENESTARPOS · TIENDA DE ABARROTES]]></text>
+        <element kind="textField" x="50" y="4" width="380" height="17" forecolor="#64748B" fontSize="9.0" bold="true">
+            <expression><![CDATA[$P{P_BUSINESS_NAME}]]></expression>
         </element>
         <element kind="textField" x="50" y="21" width="700" height="30" forecolor="#17243A" fontSize="20.0" bold="true">
             <expression><![CDATA[$P{P_REPORT_TITLE}]]></expression>
@@ -46,7 +47,7 @@
             <text><![CDATA[Cantidad]]></text><box rightPadding="7"><pen lineWidth="0.0"/></box>
         </element>
         <element kind="staticText" x="678" y="2" width="100" height="24" backcolor="#17243A" forecolor="#FFFFFF" mode="Opaque" fontSize="9.0" bold="true" hTextAlign="Right" vTextAlign="Middle">
-            <text><![CDATA[Importe]]></text><box rightPadding="7"><pen lineWidth="0.0"/></box>
+            <text><![CDATA[Valor venta (MXN)]]></text><box rightPadding="7"><pen lineWidth="0.0"/></box>
         </element>
     </columnHeader>
     <detail>

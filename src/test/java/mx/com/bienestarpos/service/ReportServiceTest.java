@@ -63,7 +63,7 @@ class ReportServiceTest {
     }
 
     @Test void everyReportCompilesFillsRendersAndExportsPdfFromRealSqlData() {
-        assertEquals(ReportDefinition.values().length, 13);
+        assertEquals(ReportDefinition.values().length, 16);
         for (ReportDefinition definition : ReportDefinition.values()) {
             GeneratedReport generated = reports.generate(definition, filter);
             assertNotNull(generated.document(), definition.title());
@@ -74,10 +74,47 @@ class ReportServiceTest {
         }
     }
 
+    @Test void compilesInventoryReportWithJdtAndProducesEvaluatorData() {
+        var report = reports.compile(ReportDefinition.INVENTORY_GENERAL);
+        assertNotNull(report.getCompileData());
+    }
+
+    @Test void salesByCashierPaymentAndDailyReportsAggregatePersistedValues() {
+        var cashier = reports.generate(ReportDefinition.SALES_BY_CASHIER, filter).rows().getFirst();
+        assertEquals("Cajero Reporte", cashier.item());
+        assertTrue(cashier.detail().contains("Operaciones: 1"));
+        assertEquals(0, new BigDecimal("30.00").compareTo(cashier.amount()));
+
+        var payment = reports.generate(ReportDefinition.SALES_BY_PAYMENT, filter).rows().getFirst();
+        assertEquals("Efectivo", payment.item());
+        assertTrue(payment.detail().contains("Participación: 100.00%"));
+        assertEquals(0, new BigDecimal("30.00").compareTo(payment.amount()));
+
+        var daily = reports.generate(ReportDefinition.DAILY_SALES, filter).rows().getFirst();
+        assertTrue(daily.detail().contains("Promedio por venta: $30.00"));
+        assertEquals(0, new BigDecimal("30.00").compareTo(daily.amount()));
+
+        var returnDetail = reports.generate(ReportDefinition.RETURN_DETAILS, filter).rows().getFirst();
+        assertTrue(returnDetail.item().startsWith("DEV-"));
+        assertTrue(returnDetail.detail().contains("Cambio solicitado"));
+        assertEquals(0, new BigDecimal("15.00").compareTo(returnDetail.amount()));
+    }
+
+    @Test void csvExportsRealRowsAsUtf8WithBomAndEscapedHeadersAndData() {
+        GeneratedReport generated = reports.generate(ReportDefinition.SALES_PERIOD, filter);
+        byte[] csv = reports.exportCsv(generated);
+        String text = new String(csv, StandardCharsets.UTF_8);
+        assertTrue(text.startsWith("\uFEFFConcepto,Detalle,Cantidad,Importe (MXN)\r\n"));
+        assertTrue(text.contains(generated.rows().getFirst().item()));
+        assertTrue(text.contains("30"));
+        assertThrows(IllegalArgumentException.class, () -> reports.exportCsv(null));
+    }
+
     @Test void filtersAndLookupsAreLoadedFromTheConnectedDatabase() {
         assertTrue(reportDao.categories().stream().anyMatch(option -> option.id() == categoryId));
         assertTrue(reportDao.subcategories(categoryId).stream().anyMatch(option -> option.id() == subcategoryId));
         assertTrue(reportDao.users().stream().anyMatch(option -> option.id() == userId));
+        assertTrue(reportDao.products().stream().anyMatch(option -> option.id() > 0));
         var inventory = reports.generate(ReportDefinition.INVENTORY_GENERAL, filter);
         assertEquals(1, inventory.rows().size());
         assertEquals("Arroz", inventory.rows().getFirst().item());
@@ -86,6 +123,27 @@ class ReportServiceTest {
                 new ReportFilter(LocalDate.now(), LocalDate.now().minusDays(1), null, null, null, null)));
         assertThrows(IllegalArgumentException.class, () -> reports.generate(ReportDefinition.TOP_PRODUCTS,
                 new ReportFilter(null, null, null, null, null, 0)));
+    }
+
+    @Test void productAndPaymentFiltersAreAppliedToSalesQueries() {
+        long productId = reportDao.products().stream().filter(option -> option.label().contains("ARR-01"))
+                .map(ReportFilterOption::id).findFirst().orElseThrow();
+        ReportFilter filtered = new ReportFilter(filter.fromDate(), filter.toDate(), categoryId, subcategoryId,
+                userId, 10, productId, PaymentMethod.CASH);
+        assertEquals(1, reports.generate(ReportDefinition.SALES_PERIOD, filtered).rows().size());
+        assertEquals(1, reports.generate(ReportDefinition.SALES_BY_PAYMENT, filtered).rows().size());
+        assertTrue(reports.generate(ReportDefinition.SALES_PERIOD,
+                new ReportFilter(filter.fromDate(), filter.toDate(), categoryId, subcategoryId,
+                        userId, 10, productId, PaymentMethod.CARD)).rows().isEmpty());
+    }
+
+    @Test void configuredBusinessNameIsReadForReportBranding() {
+        try (var connection = mx.com.bienestarpos.config.DatabaseConnection.getConnection();
+             var statement = connection.prepareStatement("INSERT INTO app_setting(setting_key,setting_value) VALUES('business_name','Abarrotes La Esquina') ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value")) {
+            statement.executeUpdate();
+        } catch (Exception exception) { throw new IllegalStateException(exception); }
+        assertEquals("Abarrotes La Esquina", reportDao.businessName());
+        assertNotNull(reports.generate(ReportDefinition.DAILY_SALES, filter).document());
     }
 
     @Test void rendersJasperPrintPagesAsPngForJavaFxPreview() {
@@ -103,5 +161,14 @@ class ReportServiceTest {
         assertTrue(generated.rows().isEmpty());
         assertEquals(1, generated.document().getPages().size());
         assertTrue(reports.exportPdf(generated).length > 1000);
+    }
+
+    @Test void inventoryGeneralSupportsEmptyResultsAndStillExportsPdfAndCsv() {
+        ReportFilter absentProduct = new ReportFilter(null, null, null, null, null, 20, Long.MAX_VALUE, null);
+        GeneratedReport generated = reports.generate(ReportDefinition.INVENTORY_GENERAL, absentProduct);
+        assertTrue(generated.rows().isEmpty());
+        assertEquals(1, generated.document().getPages().size());
+        assertTrue(new String(reports.exportPdf(generated), 0, 4, StandardCharsets.US_ASCII).startsWith("%PDF"));
+        assertTrue(new String(reports.exportCsv(generated), StandardCharsets.UTF_8).contains("Concepto,Detalle"));
     }
 }

@@ -25,17 +25,24 @@
             <VBox spacing="5" HBox.hgrow="ALWAYS"><Label text="Subcategoría" styleClass="form-label"/><ComboBox fx:id="subcategorySelector" maxWidth="Infinity"/></VBox>
             <VBox spacing="5" HBox.hgrow="ALWAYS"><Label text="Usuario" styleClass="form-label"/><ComboBox fx:id="userSelector" maxWidth="Infinity"/></VBox>
         </HBox>
+        <HBox spacing="9">
+            <VBox spacing="5" HBox.hgrow="ALWAYS"><Label text="Producto" styleClass="form-label"/><ComboBox fx:id="productSelector" promptText="Todos los productos" maxWidth="Infinity"/></VBox>
+            <VBox spacing="5" HBox.hgrow="ALWAYS"><Label text="Método de pago" styleClass="form-label"/><ComboBox fx:id="paymentSelector" promptText="Todos los métodos" maxWidth="Infinity"/></VBox>
+            <VBox HBox.hgrow="ALWAYS"/>
+        </HBox>
         <HBox alignment="CENTER_LEFT" spacing="10">
             <Label text="Límite de productos (cuando aplica)" styleClass="form-label"/><Spinner fx:id="resultLimit" prefWidth="100"/>
             <VBox HBox.hgrow="ALWAYS"/>
             <ProgressIndicator fx:id="progressIndicator" prefWidth="22" prefHeight="22"/>
+            <Button text="Limpiar filtros" onAction="#clearFilters" styleClass="secondary-button"/>
             <Button fx:id="exportButton" text="Exportar PDF" onAction="#exportPdf" styleClass="secondary-button"/>
+            <Button fx:id="exportCsvButton" text="Exportar CSV" onAction="#exportCsv" styleClass="secondary-button"/>
             <Button fx:id="generateButton" text="Generar y visualizar" onAction="#generate" styleClass="primary-button"/>
         </HBox>
     </VBox>
     <HBox alignment="CENTER_LEFT" spacing="9" styleClass="report-status-panel">
-        <Label text="JasperReports · PDF" styleClass="status-pill"/>
-        <Label fx:id="statusLabel" text="Elige uno de los 13 reportes para comenzar." styleClass="empty-state-description" wrapText="true"/>
+        <Label text="JasperReports · PDF · CSV" styleClass="status-pill"/>
+        <Label fx:id="statusLabel" text="Elige uno de los 16 reportes para comenzar." styleClass="empty-state-description" wrapText="true"/>
     </HBox>
     <VBox VBox.vgrow="ALWAYS" alignment="CENTER" styleClass="report-placeholder">
         <Label text="Vista previa del reporte" styleClass="empty-state-title"/>

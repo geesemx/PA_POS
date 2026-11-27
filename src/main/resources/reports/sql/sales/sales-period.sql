@@ -1,4 +1,4 @@
-WITH f(from_date,to_date,category_id,subcategory_id,user_id,row_limit) AS (VALUES(?,?,?,?,?,?))
+WITH f(from_date,to_date,category_id,subcategory_id,user_id,row_limit,product_id,payment_method) AS (VALUES(?,?,?,?,?,?,?,?))
 SELECT s.folio AS item,
        s.sold_at || ' · ' || u.display_name || ' · ' || p.payment_method AS detail,
        (SELECT COUNT(*) FROM sale_line l WHERE l.sale_id=s.id) AS quantity, s.total AS amount
@@ -8,6 +8,8 @@ WHERE s.status='COMPLETED'
   AND (f.from_date IS NULL OR date(s.sold_at)>=f.from_date)
   AND (f.to_date IS NULL OR date(s.sold_at)<=f.to_date)
   AND (f.user_id IS NULL OR s.cashier_user_id=f.user_id)
+  AND (f.payment_method IS NULL OR p.payment_method=f.payment_method)
+  AND (f.product_id IS NULL OR EXISTS (SELECT 1 FROM sale_line pl WHERE pl.sale_id=s.id AND pl.product_id=f.product_id))
   AND (f.category_id IS NULL AND f.subcategory_id IS NULL OR EXISTS (
       SELECT 1 FROM sale_line fl JOIN product fp ON fp.id=fl.product_id
       WHERE fl.sale_id=s.id AND (f.category_id IS NULL OR fp.category_id=f.category_id)

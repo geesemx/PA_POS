@@ -61,6 +61,28 @@ class FxmlResourcesTest {
         }
     }
 
+    @Test void analyticsEmptyCatalogMessageIsATablePlaceholderNode() throws Exception {
+        var factory = DocumentBuilderFactory.newInstance();
+        var document = factory.newDocumentBuilder().parse(getClass().getResourceAsStream("/fxml/analytics.fxml"));
+        var tables = document.getElementsByTagName("TableView");
+        org.w3c.dom.Element products = null;
+        for (int i = 0; i < tables.getLength(); i++) {
+            var table = (org.w3c.dom.Element) tables.item(i);
+            if ("productsTable".equals(table.getAttribute("fx:id"))) products = table;
+        }
+        assertNotNull(products, "Debe existir la tabla de productos de análisis");
+        assertFalse(products.hasAttribute("placeholder"), "TableView.placeholder recibe un Node, no texto literal");
+        var placeholders = products.getElementsByTagName("placeholder");
+        assertEquals(1, placeholders.getLength());
+        var placeholder = (org.w3c.dom.Element) placeholders.item(0);
+        var child = placeholder.getFirstChild();
+        while (child != null && child.getNodeType() != org.w3c.dom.Node.ELEMENT_NODE) child = child.getNextSibling();
+        assertNotNull(child);
+        assertEquals("Label", child.getNodeName());
+        assertEquals("No hay productos activos en el catálogo.",
+                ((org.w3c.dom.Element) child).getAttribute("text"));
+    }
+
     @Test void tableRecordsExposeJavaBeanPropertiesForPropertyValueFactory() throws Exception {
         assertBeanProperties(ProductAnalysis.class, "code", "name", "stock", "minimumStock", "quantitySold", "coverageDays", "suggestedPurchase", "recommendation");
         assertBeanProperties(DashboardSnapshot.TopProduct.class, "name", "quantity");

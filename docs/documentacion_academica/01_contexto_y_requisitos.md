@@ -26,7 +26,7 @@ El sistema implementa una base local relacional y operaciones con validación e 
 
 ### 1.6 Alcance
 
-El alcance implementado incluye inicio de sesión y alta del primer administrador, navegación, catálogo, inventario, venta en efectivo, ticket HTML, historial, devoluciones, 13 reportes JasperReports, análisis local y seed de 20 categorías/40 subcategorías/400 productos. El seed crea 20 ilustraciones locales compartidas por categoría, no imágenes individuales por artículo.
+El alcance implementado incluye inicio de sesión y alta del primer administrador, navegación, catálogo, inventario, venta en efectivo, ticket HTML, historial, devoluciones, 16 definiciones JasperReports con exportación PDF/CSV, análisis local y seed de 20 categorías/40 subcategorías/400 productos. El seed crea 20 ilustraciones locales compartidas por categoría, no imágenes individuales por artículo.
 
 El Dashboard conserva estado vacío/indicadores no disponibles; no se deben presentar como métricas operativas completas. La administración general de usuarios, permisos por rol, configuración avanzada, POS con tarjeta/transferencia e integración de impresora/proveedor no están terminados o no están implementados según `docs/PROGRESS.md`. La validación gráfica de JavaFX permanece pendiente.
 

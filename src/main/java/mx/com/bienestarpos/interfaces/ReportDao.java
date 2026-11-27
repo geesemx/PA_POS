@@ -12,4 +12,6 @@ public interface ReportDao {
     List<ReportFilterOption> categories();
     List<ReportFilterOption> subcategories(long categoryId);
     List<ReportFilterOption> users();
+    List<ReportFilterOption> products();
+    String businessName();
 }

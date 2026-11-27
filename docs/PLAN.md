@@ -79,13 +79,16 @@ Este plan registra el alcance académico completo. Las tareas pasan a completada
 ## Etapa 7 — JasperReports
 
 - [x] Integrar JasperReports 7.1.1 y el exporter PDF oficial.
-- [x] Añadir 13 JRXML organizados en Inventario, Ventas, Devoluciones y Resumen ejecutivo.
-- [x] Crear 13 consultas SQLite reales externas a las plantillas, ejecutadas con `PreparedStatement` y filtros parametrizados.
-- [x] Implementar inventario general/por categoría/por subcategoría/bajo stock; ventas diarias/por periodo/por categoría/más vendidos.
-- [x] Implementar devoluciones por periodo/productos devueltos; ingresos por periodo/comparativo mensual/estadísticas generales.
+- [x] Añadir 16 definiciones Jasper organizadas en Inventario, Ventas, Devoluciones y Resumen ejecutivo.
+- [x] Crear consultas SQLite reales externas a las plantillas, ejecutadas con `PreparedStatement` y filtros parametrizados.
+- [x] Implementar inventario general/por categoría/por subcategoría/bajo stock; ventas diarias/por periodo/por categoría/más vendidos/por cajero/por método de pago.
+- [x] Implementar devoluciones por periodo, productos devueltos y detalle por folio; ingresos por periodo/comparativo mensual/estadísticas generales.
 - [x] Añadir logo tipográfico, título, periodo, fecha de generación, totales cuando aplican, pie/paginado y estado vacío.
-- [x] Crear módulo JavaFX con selección, filtros, generación asíncrona, vista previa integrada y exportación PDF.
-- [x] Compilar/llenar los 13 diseños y probar filtros JDBC, páginas PNG de vista previa y archivos PDF.
+- [x] Crear módulo JavaFX con selección, filtros por fecha/categoría/subcategoría/cajero/producto/método de pago, limpieza, generación asíncrona, vista previa, gráficas reales y exportación PDF/CSV.
+- [x] Probar consultas, agregaciones, filtros JDBC, páginas PNG de vista previa, archivos PDF y CSV.
+- [x] Registrar con stack trace el contexto de fallos de consulta, conexión, plantilla, parámetros, llenado y exportación.
+- [x] Corregir compilación JRXML en JPMS con JDT/ECJ alineados y validar los 16 informes en un smoke modular con salida PDF/CSV.
+- [x] Corregir `TableView.placeholder` de Analytics para conservar el mensaje como `Label`/`Node` JavaFX válido.
 - [ ] Realizar QA visual JavaFX en escritorio con display accesible.
 
 ## Etapa 8 — Análisis inteligente
@@ -127,8 +130,7 @@ Este plan registra el alcance académico completo. Las tareas pasan a completada
 - [x] Emisión y vista previa de tickets, exportación HTML y prevención de duplicados.
 - [x] Consulta de historial de ventas con detalles y reimpresión de ticket.
 - [x] Devoluciones parciales/completas con consistencia transaccional e historial.
-- [ ] Reportes con JasperReports y exportación PDF.
-- [x] Reportes con JasperReports (13 diseños) y exportación PDF.
+- [x] Reportes con JasperReports (16 definiciones), exportación PDF/CSV y gráficas basadas en consultas reales.
 - [ ] Análisis de ventas y recomendaciones de reabastecimiento sustentados en datos persistidos.
 - [ ] UML y documentación académica.
 - [ ] Conversión de un módulo Java a Rust y verificación de equivalencia.

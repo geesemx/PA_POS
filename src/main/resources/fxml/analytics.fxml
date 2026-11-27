@@ -46,7 +46,8 @@
     </HBox>
     <VBox spacing="8" styleClass="panel-card analytics-table-panel" VBox.vgrow="ALWAYS">
         <HBox alignment="CENTER_LEFT" spacing="10"><Label text="Reabastecimiento, agotados y rotación" styleClass="panel-title"/><Label fx:id="recommendationCountLabel" text="0 productos" styleClass="result-count"/></HBox>
-        <TableView fx:id="productsTable" styleClass="data-table analytics-table" VBox.vgrow="ALWAYS" placeholder="No hay productos activos en el catálogo.">
+        <TableView fx:id="productsTable" styleClass="data-table analytics-table" VBox.vgrow="ALWAYS">
+            <placeholder><Label text="No hay productos activos en el catálogo." styleClass="table-empty"/></placeholder>
             <columns>
                 <TableColumn fx:id="codeColumn" text="Código" prefWidth="90"/>
                 <TableColumn fx:id="nameColumn" text="Producto" prefWidth="180"/>

@@ -78,7 +78,7 @@
 ## Etapa 7 — JasperReports — 2026-11-24
 
 - Se incorporaron JasperReports 7.1.1 y el módulo PDF en Maven. Las plantillas usan el nuevo formato JRXML 7 y están separadas por cuatro grupos: inventario, ventas, devoluciones y resumen ejecutivo.
-- Se implementaron 13 pares de JRXML/SQL: inventario general, por categoría y subcategoría, bajo stock; ventas diarias, por periodo y categoría, más vendidos; devoluciones por periodo y productos devueltos; ingresos por periodo, comparativo mensual y estadísticas generales.
+- Se implementaron 13 pares JRXML/SQL iniciales: inventario general, por categoría y subcategoría, bajo stock; ventas diarias, por periodo y categoría, más vendidos; devoluciones por periodo y productos devueltos; ingresos por periodo, comparativo mensual y estadísticas generales.
 - Las consultas ejecutan sobre SQLite real desde `SqliteReportDao` con `PreparedStatement` y filtros enlazados; el SQL vive en recursos por separado para mantener los controladores y los JRXML sin lógica JDBC.
 - El selector de reportes carga filtros de fecha, categoría, subcategoría y usuario desde la base. Top productos acepta límite; las fechas pueden delimitar uno o ambos extremos.
 - `ReportService` valida filtros, compila/cachea cada JRXML, rellena desde filas JDBC y exporta PDF. `ReportPreviewRenderer` convierte páginas mediante Jasper `Graphics2D` a PNG para vista previa JavaFX; no se utiliza Swing.
@@ -86,6 +86,19 @@
 - Las agrupaciones de ventas por categoría usan la categoría actual de cada producto: las ventas antiguas no guardan snapshot de categoría/subcategoría.
 - Verificación: `mvn package` — BUILD SUCCESS; 33 pruebas ejecutadas, 0 fallas/errores (incluye compilación y llenado de los 13 JRXML, consultas con filtro, renderizado PNG y exportación PDF); `git diff --check` sin errores.
 - Pendiente: QA visual de módulo/diálogo en escritorio con display accesible. La vista previa de página se verifica por renderizado PNG en pruebas headless, no en una ventana real.
+
+## Ampliación del módulo de reportes — 2026-11-26
+
+- Se corrigió el resumen diario para agrupar por fecha e incluir operaciones, promedio y unidades; ventas por categoría ahora incluye participación porcentual.
+- Se añadieron resúmenes reales por cajero y método de pago con número de ventas, total, promedio y unidades, y un detalle de devolución por folio, venta original, fecha, usuario, producto, motivo, disposición y monto. Los métodos se traducen desde los valores almacenados (`CASH`, `CARD`, `TRANSFER`).
+- Los filtros por producto y método de pago se enlazaron como parámetros en las consultas pertinentes; el método se desactiva para informes de inventario. Se añadió limpieza de filtros.
+- La vista previa agrega gráficas JavaFX basadas en filas SQL reales para ventas diarias, categoría, productos más vendidos, cajeros y métodos de pago.
+- La marca de los PDF toma el nombre del negocio desde `app_setting` y usa una etiqueta de BienestarPOS cuando todavía no hay un nombre configurado.
+- Se corrigió la observabilidad del error genérico: DAO/servicio/controlador registran el stack trace y el contexto de SQL, plantilla, filtros, parámetros, fila y exportación. Se confirmó que no hay recursos `.jasper` que puedan quedar obsoletos: los JRXML se compilan desde el classpath a caché en memoria.
+- Se añadió exportación CSV UTF-8 con BOM, encabezados, escape de caracteres especiales y selección de destino. PDF conserva Jasper paginado. La impresión se realiza desde un lector PDF; no hay integración con impresora física ni exportación Excel nativa.
+- Se creó `docs/reportes.md` con consultas, cálculos, filtros, exportaciones, límites y pruebas. Se documenta que no hay costo histórico por línea, de modo que no se presenta utilidad; inventario a precio de venta se distingue de costo.
+- Verificación final: `mvn clean test` — BUILD SUCCESS; 73 pruebas, 0 fallas/errores/omitidas. Incluye 16 definiciones SQL/Jasper (con plantillas compartidas), consultas integradas con SQLite temporal, agregaciones por cajero/pago/día, participación, filtros de producto/método, CSV, PDF, resultados vacíos y nombre configurado del negocio. Una comprobación Java adicional en solo lectura contra la base local generó los 16 reportes en Jasper, PDF y CSV; Inventario general retornó 400 filas y 24 páginas. `FxmlResourcesTest` verifica estructura/bindings del FXML; no es carga interactiva JavaFX.
+- Límite diagnóstico: el mensaje genérico reportado por el usuario no se reprodujo contra la base actual, así que no atribuyo ese evento a una columna o parámetro específico. Los logs incorporados sí expondrán la causa si persiste en otra instalación.
 
 ## Etapa 8 — Análisis inteligente — 2026-11-24
 
@@ -108,7 +121,7 @@
 | Etapa 4: Gestión de inventario | Implementada; QA visual pendiente | Transacciones, usuario responsable, reglas de saldo, historial, filtros y alertas cubiertos por pruebas; 17 pruebas pasan. |
 | Etapa 5: Punto de venta | Implementada; QA visual pendiente | Checkout transaccional, stock/movimiento, idempotencia, carrito y ticket cubiertos por pruebas; exportación HTML imprimible. |
 | Etapa 6: Historial y devoluciones | Implementada; QA visual pendiente | Filtros, detalle/ticket, devolución parcial/total, saldo, disposición de stock, auditoría y rollback cubiertos por pruebas. |
-| Etapa 7: JasperReports | Implementada; QA visual pendiente | 13 consultas JRXML/SQL compiladas y llenadas, filtros JDBC, vista previa PNG y exportación PDF cubiertos por pruebas. |
+| Etapa 7: JasperReports | Implementada; QA visual pendiente | 16 definiciones Jasper, consultas SQLite, gráficas reales, PDF/CSV, filtros y agregaciones probadas; QA interactiva requiere display. |
 | Etapa 8: Análisis inteligente | Implementada; QA visual pendiente | Análisis local determinista de ventas/inventario, cobertura, recomendaciones, alertas y tendencia; 37 pruebas pasan. No requiere API externa. |
 | Etapa 9A: Catálogo de datos | Implementada; verificación automatizada | Seed transaccional e idempotente de 20 categorías, 40 subcategorías y 400 productos con precios de referencia MXN; conserva filas existentes. |
 | Etapa 9B: Imágenes de catálogo | Implementada; QA visual pendiente | 20 PNG locales, compartidos por categoría; los 400 productos CAT9A reciben rutas relativas. Respaldo local para rutas inválidas. |
@@ -136,7 +149,7 @@
 
 - Se añadieron etiquetas JUnit `unit` e `integration`, más los perfiles Maven `unit-tests` e `integration-tests`; `mvn test` ejecuta ambas suites. Ejecutar por separado con `mvn -Punit-tests test` y `mvn -Pintegration-tests test`.
 - 17 pruebas unitarias cubren carrito, límites de stock/descuento, cálculo con `BigDecimal` y redondeo, efectivo exacto/cambio/rechazo de importes inválidos, hash de contraseñas, almacenamiento de imágenes, exportadores y estructura de recursos FXML/CSS.
-- 31 pruebas de integración usan SQLite temporal creado por `@TempDir`; validan productos/categorías/subcategorías y sus validaciones, acceso directo al DAO/JDBC, persistencia y búsqueda parametrizada, movimientos de inventario, checkout/idempotencia/rollback, devoluciones/saldos/rollback, 13 reportes Jasper con SQL real/filtros/PDF/PNG y análisis desde ventas/devoluciones/existencias reales. Ninguna prueba abre ni modifica `data/bienestarpos.db` del usuario.
+- 31 pruebas de integración usan SQLite temporal creado por `@TempDir`; validan productos/categorías/subcategorías y sus validaciones, acceso directo al DAO/JDBC, persistencia y búsqueda parametrizada, movimientos de inventario, checkout/idempotencia/rollback, devoluciones/saldos/rollback, los reportes Jasper iniciales con SQL real/filtros/PDF/PNG y análisis desde ventas/devoluciones/existencias reales. Ninguna prueba abre ni modifica `data/bienestarpos.db` del usuario.
 - Verificación: `mvn -Punit-tests test` — 17 aprobadas; `mvn -Pintegration-tests test` — 31 aprobadas; `mvn clean package` — BUILD SUCCESS, 48 pruebas, 0 fallas/errores/omisiones; `git diff --check` sin errores.
 - Un primer intento de la prueba directa del DAO falló por comparar escala de `BigDecimal` (`10` contra `10.00`), no por el resultado almacenado. La expectativa se corrigió para comparar valor numérico y la prueba pasó. No se reprodujeron fallos de producción que requirieran cambios al código de aplicación.
 - No se ejecutó carga visual ni `FXMLLoader` con toolkit real: el entorno carece de display/pipeline JavaFX disponible. La prueba FXML existente es estructural; no reemplaza QA gráfico en escritorio.
@@ -207,3 +220,11 @@ Comandos documentados en `README.md`: `mvn test`, `mvn package` y `mvn javafx:ru
 - Se creó `docs/configuracion.md`; README, manual, arquitectura, decisiones y plan describen las preferencias, reglas fijas, seguridad, respaldo y limitaciones. D-030 registra la decisión de usar `app_setting` y backup online.
 - Verificación final: `mvn clean test` — **BUILD SUCCESS, 67 pruebas, 0 fallas, 0 errores, 0 omitidas**. Incluye persistencia entre instancias, validación, denegación CAJERO, ticket ajustado a preferencias, logo relativo validado, alerta Dashboard y respaldo SQLite/no sobrescritura. `FxmlResourcesTest` confirma XML, ids, handlers y recursos de `settings.fxml`; esto es validación estructural, no carga gráfica de controles.
 - No se realizó QA visual ni impresión en hardware porque este entorno no expone un escritorio JavaFX. La exportación HTML y el respaldo sí se probaron con datos SQLite temporales.
+
+## Corrección de compilación JasperReports y placeholder FXML — 2026-11-26
+
+- Se reprodujo el fallo en la ruta modular JPMS: JasperReports 7.1.1 usaba el compilador JDK predeterminado, que toma `java.class.path`; al ejecutar con `module-path`, las clases Jasper no estaban en ese classpath de compilación de expresiones. En el primer smoke modular también se reprodujeron `NoClassDefFoundError` de Commons Logging, Collections, Jackson y BeanUtils porque Jasper carga esas dependencias de forma dinámica y no quedan todas resueltas por el módulo automático `jasperreports-core`.
+- `pom.xml` alinea JasperReports core, PDF y `jasperreports-jdt` en 7.1.1. `ReportService.compile()` carga el JRXML del classpath y lo compila explícitamente mediante `JRJdtCompiler`/ECJ. `module-info.java` conserva JPMS y requiere los módulos de Jasper/JDT/ECJ y dependencias usadas en tiempo de ejecución (`org.apache.commons.logging`, `org.apache.commons.collections4`, Jackson y BeanUtils).
+- `analytics.fxml` ahora asigna el estado vacío de `productsTable` mediante un `Label` dentro de `<placeholder>`; ya no pasa texto a una propiedad que requiere `Node`. `FxmlResourcesTest` valida esta estructura y la conservación exacta del mensaje.
+- Verificación: `mvn clean test` — BUILD SUCCESS, 75 pruebas, 0 fallas/errores/omisiones; `mvn -q package` terminó y produjo el JAR modular. Smoke adicional con `java -m` y un module-path JPMS real: compiló/llenó los 16 JRXML y generó PDF y CSV para cada reporte contra la base local en solo lectura; inventario general produjo 400 filas/24 páginas, inventario de bajo stock 151 filas/9 páginas. No se escribió en la base existente. Se intentó cargar Analytics con FXMLLoader, pero JavaFX no pudo inicializar su toolkit/pipeline en el entorno sin escritorio; el cambio de Node y el texto se validaron estructuralmente con `FxmlResourcesTest`, no como una carga visual completa.
+- Advertencias no bloqueantes observadas: ECJ 3.21.0 es un módulo automático basado en nombre de archivo y SQLite advierte sobre acceso nativo restringido en Java 21; el build y smoke finalizaron correctamente. Se registra la primera para revisar antes de distribuir como artefacto modular.
