@@ -34,6 +34,18 @@ class FxmlResourcesTest {
         assertTrue(fxml.contains("text=\"−\\$0.00\""), "El texto del descuento debe escapar $ de FXML");
     }
 
+    @Test void cashCurrencyLiteralsAreEscapedFromFxmlVariableResolution() throws Exception {
+        String fxml;
+        try (InputStream input = getClass().getResourceAsStream("/fxml/cash.fxml")) {
+            assertNotNull(input);
+            fxml = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        assertEquals(7, Pattern.compile("text=\\\"\\\\\\$0\\.00\\\"").matcher(fxml).results().count(),
+                "Los siete importes iniciales de caja deben escapar el prefijo $ de FXML");
+        assertFalse(Pattern.compile("text=\\\"\\$0\\.00\\\"").matcher(fxml).find(),
+                "Ningún literal monetario de caja debe activar resolución de variables FXML");
+    }
+
     @Test void cssFontWeightsUseSupportedHundredStepValues() throws Exception {
         String css;
         try (InputStream input = getClass().getResourceAsStream("/css/app.css")) {
@@ -185,6 +197,10 @@ class FxmlResourcesTest {
             Method method = java.util.Arrays.stream(controllerClass.getDeclaredMethods())
                     .filter(candidate -> candidate.getName().equals(methodName)).findFirst()
                     .orElseThrow(() -> new AssertionError("No existe el método FXML #" + methodName));
+            assertEquals(void.class, method.getReturnType(), "Handler FXML debe retornar void: #" + methodName);
+            assertTrue(method.getParameterCount() == 0 ||
+                            (method.getParameterCount() == 1 && javafx.event.Event.class.isAssignableFrom(method.getParameterTypes()[0])),
+                    "Firma de handler FXML incompatible: #" + methodName);
             assertNotNull(method);
         }
     }

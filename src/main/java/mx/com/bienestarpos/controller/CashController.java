@@ -53,10 +53,26 @@ public class CashController {
     }
 
     @FXML private void openCash() {
-        TextField amount=new TextField();amount.setPromptText("0.00");TextArea notes=new TextArea();notes.setPromptText("Observaciones opcionales");notes.setPrefRowCount(2);
+        TextField amount=new TextField("0.00");amount.setPromptText("0.00");TextArea notes=new TextArea();notes.setPromptText("Observaciones opcionales");notes.setPrefRowCount(2);
         GridPane form=new GridPane();form.setHgap(10);form.setVgap(10);form.addRow(0,new Label("Fondo inicial ($)"),amount);form.addRow(1,new Label("Observaciones"),notes);
-        Dialog<ButtonType> dialog=formDialog("Abrir caja",form,"Confirmar apertura");
-        dialog.showAndWait().filter(ButtonType.OK::equals).ifPresent(ignored->{try{service.open(parse(amount.getText()),notes.getText());refresh();}catch(RuntimeException e){feedbackLabel.setText(e.getMessage());}});
+        Label error=new Label();error.getStyleClass().add("error-text");
+        VBox content=new VBox(8,form,error);
+        Dialog<ButtonType> dialog=formDialog("Abrir caja",content,"Confirmar apertura");
+        ButtonType confirmType=dialog.getDialogPane().getButtonTypes().getFirst();
+        Button confirmButton=(Button)dialog.getDialogPane().lookupButton(confirmType);
+        confirmButton.addEventFilter(javafx.event.ActionEvent.ACTION,event->{
+            event.consume();
+            try{
+                service.open(parse(amount.getText()),notes.getText());
+                dialog.setResult(confirmType);
+                dialog.close();
+                refresh();
+            }catch(RuntimeException failure){
+                error.setText(failure.getMessage()==null?"No se pudo abrir la caja.":failure.getMessage());
+                amount.requestFocus();
+            }
+        });
+        dialog.showAndWait();
     }
     @FXML private void cashIn(){movementDialog(CashMovementType.CASH_IN,"Entrada de efectivo");}
     @FXML private void cashOut(){movementDialog(CashMovementType.CASH_OUT,"Retiro de efectivo");}
@@ -64,20 +80,51 @@ public class CashController {
     @FXML private void cutX(){try{var report=service.cutX();var dialog=new Alert(Alert.AlertType.INFORMATION,"El turno sigue abierto y puede continuar operando.",ButtonType.OK);dialog.initOwner(statusLabel.getScene().getWindow());dialog.setTitle("Corte X generado");dialog.setHeaderText(report.folio());TextArea snapshot=new TextArea(report.snapshotJson());snapshot.setEditable(false);snapshot.setWrapText(false);snapshot.setPrefColumnCount(70);snapshot.setPrefRowCount(16);dialog.getDialogPane().setContent(snapshot);dialog.showAndWait();refresh();}catch(RuntimeException e){feedbackLabel.setText(e.getMessage());}}
     @FXML private void cutZ(){
         var state=service.snapshot();if(state.isEmpty()){feedbackLabel.setText("No hay turno abierto.");return;}
-        var counts=new java.util.ArrayList<CashCountLine>();var fields=new java.util.ArrayList<TextField>();VBox rows=new VBox(6);
-        for(var denomination:service.denominations()){TextField quantity=new TextField("0");quantity.setPrefWidth(90);fields.add(quantity);rows.getChildren().add(new HBox(10,new Label(denomination.label()),new Label(money.format(denomination.value())),quantity,new Label("pzas.")));counts.add(new CashCountLine(denomination.denominationCode(),denomination.label(),denomination.value(),0));}
+        var denominations=service.denominations();var fields=new java.util.ArrayList<TextField>();
+        VBox rows=new VBox(6);Label countedLabel=new Label();Label error=new Label();error.getStyleClass().add("error-text");
+        Runnable updateCount=()->{
+            BigDecimal total=BigDecimal.ZERO.setScale(2);
+            for(int i=0;i<fields.size();i++){
+                try{total=total.add(denominations.get(i).value().multiply(new BigDecimal(fields.get(i).getText().isBlank()?"0":fields.get(i).getText())));}
+                catch(NumberFormatException ignored){/* TextFormatter prevents nonnumeric input. */}
+            }
+            countedLabel.setText("Total contado: "+money.format(total));
+        };
+        for(var denomination:denominations){
+            TextField quantity=new TextField("0");quantity.setPrefWidth(90);
+            quantity.setTextFormatter(new TextFormatter<String>(change->change.getControlNewText().matches("\\d{0,6}")?change:null));
+            quantity.textProperty().addListener((observable,oldValue,newValue)->updateCount.run());fields.add(quantity);
+            rows.getChildren().add(new HBox(10,new Label(denomination.label()),new Label(money.format(denomination.value())),quantity,new Label("pzas.")));
+        }
+        updateCount.run();
         TextArea notes=new TextArea();notes.setPromptText("Obligatorio si existe sobrante o faltante");notes.setPrefRowCount(2);
         javafx.scene.control.ScrollPane scroll=new javafx.scene.control.ScrollPane(rows);scroll.setFitToWidth(true);scroll.setPrefViewportHeight(330);
-        VBox content=new VBox(10,new Label("Turno "+state.get().session().folio()+" · Esperado: "+money.format(state.get().expectedCash())),new HBox(10,new Label("Denominación"),new Label("Valor"),new Label("Cantidad")),scroll,new Label("Observaciones de diferencia"),notes);
+        VBox content=new VBox(10,new Label("Turno "+state.get().session().folio()+" · Esperado: "+money.format(state.get().expectedCash())),new HBox(10,new Label("Denominación"),new Label("Valor"),new Label("Cantidad")),scroll,countedLabel,new Label("Observaciones de diferencia"),notes,error);
         Dialog<ButtonType> dialog=formDialog("Arqueo y corte Z",content,"Continuar al cierre");
-        dialog.showAndWait().filter(ButtonType.OK::equals).ifPresent(ignored->{try{
-            var entered=new java.util.ArrayList<CashCountLine>();BigDecimal counted=BigDecimal.ZERO.setScale(2);
-            for(int i=0;i<counts.size();i++){int qty;try{qty=Integer.parseInt(fields.get(i).getText().trim());}catch(NumberFormatException ex){throw new IllegalArgumentException("Captura cantidades enteras válidas.");}var d=counts.get(i);var line=new CashCountLine(d.denominationCode(),d.label(),d.value(),qty);entered.add(line);counted=counted.add(line.subtotal());}
-            BigDecimal difference=counted.subtract(state.get().expectedCash());if(difference.signum()!=0&&notes.getText().isBlank())throw new IllegalArgumentException("Describe el sobrante o faltante.");
-            Alert confirm=new Alert(Alert.AlertType.CONFIRMATION,"Esperado: "+money.format(state.get().expectedCash())+"\nContado: "+money.format(counted)+"\nDiferencia: "+money.format(difference)+"\n\nEl cierre es definitivo.",ButtonType.CANCEL,ButtonType.OK);confirm.initOwner(statusLabel.getScene().getWindow());confirm.setTitle("Confirmar cierre Z");confirm.setHeaderText("Se cerrará "+state.get().session().folio());
-            if(confirm.showAndWait().filter(ButtonType.OK::equals).isEmpty())return;
-            var report=service.closeZ(entered,notes.getText());Alert done=new Alert(Alert.AlertType.INFORMATION,"Esperado: "+money.format(report.expectedCash())+"\nContado: "+money.format(report.countedCash())+"\nDiferencia: "+money.format(report.difference()),ButtonType.OK);done.initOwner(statusLabel.getScene().getWindow());done.setTitle("Corte Z completado");done.setHeaderText(report.folio());done.showAndWait();refresh();
-        }catch(RuntimeException ex){feedbackLabel.setText(ex.getMessage());}});
+        ButtonType continueType=dialog.getDialogPane().getButtonTypes().getFirst();
+        Button continueButton=(Button)dialog.getDialogPane().lookupButton(continueType);
+        continueButton.addEventFilter(javafx.event.ActionEvent.ACTION,event->{
+            event.consume();error.setText("");
+            try{
+                var entered=new java.util.ArrayList<CashCountLine>();BigDecimal counted=BigDecimal.ZERO.setScale(2);
+                for(int i=0;i<denominations.size();i++){
+                    int qty=Integer.parseInt(fields.get(i).getText().isBlank()?"0":fields.get(i).getText());
+                    var denomination=denominations.get(i);var line=new CashCountLine(denomination.denominationCode(),denomination.label(),denomination.value(),qty);
+                    entered.add(line);counted=counted.add(line.subtotal());
+                }
+                BigDecimal difference=counted.subtract(state.get().expectedCash());
+                if(difference.signum()!=0&&notes.getText().isBlank()){
+                    error.setText("Describe la diferencia de "+money.format(difference)+" para continuar.");notes.requestFocus();return;
+                }
+                Alert confirm=new Alert(Alert.AlertType.CONFIRMATION,"Esperado: "+money.format(state.get().expectedCash())+"\nContado: "+money.format(counted)+"\nDiferencia: "+money.format(difference)+"\n\nEl cierre es definitivo.",ButtonType.CANCEL,ButtonType.OK);
+                confirm.initOwner(statusLabel.getScene().getWindow());confirm.setTitle("Confirmar cierre Z");confirm.setHeaderText("Se cerrará "+state.get().session().folio());
+                if(confirm.showAndWait().filter(ButtonType.OK::equals).isEmpty())return;
+                var report=service.closeZ(entered,notes.getText());dialog.setResult(continueType);dialog.close();
+                Alert done=new Alert(Alert.AlertType.INFORMATION,"Esperado: "+money.format(report.expectedCash())+"\nContado: "+money.format(report.countedCash())+"\nDiferencia: "+money.format(report.difference()),ButtonType.OK);
+                done.initOwner(statusLabel.getScene().getWindow());done.setTitle("Corte Z completado");done.setHeaderText(report.folio());done.showAndWait();refresh();
+            }catch(RuntimeException ex){error.setText(ex.getMessage()==null?"No se pudo completar el corte Z.":ex.getMessage());}
+        });
+        dialog.showAndWait();
     }
     @FXML private void history(){
         try{
