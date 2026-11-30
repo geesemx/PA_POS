@@ -1,22 +1,21 @@
 package mx.com.bienestarpos.controller;
 
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
-import javafx.application.Platform;
-import javafx.scene.Node;
-import javafx.scene.control.Button;
-import javafx.scene.control.Label;
-import javafx.scene.control.Alert;
-import javafx.scene.control.ButtonType;
 import javafx.geometry.Insets;
-import javafx.scene.layout.HBox;
+import javafx.scene.Node;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import mx.com.bienestarpos.exception.GlobalExceptionHandler;
-import mx.com.bienestarpos.service.CashService;
-import mx.com.bienestarpos.service.DashboardService;
 import mx.com.bienestarpos.model.Permission;
 import mx.com.bienestarpos.service.AccessControlService;
+import mx.com.bienestarpos.service.CashService;
+import mx.com.bienestarpos.service.DashboardService;
 import mx.com.bienestarpos.util.NavigationManager;
 
 import java.io.IOException;
@@ -24,9 +23,8 @@ import java.net.URL;
 import java.util.Map;
 
 public class MainLayoutController {
-    @FXML private VBox sidebarPane;
     @FXML private VBox mainContentBox;
-    @FXML private HBox topBarBox;
+    @FXML private VBox topBarBox;
     @FXML private Button backToPosButton;
     @FXML private StackPane contentArea;
     @FXML private Label pageTitle;
@@ -45,7 +43,6 @@ public class MainLayoutController {
     @FXML private Button analyticsButton;
     @FXML private Button usersButton;
     @FXML private Button settingsButton;
-    @FXML private Label adminSectionLabel;
 
     private final DashboardService dashboardService = new DashboardService();
     private final CashService cashService = new CashService();
@@ -65,8 +62,6 @@ public class MainLayoutController {
             sessionRole.setText(user.role());
             configureNavigation(user.role());
         });
-        // FXMLLoader ejecuta initialize antes de que el layout tenga Scene/Window.
-        // Diferir la vista inicial evita acceder a una ventana nula si una vista anidada falla.
         Platform.runLater(this::showInitialModule);
     }
 
@@ -78,9 +73,11 @@ public class MainLayoutController {
             }
             if (AccessControlService.allows(Permission.POS)) showPos(); else showDashboard();
         } catch (RuntimeException failure) {
-            Alert alert=new Alert(Alert.AlertType.ERROR,
-                    failure.getMessage()==null?"No se pudo validar el turno de caja.":failure.getMessage(),ButtonType.OK);
-            alert.initOwner(ownerWindow());alert.setTitle("Caja no disponible");alert.setHeaderText("No se puede iniciar el turno");
+            Alert alert = new Alert(Alert.AlertType.ERROR,
+                    failure.getMessage() == null ? "No se pudo validar el turno de caja." : failure.getMessage(), ButtonType.OK);
+            alert.initOwner(ownerWindow());
+            alert.setTitle("Caja no disponible");
+            alert.setHeaderText("No se puede iniciar el turno");
             alert.showAndWait();
             logout();
         }
@@ -103,11 +100,6 @@ public class MainLayoutController {
     }
 
     private void setFullScreenPosShell(boolean fullScreen) {
-        boolean showAdminSidebar = !fullScreen && AccessControlService.allows(Permission.DASHBOARD);
-        if (sidebarPane != null) {
-            sidebarPane.setVisible(showAdminSidebar);
-            sidebarPane.setManaged(showAdminSidebar);
-        }
         if (topBarBox != null) {
             topBarBox.setVisible(!fullScreen);
             topBarBox.setManaged(!fullScreen);
@@ -117,21 +109,27 @@ public class MainLayoutController {
             backToPosButton.setVisible(showBack);
             backToPosButton.setManaged(showBack);
         }
-        if (mainContentBox != null) {
-            mainContentBox.setPadding(fullScreen ? Insets.EMPTY : new Insets(25, 30, 30, 30));
-            mainContentBox.setSpacing(fullScreen ? 0 : 22);
+        if (contentArea != null) {
+            contentArea.setPadding(fullScreen ? Insets.EMPTY : new Insets(18, 24, 24, 24));
         }
     }
 
     private void configureNavigation(String role) {
         boolean administrator = "ADMIN".equals(role);
-        setNavigationVisible(dashboardButton, administrator); setNavigationVisible(categoriesButton, administrator);
-        setNavigationVisible(inventoryButton, administrator); setNavigationVisible(returnsButton, administrator);
-        setNavigationVisible(reportsButton, administrator); setNavigationVisible(analyticsButton, administrator);
-        setNavigationVisible(usersButton, administrator); setNavigationVisible(settingsButton, administrator);
-        adminSectionLabel.setVisible(administrator); adminSectionLabel.setManaged(administrator);
+        setNavigationVisible(dashboardButton, administrator);
+        setNavigationVisible(categoriesButton, administrator);
+        setNavigationVisible(inventoryButton, administrator);
+        setNavigationVisible(returnsButton, administrator);
+        setNavigationVisible(reportsButton, administrator);
+        setNavigationVisible(analyticsButton, administrator);
+        setNavigationVisible(usersButton, administrator);
+        setNavigationVisible(settingsButton, administrator);
     }
-    private void setNavigationVisible(Button button, boolean visible) { button.setVisible(visible); button.setManaged(visible); }
+
+    private void setNavigationVisible(Button button, boolean visible) {
+        button.setVisible(visible);
+        button.setManaged(visible);
+    }
 
     @FXML private void showDashboard() {
         if (!authorized(Permission.DASHBOARD)) return;
@@ -190,6 +188,13 @@ public class MainLayoutController {
                     case "products" -> showProducts();
                     case "sales" -> showSales();
                     case "dashboard" -> showDashboard();
+                    case "inventory" -> showInventory();
+                    case "categories" -> showCategories();
+                    case "returns" -> showReturns();
+                    case "reports" -> showReports();
+                    case "analytics" -> showAnalytics();
+                    case "users" -> showUsers();
+                    case "settings" -> showSettings();
                     default -> showPos();
                 }
             });
@@ -204,7 +209,6 @@ public class MainLayoutController {
     }
 
     @FXML private void showCash() { if (authorized(Permission.CASH_X_READ)) showView("/fxml/cash.fxml", "Control de caja", "Turno, efectivo y movimientos auditables", "cash"); }
-
     @FXML private void showCategories() { if (authorized(Permission.CATEGORY_WRITE)) showView("/fxml/categories.fxml", "Categorías", "Administra categorías y subcategorías del catálogo", "categories"); }
     @FXML private void showSales() { if (authorized(Permission.SALES_READ)) showSalesHistory("Historial de ventas", "Consulta, filtra y reimprime tickets", "sales"); }
     @FXML private void showReturns() { if (authorized(Permission.RETURNS)) showView("/fxml/returns.fxml", "Devoluciones", "Consulta ventas elegibles y administra devoluciones", "returns"); }
@@ -219,8 +223,10 @@ public class MainLayoutController {
         try {
             setFullScreenPosShell(false);
             Node view = new FXMLLoader(location).load();
-            pageTitle.setText(title); pageSubtitle.setText(subtitle);
-            contentArea.getChildren().setAll(view); select(key);
+            pageTitle.setText(title);
+            pageSubtitle.setText(subtitle);
+            contentArea.getChildren().setAll(view);
+            select(key);
         } catch (IOException | RuntimeException exception) {
             GlobalExceptionHandler.show(ownerWindow(), "No se pudo cargar " + resource, exception);
         }
@@ -229,18 +235,22 @@ public class MainLayoutController {
     private void showSalesHistory(String title, String subtitle, String key) {
         showView("/fxml/sales.fxml", title, subtitle, key);
     }
+
     @FXML private void showReports() { if (authorized(Permission.REPORTS)) showReportsView(); }
 
     private void showReportsView() {
         try {
             setFullScreenPosShell(false);
             Node view = FXMLLoader.load(getClass().getResource("/fxml/reports.fxml"));
-            pageTitle.setText("Reportes"); pageSubtitle.setText("Análisis documentado de inventario, ventas y devoluciones");
-            contentArea.getChildren().setAll(view); select("reports");
+            pageTitle.setText("Reportes");
+            pageSubtitle.setText("Análisis documentado de inventario, ventas y devoluciones");
+            contentArea.getChildren().setAll(view);
+            select("reports");
         } catch (IOException | RuntimeException exception) {
             GlobalExceptionHandler.show(ownerWindow(), "No se pudo cargar /fxml/reports.fxml.", exception);
         }
     }
+
     @FXML private void showAnalytics() { if (authorized(Permission.ANALYTICS)) showAnalyticsView(); }
 
     private void showAnalyticsView() {
@@ -255,6 +265,7 @@ public class MainLayoutController {
             GlobalExceptionHandler.show(ownerWindow(), "No se pudo cargar /fxml/analytics.fxml.", exception);
         }
     }
+
     @FXML private void showUsers() { if (authorized(Permission.USERS_MANAGE)) showView("/fxml/users.fxml", "Usuarios", "Crea cuentas, administra roles y revisa auditoría", "users"); }
     @FXML private void showSettings() { if (authorized(Permission.SETTINGS)) showView("/fxml/settings.fxml", "Configuración", "Preferencias, seguridad y respaldos de SQLite", "settings"); }
 
@@ -265,28 +276,18 @@ public class MainLayoutController {
         return false;
     }
 
-    private void showPending(String title, String message, String key) {
-        Label heading = new Label("Módulo pendiente");
-        heading.getStyleClass().add("empty-state-title");
-        Label description = new Label(message);
-        description.getStyleClass().add("empty-state-description");
-        javafx.scene.layout.VBox state = new javafx.scene.layout.VBox(10, heading, description);
-        state.getStyleClass().add("module-empty-state");
-        state.setMaxWidth(620);
-        pageTitle.setText(title);
-        pageSubtitle.setText("Sección del sistema");
-        contentArea.getChildren().setAll(state);
-        select(key);
-    }
-
     private void select(String selectedKey) {
-        navigationButtons.forEach((key, button) -> button.getStyleClass().remove("nav-selected"));
-        navigationButtons.get(selectedKey).getStyleClass().add("nav-selected");
+        navigationButtons.forEach((key, button) -> button.getStyleClass().remove("nav-pill-selected"));
+        Button active = navigationButtons.get(selectedKey);
+        if (active != null) active.getStyleClass().add("nav-pill-selected");
     }
 
     private javafx.stage.Window ownerWindow() {
         return contentArea == null || contentArea.getScene() == null ? null : contentArea.getScene().getWindow();
     }
 
-    @FXML private void logout() { mx.com.bienestarpos.util.CurrentSession.clear(); NavigationManager.showLogin(); }
+    @FXML private void logout() {
+        mx.com.bienestarpos.util.CurrentSession.clear();
+        NavigationManager.showLogin();
+    }
 }

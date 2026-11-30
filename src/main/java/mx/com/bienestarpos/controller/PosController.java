@@ -5,16 +5,16 @@ import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
-import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.print.PrinterJob;
 import javafx.scene.Node;
 import javafx.scene.control.*;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.*;
 import javafx.stage.FileChooser;
-import javafx.stage.StageStyle;
 import javafx.stage.Window;
 import javafx.util.Duration;
 import mx.com.bienestarpos.dao.impl.SqliteProductDao;
@@ -45,13 +45,18 @@ import mx.com.bienestarpos.util.ReceiptRenderer;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.text.NumberFormat;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 public class PosController {
@@ -64,14 +69,17 @@ public class PosController {
     @FXML private Label subtotalLabel;
     @FXML private Label discountLabel;
     @FXML private Label totalLabel;
-    @FXML private Label paidLabel;
-    @FXML private Label changeLabel;
     @FXML private Label cashierLabel;
     @FXML private Label cashStatusLabel;
     @FXML private Label clockLabel;
     @FXML private Label dateLabel;
     @FXML private Label cashOpenLabel;
     @FXML private Button finalizeButton;
+    @FXML private TextField catalogSearchField;
+    @FXML private Label catalogCountLabel;
+    @FXML private HBox categoryPillsBox;
+    @FXML private ScrollPane catalogScroll;
+    @FXML private FlowPane productGrid;
 
     private final ProductService productService = new ProductService(new SqliteProductDao());
     private final SaleService saleService = new SaleService(new SqliteProductDao(), new SqliteSaleDao());
@@ -80,22 +88,27 @@ public class PosController {
     private final SettingsService settingsService = new SettingsService(new SqliteSettingsDao());
     private final TicketExportService ticketExportService = new TicketExportService(settingsService);
     private final ShoppingCart cart = new ShoppingCart();
-    private final StringBuilder tenderBuffer = new StringBuilder();
+    private final ToggleGroup categoryGroup = new ToggleGroup();
+    private final Map<String, Image> imageCache = new HashMap<>();
+    private final Path dataRoot = Path.of(System.getProperty("bienestarpos.data.dir", "data")).toAbsolutePath().normalize();
+    private List<Product> visibleProducts = List.of();
+    private Image placeholderImage;
     private String idempotencyKey = SaleService.newIdempotencyKey();
     private boolean finalizing;
     private boolean cashTurnOpen;
     private Timeline clock;
-    private java.util.function.Consumer<String> navigator = target -> { };
-
-    public void setNavigator(java.util.function.Consumer<String> navigator) {
-        this.navigator = navigator == null ? target -> { } : navigator;
-    }
+    private Consumer<String> navigator = target -> { };
 
     private static final DateTimeFormatter CLOCK_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
+    public void setNavigator(Consumer<String> navigator) {
+        this.navigator = navigator == null ? target -> { } : navigator;
+    }
+
     @FXML private void initialize() {
         configureCartList();
+        configureCatalog();
         refreshCashStatus();
         clock = new Timeline(new KeyFrame(Duration.ZERO, e -> updateClock()), new KeyFrame(Duration.seconds(1), e -> updateClock()));
         clock.setCycleCount(Timeline.INDEFINITE);
@@ -149,6 +162,151 @@ public class PosController {
         });
     }
 
+    // --- Catálogo visual en cuadros con imagen ---
+
+    private void configureCatalog() {
+        categoryPillsBox.getChildren().clear();
+        ToggleButton allPill = createCategoryPill("Todos", null, categoryGroup);
+        allPill.setSelected(true);
+        categoryPillsBox.getChildren().add(allPill);
+        for (Category cat : productService.categories()) {
+            categoryPillsBox.getChildren().add(createCategoryPill(cat.name(), cat.id(), categoryGroup));
+        }
+        categoryGroup.selectedToggleProperty().addListener((o, oldToggle, newToggle) -> {
+            if (newToggle == null && oldToggle != null) { oldToggle.setSelected(true); return; }
+            loadCatalogCards();
+        });
+        catalogSearchField.textProperty().addListener((o, a, b) -> loadCatalogCards());
+        loadCatalogCards();
+    }
+
+    private void loadCatalogCards() {
+        try {
+            Toggle selected = categoryGroup.getSelectedToggle();
+            Long categoryId = selected == null ? null : (Long) selected.getUserData();
+            visibleProducts = productService.search(catalogSearchField.getText(), categoryId, "name", true);
+            productGrid.getChildren().clear();
+            catalogCountLabel.setText(visibleProducts.size() + (visibleProducts.size() == 1 ? " producto" : " productos"));
+            if (visibleProducts.isEmpty()) {
+                Label empty = new Label("No se encontraron productos con ese filtro.");
+                empty.getStyleClass().add("empty-state-description");
+                productGrid.getChildren().add(empty);
+                return;
+            }
+            for (Product product : visibleProducts) {
+                productGrid.getChildren().add(buildProductCard(product));
+            }
+        } catch (RuntimeException failure) {
+            productGrid.getChildren().clear();
+            catalogCountLabel.setText("Error");
+            scanFeedback.setText("No se pudo cargar el catálogo: " + failure.getMessage());
+        }
+    }
+
+    private VBox buildProductCard(Product product) {
+        boolean outOfStock = product.stock().signum() <= 0;
+
+        ImageView imageView = new ImageView(loadProductImage(product.imagePath()));
+        imageView.setFitWidth(118);
+        imageView.setFitHeight(82);
+        imageView.setPreserveRatio(true);
+        imageView.setSmooth(true);
+
+        StackPane imageWrap = new StackPane(imageView);
+        imageWrap.getStyleClass().add("pos-card-image-wrap");
+        imageWrap.setPrefSize(140, 90);
+
+        Label stockBadge = new Label(quantity(product.stock()) + " "
+                + (product.unit().isBlank() ? "pzas" : product.unit().toLowerCase(Locale.ROOT)));
+        stockBadge.getStyleClass().add("pos-stock-pill");
+        if (outOfStock) stockBadge.getStyleClass().add("pos-stock-pill-out");
+        else if (product.stock().compareTo(product.minimumStock()) <= 0) stockBadge.getStyleClass().add("pos-stock-pill-low");
+        else stockBadge.getStyleClass().add("pos-stock-pill-ok");
+        StackPane.setAlignment(stockBadge, Pos.TOP_RIGHT);
+        imageWrap.getChildren().add(stockBadge);
+
+        Label name = new Label(product.name());
+        name.getStyleClass().add("pos-grid-card-name");
+        name.setWrapText(true);
+        name.setMaxHeight(36);
+
+        Label code = new Label(product.barcode() != null && !product.barcode().isBlank()
+                ? product.barcode() : product.internalCode());
+        code.getStyleClass().add("pos-grid-card-code");
+
+        Label price = new Label(money(product.salePrice()));
+        price.getStyleClass().add("pos-grid-card-price");
+
+        VBox card = new VBox(6, imageWrap, name, code, price);
+        card.setPrefWidth(156);
+        card.setMinWidth(148);
+        card.setMaxWidth(164);
+        card.getStyleClass().add("pos-grid-card");
+        if (outOfStock) {
+            card.getStyleClass().add("pos-grid-card-disabled");
+            card.setDisable(true);
+        } else {
+            card.setOnMouseClicked(event -> {
+                if (addProduct(product)) {
+                    selectCartProduct(product.id());
+                    cartList.requestFocus();
+                }
+            });
+        }
+        return card;
+    }
+
+    private Image loadProductImage(String relativePath) {
+        if (relativePath != null && !relativePath.isBlank()) {
+            Image cached = imageCache.get(relativePath);
+            if (cached != null) return cached;
+            try {
+                Path candidate = dataRoot.resolve(relativePath).normalize();
+                if (candidate.startsWith(dataRoot) && Files.isRegularFile(candidate)) {
+                    Image loaded = new Image(candidate.toUri().toString(), 140, 100, true, true, true);
+                    if (!loaded.isError()) {
+                        imageCache.put(relativePath, loaded);
+                        return loaded;
+                    }
+                }
+            } catch (RuntimeException ignored) {
+                // Usa placeholder si la ruta no es accesible.
+            }
+        }
+        if (placeholderImage == null) {
+            var res = getClass().getResource("/images/product-placeholder.png");
+            placeholderImage = res != null ? new Image(res.toExternalForm(), 120, 90, true, true) : null;
+        }
+        return placeholderImage;
+    }
+
+    @FXML private void clearCatalogSearch() {
+        catalogSearchField.clear();
+        catalogSearchField.requestFocus();
+    }
+
+    @FXML private void addFirstCatalogMatch() {
+        visibleProducts.stream()
+                .filter(p -> p.stock().signum() > 0)
+                .findFirst()
+                .ifPresentOrElse(product -> {
+                    if (addProduct(product)) {
+                        selectCartProduct(product.id());
+                        catalogSearchField.selectAll();
+                    }
+                }, () -> scanFeedback.setText("No hay productos disponibles en el filtro actual."));
+    }
+
+    private ToggleButton createCategoryPill(String name, Long id, ToggleGroup group) {
+        ToggleButton pill = new ToggleButton(name);
+        pill.setToggleGroup(group);
+        pill.setUserData(id);
+        pill.getStyleClass().add("pos-category-pill");
+        return pill;
+    }
+
+    // --- Estado de turno y reloj ---
+
     private void showCashStatus(CashSession session) {
         cashOpenLabel.setText("●");
         cashOpenLabel.getStyleClass().setAll("pos-status-dot-open");
@@ -169,60 +327,6 @@ public class PosController {
         dateLabel.setText(now.format(DATE_FORMAT));
     }
 
-    // --- Teclado numérico 4x4 ---
-
-    @FXML private void keypadDigit(ActionEvent event) {
-        if (!(event.getSource() instanceof Button button) || button.getUserData() == null) return;
-        String token = button.getUserData().toString();
-        if (".".equals(token)) {
-            if (tenderBuffer.indexOf(".") >= 0) return;
-            if (tenderBuffer.isEmpty()) tenderBuffer.append("0");
-            tenderBuffer.append('.');
-        } else {
-            int dot = tenderBuffer.indexOf(".");
-            if (dot >= 0 && tenderBuffer.length() - dot - 1 + token.length() > 2) return;
-            if (tenderBuffer.length() + token.length() > 10) return;
-            if ("0".equals(tenderBuffer.toString())) tenderBuffer.setLength(0);
-            if (tenderBuffer.isEmpty() && "00".equals(token)) tenderBuffer.append("0");
-            else tenderBuffer.append(token);
-        }
-        updatePaymentSummary();
-    }
-
-    @FXML private void keypadBackspace() {
-        if (!tenderBuffer.isEmpty()) {
-            tenderBuffer.deleteCharAt(tenderBuffer.length() - 1);
-            updatePaymentSummary();
-        }
-    }
-
-    @FXML private void keypadClear() {
-        tenderBuffer.setLength(0);
-        updatePaymentSummary();
-    }
-
-    private BigDecimal parsedTenderBuffer() {
-        if (tenderBuffer.isEmpty()) return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-        try {
-            String raw = tenderBuffer.toString();
-            if (raw.endsWith(".")) raw = raw + "0";
-            return new BigDecimal(raw).setScale(2, RoundingMode.HALF_UP);
-        } catch (NumberFormatException ignored) {
-            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-        }
-    }
-
-    private void updatePaymentSummary() {
-        BigDecimal total = cart.total();
-        BigDecimal paid = parsedTenderBuffer();
-        BigDecimal change = paid.compareTo(total) > 0 && total.signum() > 0
-                ? paid.subtract(total)
-                : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-        totalLabel.setText(money(total));
-        paidLabel.setText(money(paid));
-        changeLabel.setText(money(change));
-    }
-
     // --- Opciones Gerenciales y flujo OXXO ---
 
     @FXML private void managementOptions() {
@@ -239,9 +343,9 @@ public class PosController {
         dialog.setResultConverter(btn -> null);
 
         Runnable dismiss = () -> { dialog.setResult(null); dialog.close(); };
-        VBox header = modalHeader("⚙", "Opciones Gerenciales", "Caja", dismiss);
+        VBox header = modalHeader("⚙", "Opciones Gerenciales", "Menú", dismiss);
         Label subtitle = new Label(cashTurnOpen
-                ? "Operaciones de turno, cortes de caja y accesos administrativos"
+                ? "Operaciones de caja, cortes de turno y navegación a módulos del sistema"
                 : "No hay un turno abierto en esta caja");
         subtitle.getStyleClass().add("pos-modal-subtitle");
 
@@ -256,29 +360,40 @@ public class PosController {
         c2.setHgrow(Priority.ALWAYS);
         grid.getColumnConstraints().setAll(c1, c2);
 
-        java.util.function.Consumer<Runnable> choose = action -> {
+        Consumer<Runnable> choose = action -> {
             dialog.setResult(action);
             dialog.close();
         };
 
-        grid.add(actionTile("↓  Entrada de efectivo", "F6 · Registrar ingreso", () -> choose.accept(() -> cashMovementDialog(false)), false), 0, 0);
-        grid.add(actionTile("↑  Retiro de efectivo", "F7 · Requiere Admin", () -> choose.accept(() -> cashMovementDialog(true)), false), 1, 0);
-        grid.add(actionTile("▤  Corte X (Parcial)", "F8 · Consulta sin cerrar turno", () -> choose.accept(this::cutXFromPos), false), 0, 1);
-        grid.add(actionTile("✓  Arqueo y Corte Z", "F9 · Cierre definitivo de caja", () -> choose.accept(() -> cutZFromPos(false)), false), 1, 1);
-        grid.add(actionTile("⇄  Cambio de turno", "Corte Z y cerrar sesión", () -> choose.accept(() -> cutZFromPos(true)), true), 0, 2);
-        grid.add(actionTile("☰  Movimientos del turno", "Ver historial de caja actual", () -> choose.accept(this::showCashMovements), false), 1, 2);
-        grid.add(actionTile("💵  Control de caja", "Abrir panel completo de caja", () -> choose.accept(() -> navigateTo("cash")), false), 0, 3);
-        grid.add(actionTile("◫  Consultar productos", "Ir al catálogo de productos", () -> choose.accept(() -> navigateTo("products")), false), 1, 3);
-        grid.add(actionTile("↗  Historial de ventas", "Consultar tickets y ventas", () -> choose.accept(() -> navigateTo("sales")), false), 0, 4);
+        int row = 0;
+        grid.add(actionTile("↓  Entrada de efectivo", "F6 · Registrar ingreso", () -> choose.accept(() -> cashMovementDialog(false)), false), 0, row);
+        grid.add(actionTile("↑  Retiro de efectivo", "F7 · Requiere Admin", () -> choose.accept(() -> cashMovementDialog(true)), false), 1, row++);
+        grid.add(actionTile("▤  Corte X (Parcial)", "F8 · Consulta sin cerrar turno", () -> choose.accept(this::cutXFromPos), false), 0, row);
+        grid.add(actionTile("✓  Arqueo y Corte Z", "F9 · Cierre definitivo de caja", () -> choose.accept(() -> cutZFromPos(false)), false), 1, row++);
+        grid.add(actionTile("⇄  Cambio de turno", "Corte Z y cerrar sesión", () -> choose.accept(() -> cutZFromPos(true)), true), 0, row);
+        grid.add(actionTile("☰  Movimientos del turno", "Ver historial de caja actual", () -> choose.accept(this::showCashMovements), false), 1, row++);
+        grid.add(actionTile("💵  Control de caja", "Panel de turnos y cortes X/Z", () -> choose.accept(() -> navigateTo("cash")), false), 0, row);
+        grid.add(actionTile("◫  Productos", "Catálogo y precios", () -> choose.accept(() -> navigateTo("products")), false), 1, row++);
+        grid.add(actionTile("↗  Historial de ventas", "Consultar y reimprimir tickets", () -> choose.accept(() -> navigateTo("sales")), false), 0, row);
+
         if (AccessControlService.allows(Permission.DASHBOARD)) {
-            grid.add(actionTile("▦  Panel administrativo", "Dashboard, inventario y reportes", () -> choose.accept(() -> navigateTo("dashboard")), false), 1, 4);
+            grid.add(actionTile("▦  Dashboard", "Métricas y alertas del día", () -> choose.accept(() -> navigateTo("dashboard")), false), 1, row++);
+            grid.add(actionTile("▥  Inventario", "Existencias y movimientos", () -> choose.accept(() -> navigateTo("inventory")), false), 0, row);
+            grid.add(actionTile("↩  Devoluciones", "Gestionar devoluciones", () -> choose.accept(() -> navigateTo("returns")), false), 1, row++);
+            grid.add(actionTile("▧  Reportes y Análisis", "PDF, CSV y reabastecimiento", () -> choose.accept(() -> navigateTo("reports")), false), 0, row);
+            grid.add(actionTile("⚙  Usuarios y Config.", "Cuentas, roles y respaldos", () -> choose.accept(() -> navigateTo("users")), false), 1, row++);
         } else {
-            grid.add(actionTile("↪  Cerrar sesión", "Requiere cerrar turno antes", () -> choose.accept(this::logoutFromPos), false), 1, 4);
+            grid.add(actionTile("↪  Cerrar sesión", "Requiere cerrar turno antes", () -> choose.accept(this::logoutFromPos), false), 1, row++);
         }
 
-        VBox body = new VBox(14, header, subtitle, grid);
+        ScrollPane scroll = new ScrollPane(grid);
+        scroll.setFitToWidth(true);
+        scroll.setPrefViewportHeight(380);
+        scroll.getStyleClass().add("pos-breakdown-scroll");
+
+        VBox body = new VBox(12, header, subtitle, scroll);
         body.getStyleClass().add("pos-modal-container");
-        body.setPrefWidth(560);
+        body.setPrefWidth(580);
         dialog.getDialogPane().setContent(body);
 
         Optional<Runnable> selectedAction = dialog.showAndWait();
@@ -316,190 +431,7 @@ public class PosController {
         return button;
     }
 
-    // --- Modal Buscar Producto (F2) - Imagen 2 ---
-
-    @FXML private void openProductSearch() {
-        Dialog<ButtonType> dialog = new Dialog<>();
-        dialog.initOwner(ownerWindow());
-        dialog.setTitle("Buscar Producto · F2");
-        applyDialogStyles(dialog);
-
-        ButtonType addType = new ButtonType("Agregar al carrito", ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, addType);
-        Button cancelBtn = (Button) dialog.getDialogPane().lookupButton(ButtonType.CANCEL);
-        cancelBtn.setText("Cancelar");
-        cancelBtn.getStyleClass().add("pos-modal-cancel");
-        Button addButton = (Button) dialog.getDialogPane().lookupButton(addType);
-        addButton.getStyleClass().add("pos-modal-primary");
-
-        VBox header = modalHeader("⌕", "Buscar Producto", "F2", () -> dialog.close());
-
-        // Barra de búsqueda con icono y botón limpiar
-        TextField query = new TextField();
-        query.setPromptText("Buscar por nombre, código o código de barras...");
-        query.getStyleClass().add("pos-modal-search-input");
-        HBox.setHgrow(query, Priority.ALWAYS);
-        Button clearQuery = new Button("×");
-        clearQuery.getStyleClass().add("pos-search-clear-btn");
-        clearQuery.setOnAction(e -> { query.clear(); query.requestFocus(); });
-        HBox searchBar = new HBox(8, new Label("⌕"), query, clearQuery);
-        searchBar.setAlignment(Pos.CENTER_LEFT);
-        searchBar.getStyleClass().add("pos-modal-search-box");
-
-        // Pills de categoría (Todos + categorías reales)
-        ToggleGroup categoryGroup = new ToggleGroup();
-        HBox categoryPills = new HBox(8);
-        categoryPills.setAlignment(Pos.CENTER_LEFT);
-        ToggleButton allPill = createCategoryPill("Todos", null, categoryGroup);
-        allPill.setSelected(true);
-        categoryPills.getChildren().add(allPill);
-        for (Category cat : productService.categories()) {
-            categoryPills.getChildren().add(createCategoryPill(cat.name(), cat.id(), categoryGroup));
-        }
-        ScrollPane categoryScroll = new ScrollPane(categoryPills);
-        categoryScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        categoryScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        categoryScroll.setFitToHeight(true);
-        categoryScroll.getStyleClass().add("pos-category-scroll");
-
-        // Tabla de resultados estilizada
-        TableView<Product> resultsTable = new TableView<>();
-        resultsTable.getStyleClass().addAll("data-table", "pos-products-table");
-        TableColumn<Product, String> codeColumn = new TableColumn<>("Código");
-        codeColumn.setCellValueFactory(row -> new javafx.beans.property.SimpleStringProperty(
-                row.getValue().barcode() != null && !row.getValue().barcode().isBlank()
-                        ? row.getValue().barcode() : row.getValue().internalCode()));
-        codeColumn.setPrefWidth(170);
-
-        TableColumn<Product, String> nameColumn = new TableColumn<>("Producto");
-        nameColumn.setCellValueFactory(row -> new javafx.beans.property.SimpleStringProperty(row.getValue().name()));
-        nameColumn.setPrefWidth(340);
-
-        TableColumn<Product, Product> stockColumn = new TableColumn<>("Existencia");
-        stockColumn.setCellValueFactory(row -> new javafx.beans.property.SimpleObjectProperty<>(row.getValue()));
-        stockColumn.setPrefWidth(120);
-        stockColumn.setCellFactory(col -> new TableCell<>() {
-            @Override protected void updateItem(Product item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty || item == null) {
-                    setGraphic(null);
-                    setText(null);
-                    return;
-                }
-                Label badge = new Label(quantity(item.stock()) + " " + (item.unit().isBlank() ? "pzas" : item.unit().toLowerCase(Locale.ROOT)));
-                badge.getStyleClass().add("pos-stock-pill");
-                if (item.stock().signum() <= 0) badge.getStyleClass().add("pos-stock-pill-out");
-                else if (item.stock().compareTo(item.minimumStock()) <= 0) badge.getStyleClass().add("pos-stock-pill-low");
-                else badge.getStyleClass().add("pos-stock-pill-ok");
-                setGraphic(badge);
-                setText(null);
-                setAlignment(Pos.CENTER);
-            }
-        });
-
-        TableColumn<Product, String> priceColumn = new TableColumn<>("Precio");
-        priceColumn.setCellValueFactory(row -> new javafx.beans.property.SimpleStringProperty(money(row.getValue().salePrice())));
-        priceColumn.setPrefWidth(115);
-        priceColumn.setStyle("-fx-alignment: CENTER-RIGHT; -fx-font-weight: 700;");
-
-        resultsTable.getColumns().setAll(codeColumn, nameColumn, stockColumn, priceColumn);
-        resultsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        resultsTable.setPlaceholder(new Label("No se encontraron productos."));
-        resultsTable.setRowFactory(table -> {
-            TableRow<Product> row = new TableRow<>();
-            row.itemProperty().addListener((o, old, item) -> {
-                boolean unavailable = item != null && item.stock().signum() <= 0;
-                row.setDisable(unavailable);
-                if (unavailable && !row.getStyleClass().contains("product-out-of-stock")) row.getStyleClass().add("product-out-of-stock");
-                else if (!unavailable) row.getStyleClass().remove("product-out-of-stock");
-            });
-            return row;
-        });
-
-        Label feedback = new Label();
-        feedback.getStyleClass().add("error-text");
-
-        Runnable loadResults = () -> {
-            try {
-                Toggle selectedToggle = categoryGroup.getSelectedToggle();
-                Long categoryId = selectedToggle == null ? null : (Long) selectedToggle.getUserData();
-                var results = productService.search(query.getText(), categoryId, "name", true);
-                resultsTable.getItems().setAll(results);
-                feedback.setText("");
-                int firstAvailable = -1;
-                for (int i = 0; i < results.size(); i++) {
-                    if (results.get(i).stock().signum() > 0) { firstAvailable = i; break; }
-                }
-                if (firstAvailable >= 0) resultsTable.getSelectionModel().select(firstAvailable);
-                else resultsTable.getSelectionModel().clearSelection();
-            } catch (RuntimeException failure) {
-                resultsTable.getItems().clear();
-                feedback.setText("No se pudo buscar: " + failure.getMessage());
-            }
-        };
-
-        query.textProperty().addListener((o, a, b) -> loadResults.run());
-        categoryGroup.selectedToggleProperty().addListener((o, oldToggle, newToggle) -> {
-            if (newToggle == null && oldToggle != null) { oldToggle.setSelected(true); return; }
-            loadResults.run();
-        });
-        loadResults.run();
-
-        HBox hints = new HBox(12,
-                keyHint("↑↓", "Navegar"),
-                keyHint("Enter", "Agregar"),
-                keyHint("Esc", "Cerrar"));
-        hints.setAlignment(Pos.CENTER_LEFT);
-
-        VBox content = new VBox(12, header, searchBar, categoryScroll, resultsTable, feedback, hints);
-        content.getStyleClass().add("pos-modal-container");
-        VBox.setVgrow(resultsTable, Priority.ALWAYS);
-        dialog.getDialogPane().setContent(content);
-        dialog.getDialogPane().setPrefSize(840, 580);
-
-        Runnable addSelected = () -> {
-            Product selected = resultsTable.getSelectionModel().getSelectedItem();
-            if (selected == null) { feedback.setText("Selecciona un producto disponible."); return; }
-            if (selected.stock().signum() <= 0) { feedback.setText("El producto está agotado y no puede agregarse."); return; }
-            if (addProduct(selected)) { dialog.setResult(addType); dialog.close(); }
-            else feedback.setText(scanFeedback.getText());
-        };
-
-        addButton.addEventFilter(ActionEvent.ACTION, event -> { event.consume(); addSelected.run(); });
-        resultsTable.setOnMouseClicked(event -> { if (event.getClickCount() == 2) addSelected.run(); });
-        dialog.getDialogPane().addEventFilter(KeyEvent.KEY_PRESSED, event -> {
-            if (event.getCode() == KeyCode.ESCAPE) { dialog.close(); event.consume(); return; }
-            if (event.getCode() == KeyCode.ENTER) { addSelected.run(); event.consume(); return; }
-            if ((event.getCode() == KeyCode.UP || event.getCode() == KeyCode.DOWN) && event.getTarget() == query) {
-                int direction = event.getCode() == KeyCode.DOWN ? 1 : -1;
-                int selected = resultsTable.getSelectionModel().getSelectedIndex();
-                if (selected < 0) selected = direction > 0 ? -1 : resultsTable.getItems().size();
-                for (int i = selected + direction; i >= 0 && i < resultsTable.getItems().size(); i += direction) {
-                    if (resultsTable.getItems().get(i).stock().signum() > 0) {
-                        resultsTable.getSelectionModel().select(i);
-                        resultsTable.scrollTo(i);
-                        resultsTable.requestFocus();
-                        break;
-                    }
-                }
-                event.consume();
-            }
-        });
-
-        Platform.runLater(query::requestFocus);
-        dialog.showAndWait();
-        barcodeField.requestFocus();
-    }
-
-    private ToggleButton createCategoryPill(String name, Long id, ToggleGroup group) {
-        ToggleButton pill = new ToggleButton(name);
-        pill.setToggleGroup(group);
-        pill.setUserData(id);
-        pill.getStyleClass().add("pos-category-pill");
-        return pill;
-    }
-
-    // --- Escaneo y edición de carrito ---
+    // --- Escaneo y edición de carrito (con soporte de flechas → y ←) ---
 
     @FXML private void scanBarcode() {
         String scanned = barcodeField.getText().trim();
@@ -515,7 +447,9 @@ public class PosController {
                 barcodeField.requestFocus();
                 return;
             }
-            addProduct(match.get());
+            if (addProduct(match.get())) {
+                selectCartProduct(match.get().id());
+            }
         } catch (RuntimeException exception) {
             scanFeedback.setText(exception.getMessage());
         }
@@ -532,6 +466,55 @@ public class PosController {
         } catch (RuntimeException exception) {
             scanFeedback.setText(exception.getMessage());
             return false;
+        }
+    }
+
+    private void selectCartProduct(long productId) {
+        for (int i = 0; i < cartList.getItems().size(); i++) {
+            if (cartList.getItems().get(i).product().id() == productId) {
+                cartList.getSelectionModel().select(i);
+                cartList.scrollTo(i);
+                return;
+            }
+        }
+    }
+
+    private void stepSelectedQuantity(int delta) {
+        if (cart.isEmpty()) return;
+        SaleCartLine selected = cartList.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            cartList.getSelectionModel().selectFirst();
+            selected = cartList.getSelectionModel().getSelectedItem();
+        }
+        if (selected == null) return;
+        long productId = selected.product().id();
+        BigDecimal next = selected.quantity().add(BigDecimal.valueOf(delta));
+        if (delta > 0) {
+            try {
+                cart.setQuantity(productId, next);
+                refreshCart();
+                selectCartProduct(productId);
+                scanFeedback.setText("+1 " + selected.product().name());
+            } catch (RuntimeException exception) {
+                scanFeedback.setText(exception.getMessage());
+            }
+        } else {
+            if (next.signum() <= 0) {
+                String details = "Producto=" + selected.product().name() + "; código=" + selected.product().internalCode()
+                        + "; cantidad_anterior=" + selected.quantity().toPlainString() + "; cantidad_nueva=0";
+                if (requestAuthorization("REMOVE_PRODUCT", productId, details).isEmpty()) return;
+                cart.remove(productId);
+                refreshCart();
+                scanFeedback.setText("Eliminado: " + selected.product().name());
+            } else {
+                String details = "Producto=" + selected.product().name() + "; código=" + selected.product().internalCode()
+                        + "; cantidad_anterior=" + selected.quantity().toPlainString() + "; cantidad_nueva=" + next.toPlainString();
+                if (requestAuthorization("DECREASE_QUANTITY", productId, details).isEmpty()) return;
+                cart.setQuantity(productId, next);
+                refreshCart();
+                selectCartProduct(productId);
+                scanFeedback.setText("−1 " + selected.product().name());
+            }
         }
     }
 
@@ -560,6 +543,7 @@ public class PosController {
                 }
                 cart.setQuantity(line.product().id(), next);
                 refreshCart();
+                selectCartProduct(line.product().id());
                 scanFeedback.setText("");
             } catch (RuntimeException exception) {
                 showError(exception.getMessage());
@@ -588,6 +572,7 @@ public class PosController {
                 }
                 cart.setDiscountPercent(selected.product().id(), next);
                 refreshCart();
+                selectCartProduct(selected.product().id());
             } catch (RuntimeException exception) {
                 showError(exception.getMessage());
             }
@@ -607,8 +592,6 @@ public class PosController {
     @FXML private void cancelSale() {
         if (cart.isEmpty()) {
             barcodeField.clear();
-            tenderBuffer.setLength(0);
-            updatePaymentSummary();
             scanFeedback.setText("Venta cancelada.");
             barcodeField.requestFocus();
             return;
@@ -622,7 +605,6 @@ public class PosController {
                     .collect(Collectors.joining(",")) + "; total=" + cart.total().toPlainString();
             if (requestAuthorization("CANCEL_SALE", null, details).isEmpty()) return;
             cart.clear();
-            tenderBuffer.setLength(0);
             idempotencyKey = SaleService.newIdempotencyKey();
             refreshCart();
             barcodeField.clear();
@@ -651,7 +633,7 @@ public class PosController {
         dialog.setTitle("Autorización de Supervisor / Admin");
         applyDialogStyles(dialog);
 
-        VBox header = modalHeader("🔒", "Autorización Requerida", "ADMIN", () -> dialog.close());
+        VBox header = modalHeader("🔒", "Autorización Requerida", "ADMIN", () -> { dialog.setResult(null); dialog.close(); });
         Label info = new Label("Esta operación requiere credenciales de una cuenta ADMIN activa y queda auditada en el turno.");
         info.setWrapText(true);
         info.getStyleClass().add("pos-modal-subtitle");
@@ -696,7 +678,7 @@ public class PosController {
         return dialog.showAndWait();
     }
 
-    // --- Cobrar Venta (F12) - Imagen 3 ---
+    // --- Cobrar Venta (F12) ---
 
     @FXML private void finalizeSale() {
         if (finalizing) return;
@@ -739,9 +721,8 @@ public class PosController {
         Button chargeBtn = (Button) dialog.getDialogPane().lookupButton(chargeType);
         chargeBtn.getStyleClass().add("pos-modal-primary");
 
-        VBox header = modalHeader("👛", "Cobrar Venta", "F12", () -> dialog.close());
+        VBox header = modalHeader("👛", "Cobrar Venta", "F12", () -> { dialog.setResult(null); dialog.close(); });
 
-        // --- Columna izquierda: resumen + método de pago + checkbox ---
         HBox subRow = summaryRow("Subtotal", money(cart.subtotal()), "pos-pay-row-value");
         HBox discRow = summaryRow("Descuento oferta", "−" + money(cart.discountTotal()), "pos-pay-row-discount");
         discRow.setVisible(cart.discountTotal().signum() > 0);
@@ -770,8 +751,7 @@ public class PosController {
         VBox leftCol = new VBox(14, summaryBox, fieldLabel("Método de pago"), methodsBox, autoPrintCheck);
         leftCol.setPrefWidth(300);
 
-        // --- Columna derecha: monto recibido, atajos rápidos y cambio ---
-        TextField cashField = new TextField(tenderBuffer.isEmpty() ? "" : parsedTenderBuffer().toPlainString());
+        TextField cashField = new TextField();
         cashField.setPromptText("0.00");
         cashField.getStyleClass().add("pos-pay-amount-input");
         HBox.setHgrow(cashField, Priority.ALWAYS);
@@ -792,7 +772,6 @@ public class PosController {
         Label cardLbl = fieldLabel("Monto con tarjeta");
         Label refLbl = fieldLabel("Referencia de tarjeta");
 
-        // Botones rápidos: Exacto, $100, $200, $500
         HBox quickRow = new HBox(8);
         Button exactBtn = quickAmountButton("Exacto", () -> {
             if (mixedMethod.isSelected()) {
@@ -814,7 +793,6 @@ public class PosController {
             }));
         }
 
-        // Caja de cambio a entregar
         Label changeCaption = new Label("CAMBIO A ENTREGAR");
         changeCaption.getStyleClass().add("pos-change-box-caption");
         Label changeValue = new Label(money(BigDecimal.ZERO));
@@ -994,9 +972,9 @@ public class PosController {
 
     private void completeUiAfterSale(SaleReceipt receipt, boolean autoPrint) {
         cart.clear();
-        tenderBuffer.setLength(0);
         idempotencyKey = SaleService.newIdempotencyKey();
         refreshCashStatus();
+        loadCatalogCards();
         if (autoPrint) {
             tryPrintReceipt(receipt);
         }
@@ -1018,7 +996,7 @@ public class PosController {
         }
     }
 
-    // --- Operaciones de Caja desde POS (Entradas, Retiros, Corte X, Corte Z y Cambio de turno) ---
+    // --- Operaciones de Caja desde POS ---
 
     private void cashMovementDialog(boolean withdrawal) {
         if (!requireOpenCashTurn()) return;
@@ -1041,7 +1019,7 @@ public class PosController {
 
         VBox header = modalHeader(withdrawal ? "↑" : "↓",
                 withdrawal ? "Retiro de Efectivo" : "Entrada de Efectivo",
-                withdrawal ? "F7" : "F6", () -> dialog.close());
+                withdrawal ? "F7" : "F6", () -> { dialog.setResult(null); dialog.close(); });
         VBox form = new VBox(10, header,
                 fieldLabel("Importe en efectivo ($)"), amount,
                 fieldLabel(withdrawal ? "Motivo del retiro" : "Concepto de la entrada"), concept,
@@ -1097,6 +1075,7 @@ public class PosController {
             result.setHeaderText(report.folio() + " · El turno sigue abierto");
             result.getDialogPane().setContent(detail);
             result.getButtonTypes().setAll(ButtonType.OK);
+            result.setResizable(true);
             result.showAndWait();
             refreshCashStatus();
         } catch (RuntimeException failure) {
@@ -1168,7 +1147,7 @@ public class PosController {
 
         VBox header = modalHeader(shiftHandover ? "⇄" : "✓",
                 shiftHandover ? "Cambio de Turno (Corte Z)" : "Arqueo y Corte Z",
-                "F9", () -> dialog.close());
+                "F9", () -> { dialog.setResult(null); dialog.close(); });
         Label info = new Label("Turno " + state.session().folio() + " · Efectivo esperado: " + money(state.expectedCash())
                 + (shiftHandover ? "\nAl confirmar el cierre Z se cerrará tu sesión para que el siguiente cajero inicie turno." : ""));
         info.setWrapText(true);
@@ -1289,7 +1268,7 @@ public class PosController {
             cashOpenLabel.setText("●");
             cashOpenLabel.getStyleClass().setAll("pos-status-dot-closed");
             String userName = CurrentSession.user().map(User::displayName).orElse("Sin usuario");
-            cashierLabel.setText("Cajero: " + userName + " · " + cashService.terminalCode());
+            cashierLabel.setText(userName + " · " + cashService.terminalCode());
             cashStatusLabel.setText("Turno cerrado");
         });
         refreshCart();
@@ -1342,10 +1321,14 @@ public class PosController {
     }
 
     private void refreshCart() {
+        SaleCartLine previous = cartList.getSelectionModel().getSelectedItem();
         cartList.getItems().setAll(cart.lines());
+        if (previous != null) selectCartProduct(previous.product().id());
+        else if (!cart.isEmpty()) cartList.getSelectionModel().selectFirst();
+
         int totalUnits = cart.lines().stream()
                 .map(SaleCartLine::quantity)
-                .mapToInt(q -> q.intValue())
+                .mapToInt(BigDecimal::intValue)
                 .sum();
         int count = Math.max(cart.lines().size(), totalUnits);
         lineCountLabel.setText(count + (count == 1 ? " artículo" : " artículos"));
@@ -1355,21 +1338,48 @@ public class PosController {
         discountBanner.setManaged(hasDiscount);
         discountLabel.setText("Descuento aplicado: −" + money(cart.discountTotal()));
         subtotalLabel.setText("Subtotal " + money(cart.subtotal()));
+        totalLabel.setText(money(cart.total()));
 
-        updatePaymentSummary();
         finalizeButton.setDisable(cart.isEmpty() || finalizing || !cashTurnOpen);
     }
 
     private void handleShortcut(KeyEvent event) {
         boolean typing = event.getTarget() instanceof TextInputControl;
-        if (event.getCode() == KeyCode.F2) { openProductSearch(); event.consume(); }
-        else if (event.getCode() == KeyCode.F12) { finalizeSale(); event.consume(); }
-        else if (event.getCode() == KeyCode.F6 && !typing) { cashMovementDialog(false); event.consume(); }
-        else if (event.getCode() == KeyCode.F7 && !typing) { cashMovementDialog(true); event.consume(); }
-        else if (event.getCode() == KeyCode.F8 && !typing) { cutXFromPos(); event.consume(); }
-        else if (event.getCode() == KeyCode.F9 && !typing) { cutZFromPos(false); event.consume(); }
-        else if (event.getCode() == KeyCode.DELETE && cartList.isFocused()) { removeSelected(); event.consume(); }
-        else if (event.getCode() == KeyCode.ESCAPE && !typing) { cancelSale(); event.consume(); }
+        if (event.getCode() == KeyCode.F2) {
+            catalogSearchField.requestFocus();
+            catalogSearchField.selectAll();
+            event.consume();
+            return;
+        }
+        if (event.getCode() == KeyCode.F12) { finalizeSale(); event.consume(); return; }
+        if (event.getCode() == KeyCode.F6 && !typing) { cashMovementDialog(false); event.consume(); return; }
+        if (event.getCode() == KeyCode.F7 && !typing) { cashMovementDialog(true); event.consume(); return; }
+        if (event.getCode() == KeyCode.F8 && !typing) { cutXFromPos(); event.consume(); return; }
+        if (event.getCode() == KeyCode.F9 && !typing) { cutZFromPos(false); event.consume(); return; }
+        if (event.getCode() == KeyCode.ESCAPE && !typing) { cancelSale(); event.consume(); return; }
+
+        // Control por teclado en los artículos del carrito: ↑/↓ selecciona, → +1, ← -1 (con autorización Admin), Supr quita
+        if (!typing && !cart.isEmpty()) {
+            if (event.getCode() == KeyCode.RIGHT) {
+                stepSelectedQuantity(1);
+                event.consume();
+            } else if (event.getCode() == KeyCode.LEFT) {
+                stepSelectedQuantity(-1);
+                event.consume();
+            } else if (event.getCode() == KeyCode.DELETE) {
+                removeSelected();
+                event.consume();
+            } else if ((event.getCode() == KeyCode.UP || event.getCode() == KeyCode.DOWN) && !cartList.isFocused()) {
+                int idx = cartList.getSelectionModel().getSelectedIndex();
+                int next = event.getCode() == KeyCode.DOWN
+                        ? Math.min(cartList.getItems().size() - 1, idx + 1)
+                        : Math.max(0, idx - 1);
+                cartList.getSelectionModel().select(next);
+                cartList.scrollTo(next);
+                cartList.requestFocus();
+                event.consume();
+            }
+        }
     }
 
     // --- Utilidades de UI ---
@@ -1386,8 +1396,7 @@ public class PosController {
         close.setOnAction(e -> onClose.run());
         HBox row = new HBox(10, icon, title, badge, spacer(), close);
         row.setAlignment(Pos.CENTER_LEFT);
-        VBox wrapper = new VBox(8, row, new Separator());
-        return wrapper;
+        return new VBox(8, row, new Separator());
     }
 
     private HBox keyHint(String key, String label) {

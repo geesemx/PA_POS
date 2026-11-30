@@ -3,13 +3,12 @@
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.TextField?>
-<?import javafx.scene.layout.ColumnConstraints?>
-<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
-<?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
 <VBox fx:id="posRoot" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="mx.com.bienestarpos.controller.PosController" spacing="0" focusTraversable="true" styleClass="pos-root">
@@ -43,11 +42,11 @@
     </HBox>
 
     <!-- Cuerpo principal de dos columnas -->
-    <HBox spacing="18" VBox.vgrow="ALWAYS" styleClass="pos-body">
-        <padding><Insets top="16" right="18" bottom="16" left="18"/></padding>
+    <HBox spacing="16" VBox.vgrow="ALWAYS" styleClass="pos-body">
+        <padding><Insets top="14" right="16" bottom="14" left="16"/></padding>
 
-        <!-- Columna izquierda: escáner y artículos en venta -->
-        <VBox spacing="14" HBox.hgrow="ALWAYS" styleClass="pos-left-column">
+        <!-- Columna izquierda: escáner, carrito con control por flechas y cobro -->
+        <VBox spacing="12" prefWidth="430" minWidth="370" maxWidth="480" styleClass="pos-left-column">
             <!-- Barra de escaneo / código -->
             <HBox spacing="8" alignment="CENTER_LEFT" styleClass="pos-scan-box">
                 <Label text="║▌║" styleClass="pos-scan-icon"/>
@@ -68,101 +67,68 @@
                     <placeholder>
                         <VBox alignment="CENTER" spacing="6" styleClass="pos-cart-empty">
                             <Label text="La venta está lista" styleClass="empty-state-title"/>
-                            <Label text="Escanea un código de barras o presiona F2 para buscar productos." styleClass="empty-state-description"/>
+                            <Label text="Escanea un código o selecciona un producto del catálogo." styleClass="empty-state-description"/>
                         </VBox>
                     </placeholder>
                 </ListView>
 
-                <!-- Acciones rápidas de línea seleccionada + feedback/descuento -->
+                <!-- Pie del carrito: atajos de flechas, descuento y acciones de línea -->
                 <VBox spacing="8" styleClass="pos-cart-footer">
                     <HBox fx:id="discountBanner" spacing="8" alignment="CENTER_LEFT" styleClass="pos-offer-banner" visible="false" managed="false">
                         <Label text="🏷" styleClass="pos-offer-icon"/>
                         <Label fx:id="discountLabel" text="−\$0.00" styleClass="pos-offer-text" HBox.hgrow="ALWAYS"/>
                         <Label fx:id="subtotalLabel" text="\$0.00" styleClass="pos-offer-subtotal"/>
                     </HBox>
-                    <HBox spacing="8" alignment="CENTER_LEFT">
+                    <Label text="↑↓ Seleccionar · → +1 · ← −1 (Admin) · Supr Quitar (Admin)" styleClass="pos-cart-key-hint"/>
+                    <HBox spacing="6" alignment="CENTER_LEFT">
                         <Button text="Cantidad" onAction="#editSelectedQuantity" styleClass="pos-line-action-button"/>
                         <Button text="Descuento · Admin" onAction="#applyDiscount" styleClass="pos-line-action-button"/>
                         <Button text="Quitar · Admin" onAction="#removeSelected" styleClass="pos-line-danger-button"/>
                         <Region HBox.hgrow="ALWAYS"/>
-                        <Label fx:id="scanFeedback" text="" styleClass="pos-scan-feedback" maxWidth="240"/>
+                        <Label fx:id="scanFeedback" text="" styleClass="pos-scan-feedback" maxWidth="160"/>
                     </HBox>
                 </VBox>
+            </VBox>
+
+            <!-- Tarjeta de Total y Cobrar -->
+            <VBox spacing="10" styleClass="pos-checkout-card">
+                <HBox alignment="CENTER_LEFT" spacing="10">
+                    <VBox spacing="2" HBox.hgrow="ALWAYS">
+                        <Label text="TOTAL A PAGAR" styleClass="pos-summary-caption"/>
+                        <Label fx:id="totalLabel" text="\$0.00" styleClass="pos-checkout-total"/>
+                    </VBox>
+                    <Button fx:id="finalizeButton" text="Cobrar  ·  F12" onAction="#finalizeSale"
+                            defaultButton="true" styleClass="pos-checkout-button"/>
+                </HBox>
+                <HBox spacing="10" alignment="CENTER_LEFT">
+                    <Button text="⚙  Opciones Gerenciales" onAction="#managementOptions" styleClass="pos-management-pill"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Button text="Cancelar venta" onAction="#cancelSale" styleClass="pos-cancel-link"/>
+                </HBox>
             </VBox>
         </VBox>
 
         <Separator orientation="VERTICAL" styleClass="pos-vertical-divider"/>
 
-        <!-- Columna derecha: búsqueda, teclado numérico, totales y acciones -->
-        <VBox spacing="14" prefWidth="400" minWidth="360" maxWidth="430" styleClass="pos-right-column">
-            <!-- Botón Buscar (F2) con espacio completo -->
-            <HBox spacing="10" alignment="CENTER_RIGHT" styleClass="pos-cashier-row">
-                <Button text="⌕  Buscar producto (F2)" onAction="#openProductSearch" maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="pos-search-pill"/>
+        <!-- Columna derecha: catálogo visual en cuadros con imagen del producto -->
+        <VBox spacing="12" HBox.hgrow="ALWAYS" styleClass="pos-catalog-card">
+            <HBox spacing="10" alignment="CENTER_LEFT" styleClass="pos-catalog-header">
+                <HBox spacing="8" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" styleClass="pos-modal-search-box">
+                    <Label text="⌕" styleClass="pos-meta-icon"/>
+                    <TextField fx:id="catalogSearchField" promptText="Buscar producto por nombre o código... (F2)"
+                               onAction="#addFirstCatalogMatch" styleClass="pos-modal-search-input" HBox.hgrow="ALWAYS"/>
+                    <Button text="×" onAction="#clearCatalogSearch" styleClass="pos-search-clear-btn"/>
+                </HBox>
+                <Label fx:id="catalogCountLabel" text="0 productos" styleClass="pos-count-pill"/>
             </HBox>
 
-            <!-- Teclado numérico 4x4 -->
-            <GridPane hgap="10" vgap="10" styleClass="pos-keypad" VBox.vgrow="ALWAYS">
-                <columnConstraints>
-                    <ColumnConstraints percentWidth="25" hgrow="ALWAYS"/>
-                    <ColumnConstraints percentWidth="25" hgrow="ALWAYS"/>
-                    <ColumnConstraints percentWidth="25" hgrow="ALWAYS"/>
-                    <ColumnConstraints percentWidth="25" hgrow="ALWAYS"/>
-                </columnConstraints>
-                <rowConstraints>
-                    <RowConstraints percentHeight="25" vgrow="ALWAYS"/>
-                    <RowConstraints percentHeight="25" vgrow="ALWAYS"/>
-                    <RowConstraints percentHeight="25" vgrow="ALWAYS"/>
-                    <RowConstraints percentHeight="25" vgrow="ALWAYS"/>
-                </rowConstraints>
+            <ScrollPane fitToHeight="true" hbarPolicy="AS_NEEDED" vbarPolicy="NEVER" styleClass="pos-category-scroll">
+                <HBox fx:id="categoryPillsBox" spacing="8" alignment="CENTER_LEFT"/>
+            </ScrollPane>
 
-                <Button text="7" onAction="#keypadDigit" userData="7" maxWidth="Infinity" maxHeight="Infinity" styleClass="pos-key" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
-                <Button text="8" onAction="#keypadDigit" userData="8" maxWidth="Infinity" maxHeight="Infinity" styleClass="pos-key" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
-                <Button text="9" onAction="#keypadDigit" userData="9" maxWidth="Infinity" maxHeight="Infinity" styleClass="pos-key" GridPane.columnIndex="2" GridPane.rowIndex="0"/>
-                <Button text="×" onAction="#removeSelected" maxWidth="Infinity" maxHeight="Infinity" styleClass="pos-key-remove" GridPane.columnIndex="3" GridPane.rowIndex="0"/>
-
-                <Button text="4" onAction="#keypadDigit" userData="4" maxWidth="Infinity" maxHeight="Infinity" styleClass="pos-key" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
-                <Button text="5" onAction="#keypadDigit" userData="5" maxWidth="Infinity" maxHeight="Infinity" styleClass="pos-key" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
-                <Button text="6" onAction="#keypadDigit" userData="6" maxWidth="Infinity" maxHeight="Infinity" styleClass="pos-key" GridPane.columnIndex="2" GridPane.rowIndex="1"/>
-                <Button text="⌫" onAction="#keypadBackspace" maxWidth="Infinity" maxHeight="Infinity" styleClass="pos-key-utility" GridPane.columnIndex="3" GridPane.rowIndex="1"/>
-
-                <Button text="1" onAction="#keypadDigit" userData="1" maxWidth="Infinity" maxHeight="Infinity" styleClass="pos-key" GridPane.columnIndex="0" GridPane.rowIndex="2"/>
-                <Button text="2" onAction="#keypadDigit" userData="2" maxWidth="Infinity" maxHeight="Infinity" styleClass="pos-key" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
-                <Button text="3" onAction="#keypadDigit" userData="3" maxWidth="Infinity" maxHeight="Infinity" styleClass="pos-key" GridPane.columnIndex="2" GridPane.rowIndex="2"/>
-                <Button text="C" onAction="#keypadClear" maxWidth="Infinity" maxHeight="Infinity" styleClass="pos-key-utility" GridPane.columnIndex="3" GridPane.rowIndex="2"/>
-
-                <Button text="0" onAction="#keypadDigit" userData="0" maxWidth="Infinity" maxHeight="Infinity" styleClass="pos-key" GridPane.columnIndex="0" GridPane.rowIndex="3"/>
-                <Button text="00" onAction="#keypadDigit" userData="00" maxWidth="Infinity" maxHeight="Infinity" styleClass="pos-key" GridPane.columnIndex="1" GridPane.rowIndex="3"/>
-                <Button text="." onAction="#keypadDigit" userData="." maxWidth="Infinity" maxHeight="Infinity" styleClass="pos-key" GridPane.columnIndex="2" GridPane.rowIndex="3"/>
-                <Button fx:id="finalizeButton" text="Subtotal" onAction="#finalizeSale" defaultButton="true" maxWidth="Infinity" maxHeight="Infinity" styleClass="pos-key-subtotal" GridPane.columnIndex="3" GridPane.rowIndex="3"/>
-            </GridPane>
-
-            <!-- Tarjeta resumen TOTAL | PAGO | CAMBIO -->
-            <GridPane hgap="6" styleClass="pos-summary-card">
-                <columnConstraints>
-                    <ColumnConstraints percentWidth="33.33" hgrow="ALWAYS"/>
-                    <ColumnConstraints percentWidth="33.33" hgrow="ALWAYS"/>
-                    <ColumnConstraints percentWidth="33.34" hgrow="ALWAYS"/>
-                </columnConstraints>
-                <VBox alignment="CENTER" spacing="3" GridPane.columnIndex="0">
-                    <Label text="TOTAL" styleClass="pos-summary-caption"/>
-                    <Label fx:id="totalLabel" text="\$0.00" styleClass="pos-summary-total"/>
-                </VBox>
-                <VBox alignment="CENTER" spacing="3" GridPane.columnIndex="1">
-                    <Label text="PAGO" styleClass="pos-summary-caption"/>
-                    <Label fx:id="paidLabel" text="\$0.00" styleClass="pos-summary-paid"/>
-                </VBox>
-                <VBox alignment="CENTER" spacing="3" GridPane.columnIndex="2">
-                    <Label text="CAMBIO" styleClass="pos-summary-caption"/>
-                    <Label fx:id="changeLabel" text="\$0.00" styleClass="pos-summary-change"/>
-                </VBox>
-            </GridPane>
-
-            <!-- Pie derecho: Opciones Gerenciales y Cancelar venta -->
-            <HBox spacing="12" alignment="CENTER_LEFT" styleClass="pos-footer-actions">
-                <Button text="⚙  Opciones Gerenciales" onAction="#managementOptions" styleClass="pos-management-pill"/>
-                <Region HBox.hgrow="ALWAYS"/>
-                <Button text="Cancelar venta" onAction="#cancelSale" styleClass="pos-cancel-link"/>
-            </HBox>
+            <ScrollPane fx:id="catalogScroll" fitToWidth="true" VBox.vgrow="ALWAYS" styleClass="pos-catalog-scroll">
+                <FlowPane fx:id="productGrid" hgap="12" vgap="12" styleClass="pos-product-grid"/>
+            </ScrollPane>
         </VBox>
     </HBox>
 </VBox>
