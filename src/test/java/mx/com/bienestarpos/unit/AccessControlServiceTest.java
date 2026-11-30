@@ -37,6 +37,18 @@ class AccessControlServiceTest {
         }
     }
 
+    @Test void managerHasReturnsAllCashHistoryAndPosOverrideAuthority() {
+        CurrentSession.start(new User(3, "encargado", "Encargado", "ENCARGADO"));
+        assertTrue(AccessControlService.canAuthorizePosOverrides());
+        var allowed = java.util.Set.of(Permission.POS, Permission.PRODUCT_READ, Permission.SALES_READ,
+                Permission.RETURNS, Permission.CASH_OPEN, Permission.CASH_MOVEMENT,
+                Permission.CASH_X_READ, Permission.CASH_Z_CLOSE, Permission.CASH_HISTORY_OWN,
+                Permission.CASH_HISTORY_ALL);
+        for (Permission permission : Permission.values()) {
+            assertEquals(allowed.contains(permission), AccessControlService.allows(permission), permission.name());
+        }
+    }
+
     @Test void missingSessionIsDenied() {
         assertFalse(AccessControlService.allows(Permission.POS));
         assertThrows(SecurityException.class, () -> AccessControlService.require(Permission.POS));

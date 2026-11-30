@@ -46,6 +46,7 @@ public class CashOpeningController {
     @FXML private Label denominationDiffLabel;
     @FXML private TextField notesField;
     @FXML private Label errorLabel;
+    @FXML private Button cancelButton;
     @FXML private Button openButton;
 
     private final CashService cashService = new CashService();
@@ -53,6 +54,7 @@ public class CashOpeningController {
     private final List<CashCountLine> denominations = new ArrayList<>();
     private final List<TextField> denominationFields = new ArrayList<>();
     private Runnable onOpened = () -> { };
+    private Runnable onCancel;
     private Timeline clock;
 
     private static final DateTimeFormatter CLOCK_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
@@ -60,6 +62,13 @@ public class CashOpeningController {
 
     public void setOnOpened(Runnable onOpened) {
         this.onOpened = onOpened == null ? () -> { } : onOpened;
+    }
+
+    public void setOnCancel(String label, Runnable onCancel) {
+        this.onCancel = onCancel;
+        if (cancelButton != null && label != null && !label.isBlank()) {
+            cancelButton.setText(label);
+        }
     }
 
     @FXML private void initialize() {
@@ -193,6 +202,10 @@ public class CashOpeningController {
 
     @FXML private void logout() {
         if (clock != null) clock.stop();
+        if (onCancel != null) {
+            onCancel.run();
+            return;
+        }
         CurrentSession.clear();
         NavigationManager.showLogin();
     }

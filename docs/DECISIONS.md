@@ -299,3 +299,9 @@
 - **Estado:** Aceptada para el rediseño operativo tipo tienda de conveniencia.
 - **Decisión:** Separar la apertura inicial obligatoria en `cash-opening.fxml`/`CashOpeningController` (con desglose de billetes desplegable) y mostrarla directamente desde `MainLayoutController` cuando el usuario no tiene turno abierto, redirigiendo al POS al confirmar. Incorporar `Cambio de turno` como flujo explícito que ejecuta arqueo/corte Z y cierra la sesión automáticamente para dar paso al siguiente cajero.
 - **Motivo:** Alinear la experiencia visual con las cuatro pantallas de referencia y garantizar relevos limpios de turno sin compartir sesiones ni omitir el corte Z.
+
+## D-050 — Rol operativo ENCARGADO y acceso opcional al POS para ADMIN
+
+- **Estado:** Aceptada (esquema versión 12).
+- **Decisión:** Incorporar `UserRole.ENCARGADO` con migración segura de `app_user`, otorgándole permisos de POS, devoluciones, retiros, historial completo de cortes y autorización de operaciones restringidas de cajeros (junto con `ADMIN`). Dirigir a `ADMIN` directamente al Dashboard al iniciar sesión y permitirle abrir el POS de forma opcional.
+- **Motivo:** Reflejar la operación real de tienda de conveniencia (cajero, encargado de turno y administrador) evitando obligar al administrador a abrir caja cuando solo realiza tareas administrativas.

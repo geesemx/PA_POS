@@ -12,7 +12,11 @@
   - En `pos.fxml` / `PosController` se eliminó el teclado numérico en pantalla y se integró el catálogo visual en cuadros (`FlowPane` con imagen del producto desde `data/` o placeholder, badge de existencia, código y precio, búsqueda dinámica `F2` y pills de categorías).
   - Control de teclado en el carrito: `↑`/`↓` selecciona artículos, `→` incrementa `+1` la cantidad y `←` disminuye `-1` exigiendo autorización de administrador auditada (`DECREASE_QUANTITY` o `REMOVE_PRODUCT` si llega a cero).
   - Se unificó la hoja de estilos `app.css` a la paleta verde esmeralda/blanco de Bienestar POS para todos los menús, login, tablas, pestañas, tarjetas y reportes.
-- **Verificación**: `mvn clean test` — BUILD SUCCESS, 94 pruebas ejecutadas, 0 fallas/errores; `git diff --check` limpio. QA visual en escritorio JavaFX sigue pendiente por falta de display accesible en este entorno.
+- **Rol `ENCARGADO` y POS opcional para `ADMIN` (2026-11-29)**:
+  - Se agregó `UserRole.ENCARGADO` ("Encargado") y migración idempotente de esquema SQLite a versión 12 (`DatabaseInitializer.migrateAppUserRoles`) ampliando `app_user.role` a `('ADMIN', 'ENCARGADO', 'CAJERO')` sin alterar registros previos (preservando estado inactivo para `active` nulo legado).
+  - `AccessControlService`, `PosAuthorizationService` y `SqliteCashDao` conceden a `ENCARGADO` acceso a POS, devoluciones (`RETURNS`), historial de cortes (`CASH_HISTORY_ALL`), retiros de caja y facultad para autorizar cancelaciones/descuentos/retiros de cajeros.
+  - `MainLayoutController` dirige a `ADMIN` directamente al **Dashboard** al iniciar sesión sin obligar apertura de caja; entrar al POS desde la barra superior es opcional y ofrece `← Volver al Dashboard` si aún no abre turno.
+- **Verificación**: `mvn test` — BUILD SUCCESS, 96 pruebas ejecutadas, 0 fallas/errores; `git diff --check` limpio. QA visual en escritorio JavaFX sigue pendiente por falta de display accesible en este entorno.
 
 ## Cobro con efectivo, tarjeta y pago mixto — 2026-11-29
 

@@ -96,7 +96,7 @@
 
             <!-- Botones de pie -->
             <HBox spacing="12" alignment="CENTER_LEFT" styleClass="pos-opening-footer">
-                <Button text="Cerrar sesión" onAction="#logout" styleClass="pos-modal-cancel"/>
+                <Button fx:id="cancelButton" text="Cerrar sesión" onAction="#logout" styleClass="pos-modal-cancel"/>
                 <Region HBox.hgrow="ALWAYS"/>
                 <Button fx:id="openButton" text="Abrir Caja e Iniciar Turno" onAction="#confirmOpening" defaultButton="true" styleClass="pos-modal-primary"/>
             </HBox>

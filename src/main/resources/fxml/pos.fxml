@@ -79,14 +79,13 @@
                         <Label fx:id="discountLabel" text="−\$0.00" styleClass="pos-offer-text" HBox.hgrow="ALWAYS"/>
                         <Label fx:id="subtotalLabel" text="\$0.00" styleClass="pos-offer-subtotal"/>
                     </HBox>
-                    <Label text="↑↓ Seleccionar · → +1 · ← −1 (Admin) · Supr Quitar (Admin)" styleClass="pos-cart-key-hint"/>
-                    <HBox spacing="6" alignment="CENTER_LEFT">
-                        <Button text="Cantidad" onAction="#editSelectedQuantity" styleClass="pos-line-action-button"/>
-                        <Button text="Descuento · Admin" onAction="#applyDiscount" styleClass="pos-line-action-button"/>
-                        <Button text="Quitar · Admin" onAction="#removeSelected" styleClass="pos-line-danger-button"/>
-                        <Region HBox.hgrow="ALWAYS"/>
-                        <Label fx:id="scanFeedback" text="" styleClass="pos-scan-feedback" maxWidth="160"/>
+                    <Label text="↑↓ Seleccionar · → +1 · ← −1 (Sup.) · Supr Quitar (Sup.)" styleClass="pos-cart-key-hint"/>
+                    <HBox spacing="8" alignment="CENTER_LEFT">
+                        <Button text="Cantidad" onAction="#editSelectedQuantity" minWidth="76" styleClass="pos-line-action-button"/>
+                        <Button text="Descuento · Sup." onAction="#applyDiscount" minWidth="120" styleClass="pos-line-action-button"/>
+                        <Button text="Quitar · Sup." onAction="#removeSelected" minWidth="98" styleClass="pos-line-danger-button"/>
                     </HBox>
+                    <Label fx:id="scanFeedback" text="" styleClass="pos-scan-feedback" wrapText="true"/>
                 </VBox>
             </VBox>
 
@@ -122,8 +121,9 @@
                 <Label fx:id="catalogCountLabel" text="0 productos" styleClass="pos-count-pill"/>
             </HBox>
 
-            <ScrollPane fitToHeight="true" hbarPolicy="AS_NEEDED" vbarPolicy="NEVER" styleClass="pos-category-scroll">
-                <HBox fx:id="categoryPillsBox" spacing="8" alignment="CENTER_LEFT"/>
+            <ScrollPane fitToHeight="false" minHeight="56" prefHeight="58" maxHeight="60"
+                        hbarPolicy="AS_NEEDED" vbarPolicy="NEVER" styleClass="pos-category-scroll">
+                <HBox fx:id="categoryPillsBox" spacing="8" alignment="CENTER_LEFT" styleClass="pos-category-pills-row"/>
             </ScrollPane>
 
             <ScrollPane fx:id="catalogScroll" fitToWidth="true" VBox.vgrow="ALWAYS" styleClass="pos-catalog-scroll">

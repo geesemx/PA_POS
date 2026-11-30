@@ -60,26 +60,46 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 public class PosController {
-    @FXML private VBox posRoot;
-    @FXML private TextField barcodeField;
-    @FXML private ListView<SaleCartLine> cartList;
-    @FXML private Label scanFeedback;
-    @FXML private Label lineCountLabel;
-    @FXML private HBox discountBanner;
-    @FXML private Label subtotalLabel;
-    @FXML private Label discountLabel;
-    @FXML private Label totalLabel;
-    @FXML private Label cashierLabel;
-    @FXML private Label cashStatusLabel;
-    @FXML private Label clockLabel;
-    @FXML private Label dateLabel;
-    @FXML private Label cashOpenLabel;
-    @FXML private Button finalizeButton;
-    @FXML private TextField catalogSearchField;
-    @FXML private Label catalogCountLabel;
-    @FXML private HBox categoryPillsBox;
-    @FXML private ScrollPane catalogScroll;
-    @FXML private FlowPane productGrid;
+    @FXML
+    private VBox posRoot;
+    @FXML
+    private TextField barcodeField;
+    @FXML
+    private ListView<SaleCartLine> cartList;
+    @FXML
+    private Label scanFeedback;
+    @FXML
+    private Label lineCountLabel;
+    @FXML
+    private HBox discountBanner;
+    @FXML
+    private Label subtotalLabel;
+    @FXML
+    private Label discountLabel;
+    @FXML
+    private Label totalLabel;
+    @FXML
+    private Label cashierLabel;
+    @FXML
+    private Label cashStatusLabel;
+    @FXML
+    private Label clockLabel;
+    @FXML
+    private Label dateLabel;
+    @FXML
+    private Label cashOpenLabel;
+    @FXML
+    private Button finalizeButton;
+    @FXML
+    private TextField catalogSearchField;
+    @FXML
+    private Label catalogCountLabel;
+    @FXML
+    private HBox categoryPillsBox;
+    @FXML
+    private ScrollPane catalogScroll;
+    @FXML
+    private FlowPane productGrid;
 
     private final ProductService productService = new ProductService(new SqliteProductDao());
     private final SaleService saleService = new SaleService(new SqliteProductDao(), new SqliteSaleDao());
@@ -90,31 +110,37 @@ public class PosController {
     private final ShoppingCart cart = new ShoppingCart();
     private final ToggleGroup categoryGroup = new ToggleGroup();
     private final Map<String, Image> imageCache = new HashMap<>();
-    private final Path dataRoot = Path.of(System.getProperty("bienestarpos.data.dir", "data")).toAbsolutePath().normalize();
+    private final Path dataRoot = Path.of(System.getProperty("bienestarpos.data.dir", "data")).toAbsolutePath()
+            .normalize();
     private List<Product> visibleProducts = List.of();
     private Image placeholderImage;
     private String idempotencyKey = SaleService.newIdempotencyKey();
     private boolean finalizing;
     private boolean cashTurnOpen;
     private Timeline clock;
-    private Consumer<String> navigator = target -> { };
+    private Consumer<String> navigator = target -> {
+    };
 
     private static final DateTimeFormatter CLOCK_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     public void setNavigator(Consumer<String> navigator) {
-        this.navigator = navigator == null ? target -> { } : navigator;
+        this.navigator = navigator == null ? target -> {
+        } : navigator;
     }
 
-    @FXML private void initialize() {
+    @FXML
+    private void initialize() {
         configureCartList();
         configureCatalog();
         refreshCashStatus();
-        clock = new Timeline(new KeyFrame(Duration.ZERO, e -> updateClock()), new KeyFrame(Duration.seconds(1), e -> updateClock()));
+        clock = new Timeline(new KeyFrame(Duration.ZERO, e -> updateClock()),
+                new KeyFrame(Duration.seconds(1), e -> updateClock()));
         clock.setCycleCount(Timeline.INDEFINITE);
         clock.play();
         posRoot.sceneProperty().addListener((obs, oldScene, newScene) -> {
-            if (newScene == null && clock != null) clock.stop();
+            if (newScene == null && clock != null)
+                clock.stop();
         });
         posRoot.addEventFilter(KeyEvent.KEY_PRESSED, this::handleShortcut);
         Platform.runLater(() -> barcodeField.requestFocus());
@@ -123,7 +149,8 @@ public class PosController {
 
     private void configureCartList() {
         cartList.setCellFactory(list -> new ListCell<>() {
-            @Override protected void updateItem(SaleCartLine item, boolean empty) {
+            @Override
+            protected void updateItem(SaleCartLine item, boolean empty) {
                 super.updateItem(item, empty);
                 if (empty || item == null) {
                     setGraphic(null);
@@ -157,7 +184,8 @@ public class PosController {
         cartList.setOnMouseClicked(event -> {
             if (event.getClickCount() == 2) {
                 SaleCartLine selected = cartList.getSelectionModel().getSelectedItem();
-                if (selected != null) editQuantity(selected);
+                if (selected != null)
+                    editQuantity(selected);
             }
         });
     }
@@ -173,7 +201,10 @@ public class PosController {
             categoryPillsBox.getChildren().add(createCategoryPill(cat.name(), cat.id(), categoryGroup));
         }
         categoryGroup.selectedToggleProperty().addListener((o, oldToggle, newToggle) -> {
-            if (newToggle == null && oldToggle != null) { oldToggle.setSelected(true); return; }
+            if (newToggle == null && oldToggle != null) {
+                oldToggle.setSelected(true);
+                return;
+            }
             loadCatalogCards();
         });
         catalogSearchField.textProperty().addListener((o, a, b) -> loadCatalogCards());
@@ -186,7 +217,8 @@ public class PosController {
             Long categoryId = selected == null ? null : (Long) selected.getUserData();
             visibleProducts = productService.search(catalogSearchField.getText(), categoryId, "name", true);
             productGrid.getChildren().clear();
-            catalogCountLabel.setText(visibleProducts.size() + (visibleProducts.size() == 1 ? " producto" : " productos"));
+            catalogCountLabel
+                    .setText(visibleProducts.size() + (visibleProducts.size() == 1 ? " producto" : " productos"));
             if (visibleProducts.isEmpty()) {
                 Label empty = new Label("No se encontraron productos con ese filtro.");
                 empty.getStyleClass().add("empty-state-description");
@@ -219,9 +251,12 @@ public class PosController {
         Label stockBadge = new Label(quantity(product.stock()) + " "
                 + (product.unit().isBlank() ? "pzas" : product.unit().toLowerCase(Locale.ROOT)));
         stockBadge.getStyleClass().add("pos-stock-pill");
-        if (outOfStock) stockBadge.getStyleClass().add("pos-stock-pill-out");
-        else if (product.stock().compareTo(product.minimumStock()) <= 0) stockBadge.getStyleClass().add("pos-stock-pill-low");
-        else stockBadge.getStyleClass().add("pos-stock-pill-ok");
+        if (outOfStock)
+            stockBadge.getStyleClass().add("pos-stock-pill-out");
+        else if (product.stock().compareTo(product.minimumStock()) <= 0)
+            stockBadge.getStyleClass().add("pos-stock-pill-low");
+        else
+            stockBadge.getStyleClass().add("pos-stock-pill-ok");
         StackPane.setAlignment(stockBadge, Pos.TOP_RIGHT);
         imageWrap.getChildren().add(stockBadge);
 
@@ -231,7 +266,8 @@ public class PosController {
         name.setMaxHeight(36);
 
         Label code = new Label(product.barcode() != null && !product.barcode().isBlank()
-                ? product.barcode() : product.internalCode());
+                ? product.barcode()
+                : product.internalCode());
         code.getStyleClass().add("pos-grid-card-code");
 
         Label price = new Label(money(product.salePrice()));
@@ -259,7 +295,8 @@ public class PosController {
     private Image loadProductImage(String relativePath) {
         if (relativePath != null && !relativePath.isBlank()) {
             Image cached = imageCache.get(relativePath);
-            if (cached != null) return cached;
+            if (cached != null)
+                return cached;
             try {
                 Path candidate = dataRoot.resolve(relativePath).normalize();
                 if (candidate.startsWith(dataRoot) && Files.isRegularFile(candidate)) {
@@ -280,12 +317,14 @@ public class PosController {
         return placeholderImage;
     }
 
-    @FXML private void clearCatalogSearch() {
+    @FXML
+    private void clearCatalogSearch() {
         catalogSearchField.clear();
         catalogSearchField.requestFocus();
     }
 
-    @FXML private void addFirstCatalogMatch() {
+    @FXML
+    private void addFirstCatalogMatch() {
         visibleProducts.stream()
                 .filter(p -> p.stock().signum() > 0)
                 .findFirst()
@@ -314,9 +353,11 @@ public class PosController {
         cashierLabel.setText(userName + " · " + session.terminalCode());
         try {
             var snapshot = cashService.snapshot().orElseThrow();
-            cashStatusLabel.setText("Apertura " + session.openedAt().format(CLOCK_FORMAT) + " · Esperado " + money(snapshot.expectedCash()));
+            cashStatusLabel.setText("Apertura " + session.openedAt().format(CLOCK_FORMAT) + " · Esperado "
+                    + money(snapshot.expectedCash()));
         } catch (RuntimeException failure) {
-            cashStatusLabel.setText("Turno " + session.folio() + " · Apertura " + session.openedAt().format(CLOCK_FORMAT));
+            cashStatusLabel
+                    .setText("Turno " + session.folio() + " · Apertura " + session.openedAt().format(CLOCK_FORMAT));
         }
         cashStatusLabel.setTooltip(new Tooltip("Turno: " + session.folio() + " · Caja: " + session.terminalCode()));
     }
@@ -329,7 +370,8 @@ public class PosController {
 
     // --- Opciones Gerenciales y flujo OXXO ---
 
-    @FXML private void managementOptions() {
+    @FXML
+    private void managementOptions() {
         Dialog<Runnable> dialog = new Dialog<>();
         dialog.initOwner(ownerWindow());
         dialog.setTitle("Opciones Gerenciales");
@@ -342,7 +384,10 @@ public class PosController {
         }
         dialog.setResultConverter(btn -> null);
 
-        Runnable dismiss = () -> { dialog.setResult(null); dialog.close(); };
+        Runnable dismiss = () -> {
+            dialog.setResult(null);
+            dialog.close();
+        };
         VBox header = modalHeader("⚙", "Opciones Gerenciales", "Menú", dismiss);
         Label subtitle = new Label(cashTurnOpen
                 ? "Operaciones de caja, cortes de turno y navegación a módulos del sistema"
@@ -366,24 +411,44 @@ public class PosController {
         };
 
         int row = 0;
-        grid.add(actionTile("↓  Entrada de efectivo", "F6 · Registrar ingreso", () -> choose.accept(() -> cashMovementDialog(false)), false), 0, row);
-        grid.add(actionTile("↑  Retiro de efectivo", "F7 · Requiere Admin", () -> choose.accept(() -> cashMovementDialog(true)), false), 1, row++);
-        grid.add(actionTile("▤  Corte X (Parcial)", "F8 · Consulta sin cerrar turno", () -> choose.accept(this::cutXFromPos), false), 0, row);
-        grid.add(actionTile("✓  Arqueo y Corte Z", "F9 · Cierre definitivo de caja", () -> choose.accept(() -> cutZFromPos(false)), false), 1, row++);
-        grid.add(actionTile("⇄  Cambio de turno", "Corte Z y cerrar sesión", () -> choose.accept(() -> cutZFromPos(true)), true), 0, row);
-        grid.add(actionTile("☰  Movimientos del turno", "Ver historial de caja actual", () -> choose.accept(this::showCashMovements), false), 1, row++);
-        grid.add(actionTile("💵  Control de caja", "Panel de turnos y cortes X/Z", () -> choose.accept(() -> navigateTo("cash")), false), 0, row);
-        grid.add(actionTile("◫  Productos", "Catálogo y precios", () -> choose.accept(() -> navigateTo("products")), false), 1, row++);
-        grid.add(actionTile("↗  Historial de ventas", "Consultar y reimprimir tickets", () -> choose.accept(() -> navigateTo("sales")), false), 0, row);
+        grid.add(actionTile("↓  Entrada de efectivo", "F6 · Registrar ingreso",
+                () -> choose.accept(() -> cashMovementDialog(false)), false), 0, row);
+        grid.add(actionTile("↑  Retiro de efectivo", "F7 · Encargado / Admin",
+                () -> choose.accept(() -> cashMovementDialog(true)), false), 1, row++);
+        grid.add(actionTile("▤  Corte X (Parcial)", "F8 · Consulta sin cerrar turno",
+                () -> choose.accept(this::cutXFromPos), false), 0, row);
+        grid.add(actionTile("✓  Arqueo y Corte Z", "F9 · Cierre definitivo de caja",
+                () -> choose.accept(() -> cutZFromPos(false)), false), 1, row++);
+        grid.add(actionTile("⇄  Cambio de turno", "Corte Z y cerrar sesión",
+                () -> choose.accept(() -> cutZFromPos(true)), true), 0, row);
+        grid.add(actionTile("☰  Movimientos del turno", "Ver historial de caja actual",
+                () -> choose.accept(this::showCashMovements), false), 1, row++);
+        grid.add(actionTile("💵  Control de caja", "Panel de turnos y cortes X/Z",
+                () -> choose.accept(() -> navigateTo("cash")), false), 0, row);
+        grid.add(actionTile("◫  Productos", "Catálogo y precios", () -> choose.accept(() -> navigateTo("products")),
+                false), 1, row++);
+        grid.add(actionTile("↗  Historial de ventas", "Consultar y reimprimir tickets",
+                () -> choose.accept(() -> navigateTo("sales")), false), 0, row);
 
         if (AccessControlService.allows(Permission.DASHBOARD)) {
-            grid.add(actionTile("▦  Dashboard", "Métricas y alertas del día", () -> choose.accept(() -> navigateTo("dashboard")), false), 1, row++);
-            grid.add(actionTile("▥  Inventario", "Existencias y movimientos", () -> choose.accept(() -> navigateTo("inventory")), false), 0, row);
-            grid.add(actionTile("↩  Devoluciones", "Gestionar devoluciones", () -> choose.accept(() -> navigateTo("returns")), false), 1, row++);
-            grid.add(actionTile("▧  Reportes y Análisis", "PDF, CSV y reabastecimiento", () -> choose.accept(() -> navigateTo("reports")), false), 0, row);
-            grid.add(actionTile("⚙  Usuarios y Config.", "Cuentas, roles y respaldos", () -> choose.accept(() -> navigateTo("users")), false), 1, row++);
+            grid.add(actionTile("▦  Dashboard", "Métricas y alertas del día",
+                    () -> choose.accept(() -> navigateTo("dashboard")), false), 1, row++);
+            grid.add(actionTile("▥  Inventario", "Existencias y movimientos",
+                    () -> choose.accept(() -> navigateTo("inventory")), false), 0, row);
+            grid.add(actionTile("↩  Devoluciones", "Gestionar devoluciones",
+                    () -> choose.accept(() -> navigateTo("returns")), false), 1, row++);
+            grid.add(actionTile("▧  Reportes y Análisis", "PDF, CSV y reabastecimiento",
+                    () -> choose.accept(() -> navigateTo("reports")), false), 0, row);
+            grid.add(actionTile("⚙  Usuarios y Config.", "Cuentas, roles y respaldos",
+                    () -> choose.accept(() -> navigateTo("users")), false), 1, row++);
+        } else if (AccessControlService.allows(Permission.RETURNS)) {
+            grid.add(actionTile("↩  Devoluciones", "Gestionar devoluciones",
+                    () -> choose.accept(() -> navigateTo("returns")), false), 1, row++);
+            grid.add(actionTile("↪  Cerrar sesión", "Requiere cerrar turno antes",
+                    () -> choose.accept(this::logoutFromPos), false), 0, row++);
         } else {
-            grid.add(actionTile("↪  Cerrar sesión", "Requiere cerrar turno antes", () -> choose.accept(this::logoutFromPos), false), 1, row++);
+            grid.add(actionTile("↪  Cerrar sesión", "Requiere cerrar turno antes",
+                    () -> choose.accept(this::logoutFromPos), false), 1, row++);
         }
 
         ScrollPane scroll = new ScrollPane(grid);
@@ -409,7 +474,8 @@ public class PosController {
 
     private void logoutFromPos() {
         if (cashTurnOpen) {
-            showError("Tienes un turno abierto. Usa “Cambio de turno” para realizar el Corte Z antes de cerrar sesión.");
+            showError(
+                    "Tienes un turno abierto. Usa “Cambio de turno” para realizar el Corte Z antes de cerrar sesión.");
             return;
         }
         CurrentSession.clear();
@@ -433,9 +499,11 @@ public class PosController {
 
     // --- Escaneo y edición de carrito (con soporte de flechas → y ←) ---
 
-    @FXML private void scanBarcode() {
+    @FXML
+    private void scanBarcode() {
         String scanned = barcodeField.getText().trim();
-        if (scanned.isEmpty()) return;
+        if (scanned.isEmpty())
+            return;
         try {
             Optional<Product> match = productService.search(scanned, null, "name", true).stream()
                     .filter(product -> (product.barcode() != null && product.barcode().equalsIgnoreCase(scanned))
@@ -480,13 +548,15 @@ public class PosController {
     }
 
     private void stepSelectedQuantity(int delta) {
-        if (cart.isEmpty()) return;
+        if (cart.isEmpty())
+            return;
         SaleCartLine selected = cartList.getSelectionModel().getSelectedItem();
         if (selected == null) {
             cartList.getSelectionModel().selectFirst();
             selected = cartList.getSelectionModel().getSelectedItem();
         }
-        if (selected == null) return;
+        if (selected == null)
+            return;
         long productId = selected.product().id();
         BigDecimal next = selected.quantity().add(BigDecimal.valueOf(delta));
         if (delta > 0) {
@@ -500,16 +570,21 @@ public class PosController {
             }
         } else {
             if (next.signum() <= 0) {
-                String details = "Producto=" + selected.product().name() + "; código=" + selected.product().internalCode()
+                String details = "Producto=" + selected.product().name() + "; código="
+                        + selected.product().internalCode()
                         + "; cantidad_anterior=" + selected.quantity().toPlainString() + "; cantidad_nueva=0";
-                if (requestAuthorization("REMOVE_PRODUCT", productId, details).isEmpty()) return;
+                if (requestAuthorization("REMOVE_PRODUCT", productId, details).isEmpty())
+                    return;
                 cart.remove(productId);
                 refreshCart();
                 scanFeedback.setText("Eliminado: " + selected.product().name());
             } else {
-                String details = "Producto=" + selected.product().name() + "; código=" + selected.product().internalCode()
-                        + "; cantidad_anterior=" + selected.quantity().toPlainString() + "; cantidad_nueva=" + next.toPlainString();
-                if (requestAuthorization("DECREASE_QUANTITY", productId, details).isEmpty()) return;
+                String details = "Producto=" + selected.product().name() + "; código="
+                        + selected.product().internalCode()
+                        + "; cantidad_anterior=" + selected.quantity().toPlainString() + "; cantidad_nueva="
+                        + next.toPlainString();
+                if (requestAuthorization("DECREASE_QUANTITY", productId, details).isEmpty())
+                    return;
                 cart.setQuantity(productId, next);
                 refreshCart();
                 selectCartProduct(productId);
@@ -518,9 +593,13 @@ public class PosController {
         }
     }
 
-    @FXML private void editSelectedQuantity() {
+    @FXML
+    private void editSelectedQuantity() {
         SaleCartLine selected = cartList.getSelectionModel().getSelectedItem();
-        if (selected == null) { scanFeedback.setText("Selecciona un artículo del carrito."); return; }
+        if (selected == null) {
+            scanFeedback.setText("Selecciona un artículo del carrito.");
+            return;
+        }
         editQuantity(selected);
     }
 
@@ -534,12 +613,15 @@ public class PosController {
             try {
                 BigDecimal next = new BigDecimal(value.trim().replace(',', '.'));
                 if (next.signum() <= 0 || next.scale() > 4 || next.precision() > 14) {
-                    throw new IllegalArgumentException("La cantidad debe ser mayor que cero y usar hasta cuatro decimales.");
+                    throw new IllegalArgumentException(
+                            "La cantidad debe ser mayor que cero y usar hasta cuatro decimales.");
                 }
                 if (next.compareTo(line.quantity()) < 0) {
                     String details = "Producto=" + line.product().name() + "; código=" + line.product().internalCode()
-                            + "; cantidad_anterior=" + line.quantity().toPlainString() + "; cantidad_nueva=" + next.toPlainString();
-                    if (requestAuthorization("DECREASE_QUANTITY", line.product().id(), details).isEmpty()) return;
+                            + "; cantidad_anterior=" + line.quantity().toPlainString() + "; cantidad_nueva="
+                            + next.toPlainString();
+                    if (requestAuthorization("DECREASE_QUANTITY", line.product().id(), details).isEmpty())
+                        return;
                 }
                 cart.setQuantity(line.product().id(), next);
                 refreshCart();
@@ -551,9 +633,13 @@ public class PosController {
         });
     }
 
-    @FXML private void applyDiscount() {
+    @FXML
+    private void applyDiscount() {
         SaleCartLine selected = cartList.getSelectionModel().getSelectedItem();
-        if (selected == null) { scanFeedback.setText("Selecciona un artículo para aplicar descuento."); return; }
+        if (selected == null) {
+            scanFeedback.setText("Selecciona un artículo para aplicar descuento.");
+            return;
+        }
         TextInputDialog dialog = new TextInputDialog(selected.discountPercent().stripTrailingZeros().toPlainString());
         dialog.initOwner(ownerWindow());
         dialog.setTitle("Descuento de línea");
@@ -563,12 +649,15 @@ public class PosController {
             try {
                 BigDecimal next = new BigDecimal(value.trim().replace(',', '.'));
                 if (next.signum() < 0 || next.compareTo(BigDecimal.valueOf(100)) > 0 || next.scale() > 2) {
-                    throw new IllegalArgumentException("El descuento debe estar entre 0 y 100% con hasta dos decimales.");
+                    throw new IllegalArgumentException(
+                            "El descuento debe estar entre 0 y 100% con hasta dos decimales.");
                 }
                 if (next.compareTo(selected.discountPercent()) > 0) {
                     String details = "Producto=" + selected.product().name()
-                            + "; descuento_anterior=" + selected.discountPercent().toPlainString() + "%; descuento_nuevo=" + next.toPlainString() + "%";
-                    if (requestAuthorization("APPLY_DISCOUNT", selected.product().id(), details).isEmpty()) return;
+                            + "; descuento_anterior=" + selected.discountPercent().toPlainString()
+                            + "%; descuento_nuevo=" + next.toPlainString() + "%";
+                    if (requestAuthorization("APPLY_DISCOUNT", selected.product().id(), details).isEmpty())
+                        return;
                 }
                 cart.setDiscountPercent(selected.product().id(), next);
                 refreshCart();
@@ -579,17 +668,23 @@ public class PosController {
         });
     }
 
-    @FXML private void removeSelected() {
+    @FXML
+    private void removeSelected() {
         SaleCartLine selected = cartList.getSelectionModel().getSelectedItem();
-        if (selected == null) { scanFeedback.setText("Selecciona un artículo para quitarlo."); return; }
+        if (selected == null) {
+            scanFeedback.setText("Selecciona un artículo para quitarlo.");
+            return;
+        }
         String details = "Producto=" + selected.product().name() + "; código=" + selected.product().internalCode()
                 + "; cantidad_anterior=" + selected.quantity().toPlainString() + "; cantidad_nueva=0";
-        if (requestAuthorization("REMOVE_PRODUCT", selected.product().id(), details).isEmpty()) return;
+        if (requestAuthorization("REMOVE_PRODUCT", selected.product().id(), details).isEmpty())
+            return;
         cart.remove(selected.product().id());
         refreshCart();
     }
 
-    @FXML private void cancelSale() {
+    @FXML
+    private void cancelSale() {
         if (cart.isEmpty()) {
             barcodeField.clear();
             scanFeedback.setText("Venta cancelada.");
@@ -598,12 +693,13 @@ public class PosController {
         }
         boolean accepted = !settingsService.salesPreferences().confirmBeforeCancel()
                 || confirmAction("Se quitarán todos los artículos del carrito. No se registrará ninguna venta.",
-                "Cancelar venta", "¿Cancelar la operación actual?");
+                        "Cancelar venta", "¿Cancelar la operación actual?");
         if (accepted) {
             String details = "carrito=" + cart.lines().stream()
                     .map(line -> line.product().internalCode() + "×" + line.quantity().toPlainString())
                     .collect(Collectors.joining(",")) + "; total=" + cart.total().toPlainString();
-            if (requestAuthorization("CANCEL_SALE", null, details).isEmpty()) return;
+            if (requestAuthorization("CANCEL_SALE", null, details).isEmpty())
+                return;
             cart.clear();
             idempotencyKey = SaleService.newIdempotencyKey();
             refreshCart();
@@ -613,11 +709,14 @@ public class PosController {
         }
     }
 
-    // --- Autorización de Supervisor / Administrador ---
+    // --- Autorización de Encargado / Administrador ---
 
     private Optional<User> requestAuthorization(String action, Long productId, String operationDetails) {
+        if (AccessControlService.canAuthorizePosOverrides()) {
+            return CurrentSession.user();
+        }
         TextField username = new TextField();
-        username.setPromptText("Usuario administrador");
+        username.setPromptText("Usuario encargado o administrador");
         username.getStyleClass().add("pos-auth-input");
         PasswordField password = new PasswordField();
         password.setPromptText("Contraseña");
@@ -630,11 +729,18 @@ public class PosController {
 
         Dialog<User> dialog = new Dialog<>();
         dialog.initOwner(ownerWindow());
-        dialog.setTitle("Autorización de Supervisor / Admin");
+        dialog.setTitle("Autorización de Encargado / Admin");
         applyDialogStyles(dialog);
 
-        VBox header = modalHeader("🔒", "Autorización Requerida", "ADMIN", () -> { dialog.setResult(null); dialog.close(); });
-        Label info = new Label("Esta operación requiere credenciales de una cuenta ADMIN activa y queda auditada en el turno.");
+        User[] approved = new User[1];
+        dialog.setResultConverter(btn -> approved[0]);
+
+        VBox header = modalHeader("🔒", "Autorización Requerida", "ENCARGADO / ADMIN", () -> {
+            approved[0] = null;
+            dialog.setResult(null);
+            dialog.close();
+        });
+        Label info = new Label("Esta operación requiere credenciales de una cuenta ENCARGADO o ADMIN activa y queda auditada en el turno.");
         info.setWrapText(true);
         info.getStyleClass().add("pos-modal-subtitle");
 
@@ -667,6 +773,7 @@ public class PosController {
             try {
                 var authorizer = authorizationService.authorize(username.getText(), secret, action, productId,
                         operationDetails + "; motivo=" + reason.getText().trim());
+                approved[0] = authorizer;
                 dialog.setResult(authorizer);
                 dialog.close();
             } catch (RuntimeException failure) {
@@ -675,23 +782,36 @@ public class PosController {
             }
         });
         Platform.runLater(username::requestFocus);
-        return dialog.showAndWait();
+        dialog.showAndWait();
+        return Optional.ofNullable(approved[0]);
     }
 
     // --- Cobrar Venta (F12) ---
 
-    @FXML private void finalizeSale() {
-        if (finalizing) return;
-        if (cart.isEmpty()) { showError("Agrega productos antes de cobrar la venta."); return; }
-        if (CurrentSession.user().isEmpty()) { showError("Inicia sesión antes de cobrar."); return; }
+    @FXML
+    private void finalizeSale() {
+        if (finalizing)
+            return;
+        if (cart.isEmpty()) {
+            showError("Agrega productos antes de cobrar la venta.");
+            return;
+        }
+        if (CurrentSession.user().isEmpty()) {
+            showError("Inicia sesión antes de cobrar.");
+            return;
+        }
         try {
             if (cashService.currentForCurrentUser().isEmpty()) {
                 showError("Abre tu turno de caja antes de realizar ventas.");
                 return;
             }
-        } catch (RuntimeException unavailable) { showError(unavailable.getMessage()); return; }
+        } catch (RuntimeException unavailable) {
+            showError(unavailable.getMessage());
+            return;
+        }
         if (settingsService.salesPreferences().confirmBeforeSale()
-                && !confirmAction("Total de la venta: " + money(cart.total()), "Confirmar venta", "¿Continuar al cobro?")) {
+                && !confirmAction("Total de la venta: " + money(cart.total()), "Confirmar venta",
+                        "¿Continuar al cobro?")) {
             return;
         }
         finalizing = true;
@@ -705,13 +825,17 @@ public class PosController {
         }
     }
 
-    private record CheckoutOutcome(SaleReceipt receipt, boolean autoPrint) { }
+    private record CheckoutOutcome(SaleReceipt receipt, boolean autoPrint) {
+    }
 
     private Optional<CheckoutOutcome> collectPaymentDialog() {
         Dialog<CheckoutOutcome> dialog = new Dialog<>();
         dialog.initOwner(ownerWindow());
         dialog.setTitle("Cobrar Venta · F12");
         applyDialogStyles(dialog);
+
+        CheckoutOutcome[] completed = new CheckoutOutcome[1];
+        dialog.setResultConverter(btn -> completed[0]);
 
         ButtonType chargeType = new ButtonType("Confirmar Cobro", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, chargeType);
@@ -721,7 +845,11 @@ public class PosController {
         Button chargeBtn = (Button) dialog.getDialogPane().lookupButton(chargeType);
         chargeBtn.getStyleClass().add("pos-modal-primary");
 
-        VBox header = modalHeader("👛", "Cobrar Venta", "F12", () -> { dialog.setResult(null); dialog.close(); });
+        VBox header = modalHeader("👛", "Cobrar Venta", "F12", () -> {
+            completed[0] = null;
+            dialog.setResult(null);
+            dialog.close();
+        });
 
         HBox subRow = summaryRow("Subtotal", money(cart.subtotal()), "pos-pay-row-value");
         HBox discRow = summaryRow("Descuento oferta", "−" + money(cart.discountTotal()), "pos-pay-row-discount");
@@ -805,7 +933,8 @@ public class PosController {
         error.getStyleClass().add("error-text");
         error.setWrapText(true);
 
-        VBox rightCol = new VBox(10, cashLbl, cashInputBox, quickRow, cardLbl, cardField, refLbl, referenceField, changeBox, error);
+        VBox rightCol = new VBox(10, cashLbl, cashInputBox, quickRow, cardLbl, cardField, refLbl, referenceField,
+                changeBox, error);
         rightCol.setPrefWidth(320);
         HBox.setHgrow(rightCol, Priority.ALWAYS);
 
@@ -866,18 +995,24 @@ public class PosController {
             boolean showCash = cashMethod.isSelected() || mixedMethod.isSelected();
             boolean showCard = cardMethod.isSelected() || mixedMethod.isSelected();
             boolean showQuickCash = cashMethod.isSelected();
-            cashLbl.setVisible(showCash); cashLbl.setManaged(showCash);
-            cashInputBox.setVisible(showCash); cashInputBox.setManaged(showCash);
+            cashLbl.setVisible(showCash);
+            cashLbl.setManaged(showCash);
+            cashInputBox.setVisible(showCash);
+            cashInputBox.setManaged(showCash);
             quickRow.setVisible(showQuickCash || mixedMethod.isSelected());
             quickRow.setManaged(showQuickCash || mixedMethod.isSelected());
             for (int i = 1; i < quickRow.getChildren().size(); i++) {
                 quickRow.getChildren().get(i).setVisible(showQuickCash);
                 quickRow.getChildren().get(i).setManaged(showQuickCash);
             }
-            cardLbl.setVisible(showCard); cardLbl.setManaged(showCard);
-            cardField.setVisible(showCard); cardField.setManaged(showCard);
-            refLbl.setVisible(showCard); refLbl.setManaged(showCard);
-            referenceField.setVisible(showCard); referenceField.setManaged(showCard);
+            cardLbl.setVisible(showCard);
+            cardLbl.setManaged(showCard);
+            cardField.setVisible(showCard);
+            cardField.setManaged(showCard);
+            refLbl.setVisible(showCard);
+            refLbl.setManaged(showCard);
+            referenceField.setVisible(showCard);
+            referenceField.setManaged(showCard);
             if (cardMethod.isSelected() && cardField.getText().isBlank()) {
                 cardField.setText(cart.total().toPlainString());
             }
@@ -885,7 +1020,10 @@ public class PosController {
         };
 
         methodGroup.selectedToggleProperty().addListener((o, oldToggle, newToggle) -> {
-            if (newToggle == null && oldToggle != null) { oldToggle.setSelected(true); return; }
+            if (newToggle == null && oldToggle != null) {
+                oldToggle.setSelected(true);
+                return;
+            }
             updateFields.run();
         });
         cashField.textProperty().addListener((o, a, b) -> updatePreview.run());
@@ -914,26 +1052,31 @@ public class PosController {
                 List<PaymentAllocation> payments;
                 if (cashMethod.isSelected()) {
                     BigDecimal tender = parseCashAmount(cashField.getText());
-                    payments = List.of(new PaymentAllocation(PaymentMethod.CASH, cart.total(), tender, tender.subtract(cart.total()), ""));
+                    payments = List.of(new PaymentAllocation(PaymentMethod.CASH, cart.total(), tender,
+                            tender.subtract(cart.total()), ""));
                 } else if (cardMethod.isSelected()) {
                     BigDecimal card = parseCashAmount(cardField.getText());
-                    payments = List.of(new PaymentAllocation(PaymentMethod.CARD, card, card, BigDecimal.ZERO, referenceField.getText()));
+                    payments = List.of(new PaymentAllocation(PaymentMethod.CARD, card, card, BigDecimal.ZERO,
+                            referenceField.getText()));
                 } else {
                     BigDecimal card = parseCashAmount(cardField.getText());
                     BigDecimal tender = parseCashAmount(cashField.getText());
                     BigDecimal cashDue = cart.total().subtract(card);
                     if (card.compareTo(cart.total()) >= 0 || cashDue.signum() <= 0) {
-                        throw new IllegalArgumentException("El pago mixto requiere importes positivos en efectivo y tarjeta.");
+                        throw new IllegalArgumentException(
+                                "El pago mixto requiere importes positivos en efectivo y tarjeta.");
                     }
                     payments = List.of(
                             new PaymentAllocation(PaymentMethod.CASH, cashDue, tender, tender.subtract(cashDue), ""),
-                            new PaymentAllocation(PaymentMethod.CARD, card, card, BigDecimal.ZERO, referenceField.getText()));
+                            new PaymentAllocation(PaymentMethod.CARD, card, card, BigDecimal.ZERO,
+                                    referenceField.getText()));
                 }
                 List<SaleLineRequest> request = cart.lines().stream()
                         .map(line -> new SaleLineRequest(line.product().id(), line.quantity(), line.discountPercent()))
                         .toList();
                 SaleReceipt result = saleService.checkoutFromSession(request, payments, idempotencyKey);
-                dialog.setResult(new CheckoutOutcome(result, autoPrintCheck.isSelected()));
+                completed[0] = new CheckoutOutcome(result, autoPrintCheck.isSelected());
+                dialog.setResult(completed[0]);
                 dialog.close();
             } catch (NumberFormatException exception) {
                 error.setText("Ingresa importes válidos para el pago.");
@@ -943,7 +1086,8 @@ public class PosController {
         });
 
         Platform.runLater(cashField::requestFocus);
-        return dialog.showAndWait();
+        dialog.showAndWait();
+        return Optional.ofNullable(completed[0]);
     }
 
     private ToggleButton paymentMethodButton(String text, ToggleGroup group) {
@@ -985,21 +1129,26 @@ public class PosController {
     private void tryPrintReceipt(SaleReceipt receipt) {
         try {
             PrinterJob job = PrinterJob.createPrinterJob();
-            if (job == null) return;
+            if (job == null)
+                return;
             var ticket = settingsService.ticketConfiguration();
             Label printable = new Label(ReceiptRenderer.asText(receipt, ticket));
             printable.setStyle("-fx-font-family: Monospaced; -fx-font-size: 9px;");
-            if (job.printPage(printable)) job.endJob();
-            else job.cancelJob();
+            if (job.printPage(printable))
+                job.endJob();
+            else
+                job.cancelJob();
         } catch (RuntimeException ignored) {
-            // Si no hay impresora predeterminada, el usuario conserva la vista previa y exportación HTML.
+            // Si no hay impresora predeterminada, el usuario conserva la vista previa y
+            // exportación HTML.
         }
     }
 
     // --- Operaciones de Caja desde POS ---
 
     private void cashMovementDialog(boolean withdrawal) {
-        if (!requireOpenCashTurn()) return;
+        if (!requireOpenCashTurn())
+            return;
         TextField amount = new TextField();
         amount.setPromptText("0.00");
         amount.getStyleClass().add("pos-auth-input");
@@ -1019,7 +1168,10 @@ public class PosController {
 
         VBox header = modalHeader(withdrawal ? "↑" : "↓",
                 withdrawal ? "Retiro de Efectivo" : "Entrada de Efectivo",
-                withdrawal ? "F7" : "F6", () -> { dialog.setResult(null); dialog.close(); });
+                withdrawal ? "F7" : "F6", () -> {
+                    dialog.setResult(null);
+                    dialog.close();
+                });
         VBox form = new VBox(10, header,
                 fieldLabel("Importe en efectivo ($)"), amount,
                 fieldLabel(withdrawal ? "Motivo del retiro" : "Concepto de la entrada"), concept,
@@ -1027,7 +1179,9 @@ public class PosController {
         form.getStyleClass().add("pos-modal-container");
         form.setPrefWidth(440);
 
-        ButtonType saveType = new ButtonType(withdrawal ? "Continuar a autorización" : "Registrar entrada", ButtonBar.ButtonData.OK_DONE);
+        ButtonType saveType = new ButtonType(withdrawal
+                ? (AccessControlService.canAuthorizePosOverrides() ? "Registrar retiro" : "Continuar a autorización")
+                : "Registrar entrada", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, saveType);
         Button cancelBtn = (Button) dialog.getDialogPane().lookupButton(ButtonType.CANCEL);
         cancelBtn.setText("Cancelar");
@@ -1040,10 +1194,12 @@ public class PosController {
             event.consume();
             try {
                 BigDecimal value = parseCashAmount(amount.getText());
-                if (concept.getText().isBlank()) throw new IllegalArgumentException("El concepto o motivo es obligatorio.");
+                if (concept.getText().isBlank())
+                    throw new IllegalArgumentException("El concepto o motivo es obligatorio.");
                 if (withdrawal) {
                     String details = "importe=" + value.toPlainString() + "; motivo=" + concept.getText().trim();
-                    if (requestAuthorization("CASH_OUT", null, details).isEmpty()) return;
+                    if (requestAuthorization("CASH_OUT", null, details).isEmpty())
+                        return;
                     cashService.cashOut(value, concept.getText(), notes.getText());
                 } else {
                     cashService.cashIn(value, concept.getText(), notes.getText());
@@ -1053,7 +1209,8 @@ public class PosController {
                 refreshCashStatus();
                 scanFeedback.setText(withdrawal ? "Retiro registrado y auditado." : "Entrada de efectivo registrada.");
             } catch (RuntimeException failure) {
-                error.setText(failure.getMessage() == null ? "No se pudo registrar el movimiento." : failure.getMessage());
+                error.setText(
+                        failure.getMessage() == null ? "No se pudo registrar el movimiento." : failure.getMessage());
             }
         });
         Platform.runLater(amount::requestFocus);
@@ -1061,7 +1218,8 @@ public class PosController {
     }
 
     private void cutXFromPos() {
-        if (!requireOpenCashTurn()) return;
+        if (!requireOpenCashTurn())
+            return;
         try {
             var report = cashService.cutX();
             TextArea detail = new TextArea(report.snapshotJson());
@@ -1084,7 +1242,8 @@ public class PosController {
     }
 
     private void cutZFromPos(boolean shiftHandover) {
-        if (!requireOpenCashTurn()) return;
+        if (!requireOpenCashTurn())
+            return;
         if (!cart.isEmpty()) {
             showError("Resuelve o cancela la venta actual antes de cerrar la caja.");
             return;
@@ -1121,7 +1280,8 @@ public class PosController {
             TextField count = new TextField();
             count.setPromptText("0");
             count.setPrefWidth(85);
-            count.setTextFormatter(new TextFormatter<String>(change -> change.getControlNewText().matches("\\d{0,6}") ? change : null));
+            count.setTextFormatter(new TextFormatter<String>(
+                    change -> change.getControlNewText().matches("\\d{0,6}") ? change : null));
             count.textProperty().addListener((o, a, b) -> recalculate.run());
             fields.add(count);
             Label denomLbl = new Label(denomination.label());
@@ -1147,9 +1307,15 @@ public class PosController {
 
         VBox header = modalHeader(shiftHandover ? "⇄" : "✓",
                 shiftHandover ? "Cambio de Turno (Corte Z)" : "Arqueo y Corte Z",
-                "F9", () -> { dialog.setResult(null); dialog.close(); });
-        Label info = new Label("Turno " + state.session().folio() + " · Efectivo esperado: " + money(state.expectedCash())
-                + (shiftHandover ? "\nAl confirmar el cierre Z se cerrará tu sesión para que el siguiente cajero inicie turno." : ""));
+                "F9", () -> {
+                    dialog.setResult(null);
+                    dialog.close();
+                });
+        Label info = new Label("Turno " + state.session().folio() + " · Efectivo esperado: "
+                + money(state.expectedCash())
+                + (shiftHandover
+                        ? "\nAl confirmar el cierre Z se cerrará tu sesión para que el siguiente cajero inicie turno."
+                        : ""));
         info.setWrapText(true);
         info.getStyleClass().add("pos-modal-subtitle");
 
@@ -1157,7 +1323,8 @@ public class PosController {
         content.getStyleClass().add("pos-modal-container");
         content.setPrefWidth(520);
 
-        ButtonType closeType = new ButtonType(shiftHandover ? "Cerrar turno y salir" : "Confirmar Corte Z", ButtonBar.ButtonData.OK_DONE);
+        ButtonType closeType = new ButtonType(shiftHandover ? "Cerrar turno y salir" : "Confirmar Corte Z",
+                ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, closeType);
         Button cancelBtn = (Button) dialog.getDialogPane().lookupButton(ButtonType.CANCEL);
         cancelBtn.setText("Cancelar");
@@ -1192,7 +1359,8 @@ public class PosController {
                         ButtonType.CANCEL, ButtonType.OK);
                 confirm.initOwner(ownerWindow());
                 confirm.setTitle("Confirmar corte Z");
-                if (confirm.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
+                if (confirm.showAndWait().filter(ButtonType.OK::equals).isEmpty())
+                    return;
 
                 var report = cashService.closeZ(counts, notes.getText());
                 cashTurnOpen = false;
@@ -1311,7 +1479,8 @@ public class PosController {
         chooser.setInitialFileName(receipt.folio() + ".html");
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Ticket HTML imprimible", "*.html"));
         var file = chooser.showSaveDialog(owner);
-        if (file == null) return;
+        if (file == null)
+            return;
         try {
             ticketExportService.exportHtml(receipt, file.toPath());
             feedback.setText("Ticket guardado: " + file.getAbsolutePath());
@@ -1323,8 +1492,10 @@ public class PosController {
     private void refreshCart() {
         SaleCartLine previous = cartList.getSelectionModel().getSelectedItem();
         cartList.getItems().setAll(cart.lines());
-        if (previous != null) selectCartProduct(previous.product().id());
-        else if (!cart.isEmpty()) cartList.getSelectionModel().selectFirst();
+        if (previous != null)
+            selectCartProduct(previous.product().id());
+        else if (!cart.isEmpty())
+            cartList.getSelectionModel().selectFirst();
 
         int totalUnits = cart.lines().stream()
                 .map(SaleCartLine::quantity)
@@ -1351,14 +1522,39 @@ public class PosController {
             event.consume();
             return;
         }
-        if (event.getCode() == KeyCode.F12) { finalizeSale(); event.consume(); return; }
-        if (event.getCode() == KeyCode.F6 && !typing) { cashMovementDialog(false); event.consume(); return; }
-        if (event.getCode() == KeyCode.F7 && !typing) { cashMovementDialog(true); event.consume(); return; }
-        if (event.getCode() == KeyCode.F8 && !typing) { cutXFromPos(); event.consume(); return; }
-        if (event.getCode() == KeyCode.F9 && !typing) { cutZFromPos(false); event.consume(); return; }
-        if (event.getCode() == KeyCode.ESCAPE && !typing) { cancelSale(); event.consume(); return; }
+        if (event.getCode() == KeyCode.F12) {
+            finalizeSale();
+            event.consume();
+            return;
+        }
+        if (event.getCode() == KeyCode.F6 && !typing) {
+            cashMovementDialog(false);
+            event.consume();
+            return;
+        }
+        if (event.getCode() == KeyCode.F7 && !typing) {
+            cashMovementDialog(true);
+            event.consume();
+            return;
+        }
+        if (event.getCode() == KeyCode.F8 && !typing) {
+            cutXFromPos();
+            event.consume();
+            return;
+        }
+        if (event.getCode() == KeyCode.F9 && !typing) {
+            cutZFromPos(false);
+            event.consume();
+            return;
+        }
+        if (event.getCode() == KeyCode.ESCAPE && !typing) {
+            cancelSale();
+            event.consume();
+            return;
+        }
 
-        // Control por teclado en los artículos del carrito: ↑/↓ selecciona, → +1, ← -1 (con autorización Admin), Supr quita
+        // Control por teclado en los artículos del carrito: ↑/↓ selecciona, → +1, ← -1
+        // (con autorización Admin), Supr quita
         if (!typing && !cart.isEmpty()) {
             if (event.getCode() == KeyCode.RIGHT) {
                 stepSelectedQuantity(1);
@@ -1417,7 +1613,8 @@ public class PosController {
 
     private void applyDialogStyles(Dialog<?> dialog) {
         var css = getClass().getResource("/css/app.css");
-        if (css != null) dialog.getDialogPane().getStylesheets().add(css.toExternalForm());
+        if (css != null)
+            dialog.getDialogPane().getStylesheets().add(css.toExternalForm());
         dialog.getDialogPane().getStyleClass().add("pos-dialog-pane");
     }
 
@@ -1455,7 +1652,8 @@ public class PosController {
 
     private void showError(String message) {
         Alert alert = new Alert(Alert.AlertType.WARNING, message, ButtonType.OK);
-        if (ownerWindow() != null) alert.initOwner(ownerWindow());
+        if (ownerWindow() != null)
+            alert.initOwner(ownerWindow());
         alert.setHeaderText("Punto de venta");
         alert.showAndWait();
     }

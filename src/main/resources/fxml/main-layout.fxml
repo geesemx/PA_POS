@@ -35,7 +35,8 @@
                 </HBox>
 
                 <!-- Barra horizontal de módulos (reemplaza el sidebar) -->
-                <ScrollPane fitToHeight="true" hbarPolicy="AS_NEEDED" vbarPolicy="NEVER" styleClass="shell-nav-scroll">
+                <ScrollPane fitToHeight="false" minHeight="56" prefHeight="58" maxHeight="60"
+                            hbarPolicy="AS_NEEDED" vbarPolicy="NEVER" styleClass="shell-nav-scroll">
                     <HBox spacing="8" alignment="CENTER_LEFT" styleClass="shell-nav-bar">
                         <Button fx:id="posButton" text="Punto de venta" onAction="#showPos" styleClass="nav-pill"/>
                         <Button fx:id="cashButton" text="Control de caja" onAction="#showCash" styleClass="nav-pill"/>

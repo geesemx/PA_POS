@@ -23,26 +23,46 @@ import java.net.URL;
 import java.util.Map;
 
 public class MainLayoutController {
-    @FXML private VBox mainContentBox;
-    @FXML private VBox topBarBox;
-    @FXML private Button backToPosButton;
-    @FXML private StackPane contentArea;
-    @FXML private Label pageTitle;
-    @FXML private Label pageSubtitle;
-    @FXML private Label sessionDisplayName;
-    @FXML private Label sessionRole;
-    @FXML private Button dashboardButton;
-    @FXML private Button posButton;
-    @FXML private Button cashButton;
-    @FXML private Button productsButton;
-    @FXML private Button categoriesButton;
-    @FXML private Button inventoryButton;
-    @FXML private Button salesButton;
-    @FXML private Button returnsButton;
-    @FXML private Button reportsButton;
-    @FXML private Button analyticsButton;
-    @FXML private Button usersButton;
-    @FXML private Button settingsButton;
+    @FXML
+    private VBox mainContentBox;
+    @FXML
+    private VBox topBarBox;
+    @FXML
+    private Button backToPosButton;
+    @FXML
+    private StackPane contentArea;
+    @FXML
+    private Label pageTitle;
+    @FXML
+    private Label pageSubtitle;
+    @FXML
+    private Label sessionDisplayName;
+    @FXML
+    private Label sessionRole;
+    @FXML
+    private Button dashboardButton;
+    @FXML
+    private Button posButton;
+    @FXML
+    private Button cashButton;
+    @FXML
+    private Button productsButton;
+    @FXML
+    private Button categoriesButton;
+    @FXML
+    private Button inventoryButton;
+    @FXML
+    private Button salesButton;
+    @FXML
+    private Button returnsButton;
+    @FXML
+    private Button reportsButton;
+    @FXML
+    private Button analyticsButton;
+    @FXML
+    private Button usersButton;
+    @FXML
+    private Button settingsButton;
 
     private final DashboardService dashboardService = new DashboardService();
     private final CashService cashService = new CashService();
@@ -66,15 +86,20 @@ public class MainLayoutController {
     }
 
     private void showInitialModule() {
+        if (AccessControlService.allows(Permission.DASHBOARD)) {
+            showDashboard();
+            return;
+        }
         try {
             if (cashService.currentForCurrentUser().isEmpty()) {
-                showCashOpening();
+                showCashOpening(false);
                 return;
             }
-            if (AccessControlService.allows(Permission.POS)) showPos(); else showDashboard();
+            showPos();
         } catch (RuntimeException failure) {
             Alert alert = new Alert(Alert.AlertType.ERROR,
-                    failure.getMessage() == null ? "No se pudo validar el turno de caja." : failure.getMessage(), ButtonType.OK);
+                    failure.getMessage() == null ? "No se pudo validar el turno de caja." : failure.getMessage(),
+                    ButtonType.OK);
             alert.initOwner(ownerWindow());
             alert.setTitle("Caja no disponible");
             alert.setHeaderText("No se puede iniciar el turno");
@@ -83,12 +108,16 @@ public class MainLayoutController {
         }
     }
 
-    private void showCashOpening() {
+
+    private void showCashOpening(boolean optionalForAdmin) {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/cash-opening.fxml"));
             Node view = loader.load();
             CashOpeningController controller = loader.getController();
             controller.setOnOpened(this::showPos);
+            if (optionalForAdmin) {
+                controller.setOnCancel("← Volver al Dashboard", this::showDashboard);
+            }
             setFullScreenPosShell(true);
             pageTitle.setText("Apertura de caja");
             pageSubtitle.setText("Registra el fondo inicial para iniciar turno");
@@ -116,10 +145,11 @@ public class MainLayoutController {
 
     private void configureNavigation(String role) {
         boolean administrator = "ADMIN".equals(role);
+        boolean canReturn = AccessControlService.allows(Permission.RETURNS);
         setNavigationVisible(dashboardButton, administrator);
         setNavigationVisible(categoriesButton, administrator);
         setNavigationVisible(inventoryButton, administrator);
-        setNavigationVisible(returnsButton, administrator);
+        setNavigationVisible(returnsButton, canReturn);
         setNavigationVisible(reportsButton, administrator);
         setNavigationVisible(analyticsButton, administrator);
         setNavigationVisible(usersButton, administrator);
@@ -131,8 +161,10 @@ public class MainLayoutController {
         button.setManaged(visible);
     }
 
-    @FXML private void showDashboard() {
-        if (!authorized(Permission.DASHBOARD)) return;
+    @FXML
+    private void showDashboard() {
+        if (!authorized(Permission.DASHBOARD))
+            return;
         try {
             setFullScreenPosShell(false);
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/dashboard.fxml"));
@@ -148,8 +180,10 @@ public class MainLayoutController {
         }
     }
 
-    @FXML private void showProducts() {
-        if (!authorized(Permission.PRODUCT_READ)) return;
+    @FXML
+    private void showProducts() {
+        if (!authorized(Permission.PRODUCT_READ))
+            return;
         try {
             setFullScreenPosShell(false);
             Node products = FXMLLoader.load(getClass().getResource("/fxml/products.fxml"));
@@ -162,8 +196,10 @@ public class MainLayoutController {
         }
     }
 
-    @FXML private void showInventory() {
-        if (!authorized(Permission.INVENTORY_READ)) return;
+    @FXML
+    private void showInventory() {
+        if (!authorized(Permission.INVENTORY_READ))
+            return;
         try {
             setFullScreenPosShell(false);
             Node inventory = FXMLLoader.load(getClass().getResource("/fxml/inventory.fxml"));
@@ -176,8 +212,25 @@ public class MainLayoutController {
         }
     }
 
-    @FXML private void showPos() {
-        if (!authorized(Permission.POS)) return;
+    @FXML
+    private void showPos() {
+        if (!authorized(Permission.POS))
+            return;
+        try {
+            if (cashService.currentForCurrentUser().isEmpty()) {
+                showCashOpening(AccessControlService.allows(Permission.DASHBOARD));
+                return;
+            }
+        } catch (RuntimeException failure) {
+            Alert alert = new Alert(Alert.AlertType.WARNING,
+                    failure.getMessage() == null ? "No se pudo abrir el Punto de venta." : failure.getMessage(),
+                    ButtonType.OK);
+            alert.initOwner(ownerWindow());
+            alert.setTitle("Caja no disponible");
+            alert.setHeaderText("No se puede iniciar el Punto de venta");
+            alert.showAndWait();
+            return;
+        }
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/pos.fxml"));
             Node pos = loader.load();
@@ -208,10 +261,31 @@ public class MainLayoutController {
         }
     }
 
-    @FXML private void showCash() { if (authorized(Permission.CASH_X_READ)) showView("/fxml/cash.fxml", "Control de caja", "Turno, efectivo y movimientos auditables", "cash"); }
-    @FXML private void showCategories() { if (authorized(Permission.CATEGORY_WRITE)) showView("/fxml/categories.fxml", "Categorías", "Administra categorías y subcategorías del catálogo", "categories"); }
-    @FXML private void showSales() { if (authorized(Permission.SALES_READ)) showSalesHistory("Historial de ventas", "Consulta, filtra y reimprime tickets", "sales"); }
-    @FXML private void showReturns() { if (authorized(Permission.RETURNS)) showView("/fxml/returns.fxml", "Devoluciones", "Consulta ventas elegibles y administra devoluciones", "returns"); }
+    @FXML
+    private void showCash() {
+        if (authorized(Permission.CASH_X_READ))
+            showView("/fxml/cash.fxml", "Control de caja", "Turno, efectivo y movimientos auditables", "cash");
+    }
+
+    @FXML
+    private void showCategories() {
+        if (authorized(Permission.CATEGORY_WRITE))
+            showView("/fxml/categories.fxml", "Categorías", "Administra categorías y subcategorías del catálogo",
+                    "categories");
+    }
+
+    @FXML
+    private void showSales() {
+        if (authorized(Permission.SALES_READ))
+            showSalesHistory("Historial de ventas", "Consulta, filtra y reimprime tickets", "sales");
+    }
+
+    @FXML
+    private void showReturns() {
+        if (authorized(Permission.RETURNS))
+            showView("/fxml/returns.fxml", "Devoluciones", "Consulta ventas elegibles y administra devoluciones",
+                    "returns");
+    }
 
     private void showView(String resource, String title, String subtitle, String key) {
         URL location = getClass().getResource(resource);
@@ -236,7 +310,11 @@ public class MainLayoutController {
         showView("/fxml/sales.fxml", title, subtitle, key);
     }
 
-    @FXML private void showReports() { if (authorized(Permission.REPORTS)) showReportsView(); }
+    @FXML
+    private void showReports() {
+        if (authorized(Permission.REPORTS))
+            showReportsView();
+    }
 
     private void showReportsView() {
         try {
@@ -251,7 +329,11 @@ public class MainLayoutController {
         }
     }
 
-    @FXML private void showAnalytics() { if (authorized(Permission.ANALYTICS)) showAnalyticsView(); }
+    @FXML
+    private void showAnalytics() {
+        if (authorized(Permission.ANALYTICS))
+            showAnalyticsView();
+    }
 
     private void showAnalyticsView() {
         try {
@@ -266,11 +348,22 @@ public class MainLayoutController {
         }
     }
 
-    @FXML private void showUsers() { if (authorized(Permission.USERS_MANAGE)) showView("/fxml/users.fxml", "Usuarios", "Crea cuentas, administra roles y revisa auditoría", "users"); }
-    @FXML private void showSettings() { if (authorized(Permission.SETTINGS)) showView("/fxml/settings.fxml", "Configuración", "Preferencias, seguridad y respaldos de SQLite", "settings"); }
+    @FXML
+    private void showUsers() {
+        if (authorized(Permission.USERS_MANAGE))
+            showView("/fxml/users.fxml", "Usuarios", "Crea cuentas, administra roles y revisa auditoría", "users");
+    }
+
+    @FXML
+    private void showSettings() {
+        if (authorized(Permission.SETTINGS))
+            showView("/fxml/settings.fxml", "Configuración", "Preferencias, seguridad y respaldos de SQLite",
+                    "settings");
+    }
 
     private boolean authorized(Permission permission) {
-        if (AccessControlService.allows(permission)) return true;
+        if (AccessControlService.allows(permission))
+            return true;
         GlobalExceptionHandler.show(ownerWindow(), "No tienes permiso para acceder a esta sección.",
                 new SecurityException("Permiso requerido: " + permission));
         return false;
@@ -279,14 +372,16 @@ public class MainLayoutController {
     private void select(String selectedKey) {
         navigationButtons.forEach((key, button) -> button.getStyleClass().remove("nav-pill-selected"));
         Button active = navigationButtons.get(selectedKey);
-        if (active != null) active.getStyleClass().add("nav-pill-selected");
+        if (active != null)
+            active.getStyleClass().add("nav-pill-selected");
     }
 
     private javafx.stage.Window ownerWindow() {
         return contentArea == null || contentArea.getScene() == null ? null : contentArea.getScene().getWindow();
     }
 
-    @FXML private void logout() {
+    @FXML
+    private void logout() {
         mx.com.bienestarpos.util.CurrentSession.clear();
         NavigationManager.showLogin();
     }

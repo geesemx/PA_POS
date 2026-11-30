@@ -69,4 +69,11 @@ class PosAuthorizationServiceIntegrationTest {
             assertTrue(r.next());assertEquals(0,r.getInt(1));
         }
     }
+
+    @Test void verifiesEncargadoCanAuthorizePosOperations() {
+        users.create("Encargado","Turno","encargado.turno",UserRole.ENCARGADO,"encargado-seguro-123".toCharArray(),"encargado-seguro-123".toCharArray());
+        var approved=authorization.authorize("encargado.turno","encargado-seguro-123".toCharArray(),"CANCEL_SALE",null,"motivo=Cliente canceló compra");
+        assertEquals("encargado.turno",approved.username());
+        assertEquals("ENCARGADO",approved.role());
+    }
 }
