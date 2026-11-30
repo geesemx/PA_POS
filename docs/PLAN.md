@@ -55,11 +55,11 @@ Este plan registra el alcance académico completo. Las tareas pasan a completada
 - [x] Crear ventas, renglones y pagos con restricciones de unicidad e inmutabilidad.
 - [x] Buscar productos reales por nombre, código interno o código de barras y admitir escáner USB tipo teclado.
 - [x] Implementar carrito con líneas fusionadas, cantidades, descuentos y cálculos BigDecimal.
-- [x] Implementar cobro en efectivo, validación de pago y cálculo de cambio; dejar contrato extensible para otros métodos.
+- [x] Implementar cobro en efectivo, tarjeta y mixto, validación de asignaciones y cambio; persistir referencia de tarjeta y registrar solo efectivo neto en caja (2026-11-29; migración esquema 11).
 - [x] Completar venta con transacción JDBC: venta, detalles, pago, stock y movimiento de inventario con rollback.
 - [x] Prevenir reintento duplicado mediante clave de idempotencia y proteger doble clic en la interfaz.
 - [x] Crear vista previa del ticket y exportación HTML imprimible.
-- [x] Implementar atajos de teclado F2, F4, Escape y Delete.
+- [x] Implementar atajos de teclado para búsqueda/cobro, Escape y Delete (F2 buscar y F12 cobro en el rediseño del 2026-11-29; F6–F9 acciones de caja).
 - [x] Ejecutar pruebas de carrito, persistencia, idempotencia, rollback, existencias, cobro y recursos FXML.
 - [ ] Realizar QA visual JavaFX en escritorio con display accesible.
 
@@ -119,6 +119,14 @@ Este plan registra el alcance académico completo. Las tareas pasan a completada
 - [x] 9F: manual de usuario alineado al código real; protocolo UX para al menos tres participantes, ocho tareas y formatos vacíos de evidencia.
 - [ ] Ejecutar sesiones UX con participantes reales y documentar resultados observados (actividad posterior; no se inventan como entregable documental).
 - [x] Control de caja por turno con cortes X/Z y persistencia SQLite (etapa 10; QA gráfico físico pendiente).
+- [x] Exigir apertura/reanudación del turno propio al iniciar sesión y validar pertenencia del turno durante el checkout (2026-11-29; prueba de venta ajena y QA visual pendiente).
+- [x] Rediseñar la pantalla operativa para priorizar carrito/cobro y abrir catálogo visual bajo demanda con reloj y atajos principales (2026-11-29; FXML y suite verificados, QA visual pendiente).
+- [x] Reautenticar ADMIN para cambios restringidos del carrito y guardar auditoría inmutable ligada al turno (2026-11-29; prueba de integración añadida, QA visual pendiente).
+- [x] Conectar movimientos, consulta, corte X/Z y atajos F6–F9 al POS usando `CashService` (2026-11-29; suite completa pasa, QA visual pendiente).
+- [x] Rediseñar la pantalla operativa con encabezado/fecha/reloj, cajero y turno real, carrito a la izquierda y resumen/acciones a la derecha; conectar F2, F12 y accesos gerenciales existentes (2026-11-29; `mvn clean test`, 88 pruebas; QA visual pendiente).
+- [x] Hacer la búsqueda modal operable con flechas, Enter y Esc; mostrar código/precio/existencia y bloquear productos sin stock; aceptar SKU o código de barras en escaneo (2026-11-29; suite 88/88, QA visual/teclado pendiente).
+- [x] Completar apertura con datos reales, importes rápidos no automáticos y desglose de denominaciones validado/persistido en transacción; migración aditiva esquema 10 (2026-11-29; suite 91/91, QA gráfica pendiente).
+- [x] Registrar pagos con tarjeta y mixtos; validar sumas, migrar pagos históricos, mostrar desglose en ticket/historial/reportes y cuadrar caja solo con efectivo neto (2026-11-29; `mvn clean test`: 94 pruebas, 0 fallas/errores).
 
 ## Etapas funcionales — Pendientes de prompts específicos
 

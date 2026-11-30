@@ -6,8 +6,14 @@ import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
+import javafx.geometry.Insets;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import mx.com.bienestarpos.exception.GlobalExceptionHandler;
+import mx.com.bienestarpos.service.CashService;
 import mx.com.bienestarpos.service.DashboardService;
 import mx.com.bienestarpos.model.Permission;
 import mx.com.bienestarpos.service.AccessControlService;
@@ -18,6 +24,10 @@ import java.net.URL;
 import java.util.Map;
 
 public class MainLayoutController {
+    @FXML private VBox sidebarPane;
+    @FXML private VBox mainContentBox;
+    @FXML private HBox topBarBox;
+    @FXML private Button backToPosButton;
     @FXML private StackPane contentArea;
     @FXML private Label pageTitle;
     @FXML private Label pageSubtitle;
@@ -38,6 +48,7 @@ public class MainLayoutController {
     @FXML private Label adminSectionLabel;
 
     private final DashboardService dashboardService = new DashboardService();
+    private final CashService cashService = new CashService();
     private Map<String, Button> navigationButtons;
 
     @FXML
@@ -56,7 +67,60 @@ public class MainLayoutController {
         });
         // FXMLLoader ejecuta initialize antes de que el layout tenga Scene/Window.
         // Diferir la vista inicial evita acceder a una ventana nula si una vista anidada falla.
-        Platform.runLater(() -> { if (AccessControlService.allows(Permission.DASHBOARD)) showDashboard(); else showPos(); });
+        Platform.runLater(this::showInitialModule);
+    }
+
+    private void showInitialModule() {
+        try {
+            if (cashService.currentForCurrentUser().isEmpty()) {
+                showCashOpening();
+                return;
+            }
+            if (AccessControlService.allows(Permission.POS)) showPos(); else showDashboard();
+        } catch (RuntimeException failure) {
+            Alert alert=new Alert(Alert.AlertType.ERROR,
+                    failure.getMessage()==null?"No se pudo validar el turno de caja.":failure.getMessage(),ButtonType.OK);
+            alert.initOwner(ownerWindow());alert.setTitle("Caja no disponible");alert.setHeaderText("No se puede iniciar el turno");
+            alert.showAndWait();
+            logout();
+        }
+    }
+
+    private void showCashOpening() {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/cash-opening.fxml"));
+            Node view = loader.load();
+            CashOpeningController controller = loader.getController();
+            controller.setOnOpened(this::showPos);
+            setFullScreenPosShell(true);
+            pageTitle.setText("Apertura de caja");
+            pageSubtitle.setText("Registra el fondo inicial para iniciar turno");
+            contentArea.getChildren().setAll(view);
+            select("cash");
+        } catch (IOException | RuntimeException exception) {
+            GlobalExceptionHandler.show(ownerWindow(), "No se pudo cargar /fxml/cash-opening.fxml.", exception);
+        }
+    }
+
+    private void setFullScreenPosShell(boolean fullScreen) {
+        boolean showAdminSidebar = !fullScreen && AccessControlService.allows(Permission.DASHBOARD);
+        if (sidebarPane != null) {
+            sidebarPane.setVisible(showAdminSidebar);
+            sidebarPane.setManaged(showAdminSidebar);
+        }
+        if (topBarBox != null) {
+            topBarBox.setVisible(!fullScreen);
+            topBarBox.setManaged(!fullScreen);
+        }
+        if (backToPosButton != null) {
+            boolean showBack = !fullScreen && AccessControlService.allows(Permission.POS);
+            backToPosButton.setVisible(showBack);
+            backToPosButton.setManaged(showBack);
+        }
+        if (mainContentBox != null) {
+            mainContentBox.setPadding(fullScreen ? Insets.EMPTY : new Insets(25, 30, 30, 30));
+            mainContentBox.setSpacing(fullScreen ? 0 : 22);
+        }
     }
 
     private void configureNavigation(String role) {
@@ -72,6 +136,7 @@ public class MainLayoutController {
     @FXML private void showDashboard() {
         if (!authorized(Permission.DASHBOARD)) return;
         try {
+            setFullScreenPosShell(false);
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/dashboard.fxml"));
             Node dashboard = loader.load();
             DashboardController controller = loader.getController();
@@ -88,6 +153,7 @@ public class MainLayoutController {
     @FXML private void showProducts() {
         if (!authorized(Permission.PRODUCT_READ)) return;
         try {
+            setFullScreenPosShell(false);
             Node products = FXMLLoader.load(getClass().getResource("/fxml/products.fxml"));
             pageTitle.setText("Productos");
             pageSubtitle.setText("Catálogo, categorías y subcategorías");
@@ -101,6 +167,7 @@ public class MainLayoutController {
     @FXML private void showInventory() {
         if (!authorized(Permission.INVENTORY_READ)) return;
         try {
+            setFullScreenPosShell(false);
             Node inventory = FXMLLoader.load(getClass().getResource("/fxml/inventory.fxml"));
             pageTitle.setText("Inventario");
             pageSubtitle.setText("Existencias, alertas y movimientos auditables");
@@ -114,9 +181,21 @@ public class MainLayoutController {
     @FXML private void showPos() {
         if (!authorized(Permission.POS)) return;
         try {
-            Node pos = FXMLLoader.load(getClass().getResource("/fxml/pos.fxml"));
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/pos.fxml"));
+            Node pos = loader.load();
+            PosController controller = loader.getController();
+            controller.setNavigator(target -> {
+                switch (target) {
+                    case "cash" -> showCash();
+                    case "products" -> showProducts();
+                    case "sales" -> showSales();
+                    case "dashboard" -> showDashboard();
+                    default -> showPos();
+                }
+            });
+            setFullScreenPosShell(true);
             pageTitle.setText("Punto de venta");
-            pageSubtitle.setText("Caja rápida · efectivo");
+            pageSubtitle.setText("Caja rápida · efectivo, tarjeta y mixto");
             contentArea.getChildren().setAll(pos);
             select("pos");
         } catch (IOException | RuntimeException exception) {
@@ -138,6 +217,7 @@ public class MainLayoutController {
             return;
         }
         try {
+            setFullScreenPosShell(false);
             Node view = new FXMLLoader(location).load();
             pageTitle.setText(title); pageSubtitle.setText(subtitle);
             contentArea.getChildren().setAll(view); select(key);
@@ -153,6 +233,7 @@ public class MainLayoutController {
 
     private void showReportsView() {
         try {
+            setFullScreenPosShell(false);
             Node view = FXMLLoader.load(getClass().getResource("/fxml/reports.fxml"));
             pageTitle.setText("Reportes"); pageSubtitle.setText("Análisis documentado de inventario, ventas y devoluciones");
             contentArea.getChildren().setAll(view); select("reports");
@@ -164,6 +245,7 @@ public class MainLayoutController {
 
     private void showAnalyticsView() {
         try {
+            setFullScreenPosShell(false);
             Node view = FXMLLoader.load(getClass().getResource("/fxml/analytics.fxml"));
             pageTitle.setText("Análisis inteligente");
             pageSubtitle.setText("Tendencias reales y sugerencias de reabastecimiento");

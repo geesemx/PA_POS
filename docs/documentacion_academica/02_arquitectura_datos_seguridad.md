@@ -31,7 +31,7 @@ Versiones tomadas de `pom.xml`; esto no equivale a una matriz de compatibilidad 
 
 ## 3. Modelo de datos implementado
 
-La inicialización actual crea las tablas siguientes (esquema registrado como versión 5 en `app_setting.schema_version`):
+La inicialización actual crea las tablas siguientes (esquema registrado como versión 11 en `app_setting.schema_version`):
 
 | Tabla | Responsabilidad | Integridad relevante |
 |---|---|---|
@@ -43,9 +43,12 @@ La inicialización actual crea las tablas siguientes (esquema registrado como ve
 | `inventory_movement` | Libro de entradas, salidas, ajustes, ventas y devoluciones. | Cantidad positiva; saldo no negativo; usuario y producto relacionados; triggers rechazan UPDATE/DELETE. |
 | `sale` | Cabecera, folio, cajero, totales, estado y clave idempotente. | Folio/clave idempotente únicos; trigger de inmutabilidad. |
 | `sale_line` | Artículos vendidos y snapshot de código/nombre/precio/cantidad/descuento. | Cantidad y precio positivos; detalle inmutable. |
-| `sale_payment` | Forma de pago, recibido y cambio. | Formas reconocidas por esquema; persistencia de solo efectivo en flujo actual; trigger inmutable. |
+| `sale_payment` | Formas y asignaciones de pago de una venta; referencia opcional de tarjeta. | Un resumen por venta; efectivo, tarjeta y transferencia deben sumar el total; migración preserva recibos previos; trigger inmutable. |
 | `sale_return` | Comprobante de devolución asociado a venta y usuario. | Motivo de 3–500 caracteres; trigger de inmutabilidad. |
 | `sale_return_line` | Renglones/cantidad/disposición y reembolso. | Disposición `RESTOCK` o `DISCARD`; unicidad de renglón por devolución; trigger inmutable. |
+| `cash_session` / `cash_movement` | Turnos, fondos iniciales, entradas, retiros, ventas y reembolsos en efectivo. | Un turno abierto por caja; saldo no negativo; libros inmutables. |
+| `cash_opening_count_detail` | Cantidades por denominación capturadas al abrir la caja. | Única por denominación/turno; inmutable; confirmada en la misma transacción de apertura. |
+| `cash_audit` / `cash_x_report` / `cash_z_report` / `cash_count_detail` | Auditoría, snapshots X/Z y arqueo de cierre. | Asociaciones por turno; eventos/snapshots/conteos inmutables. |
 
 Los DAO consultan y mutan la base mediante `PreparedStatement` cuando hay datos variables. `DatabaseConnection` activa claves foráneas y `busy_timeout`; `DatabaseInitializer` crea tablas, índices/triggers y ejecuta `PRAGMA quick_check`.
 

@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<VBox fx:id="openingRoot" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="mx.com.bienestarpos.controller.CashOpeningController" spacing="0" styleClass="pos-root">
+
+    <!-- Barra superior Bienestar POS -->
+    <HBox spacing="12" alignment="CENTER_LEFT" styleClass="pos-topbar">
+        <Label text="WB" styleClass="pos-brand-mark"/>
+        <HBox spacing="10" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS">
+            <Label text="Bienestar" styleClass="pos-title"/>
+            <Label text="POS" styleClass="pos-badge"/>
+        </HBox>
+        <VBox alignment="CENTER_RIGHT" spacing="2">
+            <HBox spacing="6" alignment="CENTER_RIGHT">
+                <Label text="📅" styleClass="pos-meta-icon"/>
+                <Label fx:id="dateLabel" text="--/--/----" styleClass="pos-date"/>
+            </HBox>
+            <HBox spacing="6" alignment="CENTER_RIGHT">
+                <Label text="🕒" styleClass="pos-meta-icon"/>
+                <Label fx:id="clockLabel" text="--:--" styleClass="pos-clock"/>
+            </HBox>
+        </VBox>
+    </HBox>
+
+    <!-- Tarjeta centrada de Apertura de Caja -->
+    <StackPane VBox.vgrow="ALWAYS" styleClass="pos-opening-stage">
+        <padding><Insets top="24" right="24" bottom="24" left="24"/></padding>
+
+        <VBox spacing="16" maxWidth="760" styleClass="pos-opening-card">
+            <!-- Encabezado con icono circular verde -->
+            <HBox spacing="14" alignment="CENTER_LEFT">
+                <Label text="💵" styleClass="pos-opening-icon"/>
+                <VBox spacing="3">
+                    <Label text="Apertura de Caja" styleClass="pos-opening-title"/>
+                    <Label text="Registra el fondo inicial en efectivo para comenzar a vender" styleClass="pos-opening-subtitle"/>
+                </VBox>
+            </HBox>
+
+            <!-- Barra de información del turno -->
+            <HBox spacing="16" alignment="CENTER_LEFT" styleClass="pos-opening-info-bar">
+                <Label fx:id="cashierInfoLabel" text="👤 Cajero: —" styleClass="pos-opening-info-item"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="terminalInfoLabel" text="🖥 Caja: CAJA-1" styleClass="pos-opening-info-item"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="shiftInfoLabel" text="🕒 Turno: —" styleClass="pos-opening-info-item"/>
+            </HBox>
+
+            <!-- Campo Fondo inicial en efectivo -->
+            <VBox spacing="8">
+                <Label text="Fondo inicial en efectivo" styleClass="pos-opening-label"/>
+                <HBox spacing="8" alignment="CENTER_LEFT" styleClass="pos-pay-amount-box">
+                    <Label text="\$" styleClass="pos-pay-dollar"/>
+                    <TextField fx:id="amountField" text="0.00" promptText="1500.00"
+                               onAction="#confirmOpening" styleClass="pos-pay-amount-input" HBox.hgrow="ALWAYS"/>
+                </HBox>
+
+                <!-- Botones rápidos + Desglosar billetes -->
+                <HBox spacing="10" alignment="CENTER_LEFT">
+                    <Button fx:id="preset500" text="\$500" onAction="#selectPreset" userData="500.00" styleClass="pos-preset-pill"/>
+                    <Button fx:id="preset1000" text="\$1,000" onAction="#selectPreset" userData="1000.00" styleClass="pos-preset-pill"/>
+                    <Button fx:id="preset1500" text="\$1,500" onAction="#selectPreset" userData="1500.00" styleClass="pos-preset-pill"/>
+                    <Button fx:id="preset2000" text="\$2,000" onAction="#selectPreset" userData="2000.00" styleClass="pos-preset-pill"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Button fx:id="toggleBreakdownButton" text="💵  Desglosar billetes" onAction="#toggleBreakdown" styleClass="pos-breakdown-link"/>
+                </HBox>
+            </VBox>
+
+            <!-- Panel desplegable de desglose de billetes y monedas -->
+            <VBox fx:id="breakdownBox" spacing="8" styleClass="pos-breakdown-panel" visible="false" managed="false">
+                <Label text="Desglose opcional por denominación (debe coincidir con el fondo inicial)" styleClass="pos-opening-subtitle"/>
+                <ScrollPane fitToWidth="true" prefViewportHeight="180" styleClass="pos-breakdown-scroll">
+                    <VBox fx:id="denominationRows" spacing="6"/>
+                </ScrollPane>
+                <HBox spacing="16" alignment="CENTER_LEFT">
+                    <Label fx:id="denominationTotalLabel" text="Total desglosado: \$0.00" styleClass="pos-opening-info-item"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Label fx:id="denominationDiffLabel" text="Diferencia: \$0.00" styleClass="pos-opening-info-item"/>
+                </HBox>
+            </VBox>
+
+            <!-- Observaciones -->
+            <VBox spacing="6">
+                <Label text="Observaciones (opcional)" styleClass="pos-opening-label"/>
+                <TextField fx:id="notesField" promptText="Ej. Fondo verificado con supervisor..." styleClass="pos-auth-input"/>
+            </VBox>
+
+            <Label fx:id="errorLabel" text="" styleClass="error-text" wrapText="true"/>
+
+            <!-- Botones de pie -->
+            <HBox spacing="12" alignment="CENTER_LEFT" styleClass="pos-opening-footer">
+                <Button text="Cerrar sesión" onAction="#logout" styleClass="pos-modal-cancel"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button fx:id="openButton" text="Abrir Caja e Iniciar Turno" onAction="#confirmOpening" defaultButton="true" styleClass="pos-modal-primary"/>
+            </HBox>
+        </VBox>
+    </StackPane>
+</VBox>

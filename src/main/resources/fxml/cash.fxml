@@ -30,6 +30,7 @@
         <Button fx:id="expenseButton" text="Registrar gasto" onAction="#expense" styleClass="secondary-button"/>
         <Button fx:id="cutXButton" text="Corte X" onAction="#cutX" styleClass="secondary-button"/>
         <Button fx:id="cutZButton" text="Arqueo y corte Z" onAction="#cutZ" styleClass="danger-button"/>
+        <Button fx:id="shiftChangeButton" text="Cambio de turno" onAction="#shiftChange" styleClass="secondary-button"/>
         <Button text="Historial de cortes" onAction="#history" styleClass="secondary-button"/>
         <Label HBox.hgrow="ALWAYS"/><Label text="Apertura:" styleClass="form-label"/><Label fx:id="openedLabel" text="—" styleClass="cash-user"/>
     </HBox>

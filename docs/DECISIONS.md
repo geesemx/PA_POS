@@ -246,3 +246,56 @@
 - **Estado:** Aceptada para subetapa 10H.
 - **Decisión:** Guardar categoría de gasto separada del concepto y permitir referencia/comprobante opcional; guardar por separado si el gasto generó salida física.
 - **Motivo:** Hacer consultables las categorías y asegurar que gastos no pagados desde caja no reduzcan efectivo esperado.
+
+## D-042 — Turno de caja ligado a la sesión autenticada
+
+- **Estado:** Aceptada para el flujo de entrada al POS.
+- **Decisión:** Al entrar, la aplicación exige un turno abierto por el mismo usuario; si no existe, presenta la apertura y cancelar devuelve al login. El DAO de ventas asocia la operación únicamente al turno abierto por el cajero autenticado.
+- **Motivo:** Evitar que dos cuentas operen el mismo cajón o registren ventas atribuidas a un turno ajeno, incluso si se omite la interfaz.
+
+## D-043 — Catálogo POS bajo demanda
+
+- **Estado:** Aceptada para la ergonomía del POS.
+- **Decisión:** Mantener escaneo y carrito en la vista principal; cargar el catálogo real en diálogo modal con filtros y tarjetas cuando el usuario lo solicite. El reloj permanece ligado al ciclo de vida de la vista JavaFX.
+- **Motivo:** Reducir carga visual permanente y mantener el flujo rápido de caja centrado en artículos seleccionados y cobro.
+
+## D-044 — Autorizaciones de cambios restringidos en carrito
+
+- **Estado:** Aceptada para seguridad de operaciones POS.
+- **Decisión:** Exigir reautenticación de un ADMIN activo distinto del solicitante para disminuir cantidades, quitar líneas, cancelar ventas con artículos o aumentar descuentos. Registrar cada aprobación como evento inmutable del libro de auditoría de caja con el contexto de la operación.
+- **Motivo:** Comprobar autorización real y mantener atribución/auditoría vinculada al turno sin crear un sistema paralelo de cuentas.
+
+## D-045 — Operación de caja accesible desde el POS
+
+- **Estado:** Aceptada para el flujo del cajero.
+- **Decisión:** Exponer entradas, retiros, consulta, corte X y corte Z desde el punto de venta con atajos F6–F9. El cierre Z no está disponible mientras haya artículos pendientes en el carrito.
+- **Motivo:** Evitar cambios de pantalla en acciones frecuentes y proteger el cierre contra ventas sin resolver.
+# 2026-11-29 — Rediseño operativo del POS
+
+- La pantalla del POS adopta dos paneles responsivos dentro del espacio disponible: carrito y escáner, más resumen y acciones principales. El encabezado presenta fecha y reloj en etiquetas separadas y datos tomados de la sesión/caja real.
+- Se unifican los atajos del flujo visible del brief: F2 búsqueda y F12 cobro. F6–F9 se mantienen para operaciones auditadas de caja. Los accesos gerenciales reutilizan navegación y módulos existentes para conservar autorización y persistencia.
+- El catálogo visual conserva su implementación actual; navegación por flechas y selección avanzada se atienden en la etapa de búsqueda. El cobro permanece en efectivo hasta la etapa de métodos de pago.
+
+## D-046 — Búsqueda POS seleccionable con teclado
+
+- **Estado:** Aceptada para la búsqueda del catálogo en caja.
+- **Decisión:** Presentar resultados reales en tabla; flechas recorren resultados disponibles, Enter agrega el seleccionado, doble clic/botón confirma y Escape cierra. Los productos con existencia cero se deshabilitan; SKU/barcode exactos se aceptan en escaneo.
+- **Motivo:** Alinear el flujo del cajero con teclado/lector sin duplicar el catálogo ni el control de stock del carrito.
+
+## D-047 — Conservar el desglose del fondo de apertura
+
+- **Estado:** Aceptada para apertura de caja.
+- **Decisión:** Si el cajero captura denominaciones, validarlas contra el catálogo de denominaciones y el fondo declarado, y persistir sus cantidades en `cash_opening_count_detail` dentro de la misma transacción que abre turno, registra movimiento inicial y auditoría. Mantener importes rápidos como relleno de campo, sin confirmar automáticamente.
+- **Motivo:** El conteo debe servir como evidencia durable de la apertura y no quedar como cálculo efímero de interfaz.
+
+## D-048 — Un resumen de pago inmutable por venta
+
+- **Estado:** Aceptada para pagos con tarjeta y mixtos.
+- **Decisión:** Mantener una fila inmutable por venta y persistir en columnas las asignaciones netas de efectivo, tarjeta y transferencia, además del efectivo recibido, cambio y referencia de tarjeta. Agregar `MIXED` para clasificar la venta; filtros por método incluyen las ventas mixtas que contienen dicho método. Migrar filas previas preservando importes y método.
+- **Motivo:** Evitar multiplicar ventas en historial/reportes y mantener correctamente el ingreso de efectivo neto sin que tarjeta/transferencia afecten el arqueo.
+
+## D-049 — Vista dedicada de apertura de caja y flujo de cambio de turno
+
+- **Estado:** Aceptada para el rediseño operativo tipo tienda de conveniencia.
+- **Decisión:** Separar la apertura inicial obligatoria en `cash-opening.fxml`/`CashOpeningController` (con desglose de billetes desplegable) y mostrarla directamente desde `MainLayoutController` cuando el usuario no tiene turno abierto, redirigiendo al POS al confirmar. Incorporar `Cambio de turno` como flujo explícito que ejecuta arqueo/corte Z y cierra la sesión automáticamente para dar paso al siguiente cajero.
+- **Motivo:** Alinear la experiencia visual con las cuatro pantallas de referencia y garantizar relevos limpios de turno sin compartir sesiones ni omitir el corte Z.

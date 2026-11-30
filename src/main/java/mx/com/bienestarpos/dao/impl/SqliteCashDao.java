@@ -23,6 +23,11 @@ import java.util.UUID;
 public class SqliteCashDao implements CashDao {
     @Override public CashSession openSession(long userId, String terminalCode, BigDecimal openingFund,
                                              String notes, LocalDateTime openedAt) {
+        return openSession(userId,terminalCode,openingFund,notes,openedAt,List.of());
+    }
+
+    @Override public CashSession openSession(long userId, String terminalCode, BigDecimal openingFund,
+                                             String notes, LocalDateTime openedAt,List<CashCountLine> openingCountLines) {
         try (var c = DatabaseConnection.getConnection()) {
             c.setAutoCommit(false);
             try {
@@ -35,9 +40,23 @@ public class SqliteCashDao implements CashDao {
                     if (s.executeUpdate() != 1) throw new SQLException("No se pudo abrir el turno.");
                 }
                 id = lastId(c);
+                BigDecimal openingCountTotal=BigDecimal.ZERO.setScale(2);java.util.Set<String> openingCodes=new java.util.HashSet<>();
+                if(openingCountLines!=null)for(CashCountLine line:openingCountLines){
+                    if(line==null||line.quantity()<0||line.value()==null||line.value().signum()<=0)
+                        throw new IllegalArgumentException("El desglose de apertura contiene una denominación inválida.");
+                    if(line.denominationCode()==null||line.denominationCode().isBlank()||line.label()==null||line.label().isBlank()||!openingCodes.add(line.denominationCode()))
+                        throw new IllegalArgumentException("El desglose de apertura contiene códigos duplicados o descripciones vacías.");
+                    openingCountTotal=openingCountTotal.add(line.subtotal());
+                    try(var count=c.prepareStatement("INSERT INTO cash_opening_count_detail(session_id,denomination_code,denomination_label,denomination_value,quantity,subtotal) VALUES(?,?,?,?,?,?)")){
+                        count.setLong(1,id);count.setString(2,line.denominationCode());count.setString(3,line.label());count.setBigDecimal(4,line.value());count.setInt(5,line.quantity());count.setBigDecimal(6,line.subtotal());count.executeUpdate();
+                    }
+                }
+                if(openingCountLines!=null&&!openingCountLines.isEmpty()&&openingCountTotal.compareTo(openingFund)!=0)
+                    throw new IllegalArgumentException("La suma de denominaciones no coincide con el fondo de apertura.");
                 insertMovement(c, id, userId, CashMovementType.OPENING, openingFund, openedAt,
                         "Fondo inicial", "", folio, notes, true);
-                insertAudit(c, id, userId, "OPEN", "cash_session", id, openedAt, "Apertura de caja " + folio + "; fondo=" + openingFund.toPlainString());
+                String countAudit=openingCodes.isEmpty()?"":"; desglose="+String.join(",",openingCountLines.stream().map(line->line.denominationCode()+"x"+line.quantity()).toList());
+                insertAudit(c, id, userId, "OPEN", "cash_session", id, openedAt, "Apertura de caja " + folio + "; fondo=" + openingFund.toPlainString()+countAudit);
                 c.commit();
                 return loadSession(c, id);
             } catch (SQLException | RuntimeException e) { rollback(c, e); throw e; }
@@ -81,7 +100,7 @@ public class SqliteCashDao implements CashDao {
     }
 
     @Override public CashSalesSummary findSalesSummary(long sessionId) {
-        String sql="SELECT COUNT(*) sale_count,COALESCE(SUM(s.total),0) total_sales,COALESCE(SUM(CASE WHEN p.payment_method='CASH' THEN p.amount_received-p.change_amount ELSE 0 END),0) cash_sales,COALESCE(SUM(CASE WHEN p.payment_method='CARD' THEN p.amount_received-p.change_amount ELSE 0 END),0) card_sales,COALESCE(SUM(CASE WHEN p.payment_method='TRANSFER' THEN p.amount_received-p.change_amount ELSE 0 END),0) transfer_sales,COALESCE(SUM(s.discount_total),0) discounts FROM sale s JOIN sale_payment p ON p.sale_id=s.id WHERE s.cash_session_id=? AND s.status='COMPLETED'";
+        String sql="SELECT COUNT(*) sale_count,COALESCE(SUM(s.total),0) total_sales,COALESCE(SUM(p.cash_amount),0) cash_sales,COALESCE(SUM(p.card_amount),0) card_sales,COALESCE(SUM(p.transfer_amount),0) transfer_sales,COALESCE(SUM(s.discount_total),0) discounts FROM sale s JOIN sale_payment p ON p.sale_id=s.id WHERE s.cash_session_id=? AND s.status='COMPLETED'";
         try(var c=DatabaseConnection.getConnection();var s=c.prepareStatement(sql)){s.setLong(1,sessionId);try(var r=s.executeQuery()){r.next();return new CashSalesSummary(r.getLong("sale_count"),decimal(r,"total_sales"),decimal(r,"cash_sales"),decimal(r,"card_sales"),decimal(r,"transfer_sales"),decimal(r,"discounts"));}}
         catch(SQLException e){throw failure("consultar ventas del turno",e);}
     }
@@ -131,6 +150,35 @@ public class SqliteCashDao implements CashDao {
     @Override public List<CashZReport> findZReports(Long userId){
         try(var c=DatabaseConnection.getConnection();var s=c.prepareStatement("SELECT z.id FROM cash_z_report z WHERE (? IS NULL OR z.user_id=?) ORDER BY z.created_at DESC,z.id DESC")){if(userId==null){s.setNull(1,java.sql.Types.INTEGER);s.setNull(2,java.sql.Types.INTEGER);}else{s.setLong(1,userId);s.setLong(2,userId);}try(var r=s.executeQuery()){List<CashZReport> reports=new ArrayList<>();while(r.next())reports.add(loadZReport(c,r.getLong(1)));return List.copyOf(reports);}}
         catch(SQLException e){throw failure("consultar cortes Z",e);}
+    }
+
+    @Override public void recordPosAuthorization(long sessionId,long requesterUserId,long authorizerUserId,
+                                                  String action,Long productId,LocalDateTime occurredAt,String details){
+        try(var c=DatabaseConnection.getConnection()){
+            c.setAutoCommit(false);
+            try{
+                requireOpen(c,sessionId);
+                try(var ps=c.prepareStatement("SELECT opened_by FROM cash_session WHERE id=?")){
+                    ps.setLong(1,sessionId);try(var rs=ps.executeQuery()){
+                        if(!rs.next()||rs.getLong(1)!=requesterUserId)throw new IllegalStateException("El turno ya no pertenece al cajero solicitante.");
+                    }
+                }
+                verifyActiveUser(c,requesterUserId);verifyActiveUser(c,authorizerUserId);
+                try(var ps=c.prepareStatement("SELECT role FROM app_user WHERE id=?")){
+                    ps.setLong(1,authorizerUserId);try(var rs=ps.executeQuery()){
+                        if(!rs.next()||!"ADMIN".equals(rs.getString(1)))throw new SecurityException("La autorización requiere una cuenta ADMIN activa.");
+                    }
+                }
+                String sql="INSERT INTO cash_audit(session_id,user_id,action,record_type,record_id,occurred_at,details) VALUES(?,?,?,'POS_CART_ACTION',?,?,?)";
+                try(var ps=c.prepareStatement(sql)){
+                    ps.setLong(1,sessionId);ps.setLong(2,requesterUserId);ps.setString(3,"POS_AUTH_"+action);
+                    if(productId==null)ps.setNull(4,java.sql.Types.INTEGER);else ps.setLong(4,productId);
+                    ps.setString(5,occurredAt.toString());ps.setString(6,"autorizador_id="+authorizerUserId+"; "+details);
+                    if(ps.executeUpdate()!=1)throw new SQLException("No se guardó la auditoría de autorización POS.");
+                }
+                c.commit();
+            }catch(SQLException|RuntimeException failure){rollback(c,failure);throw failure;}
+        }catch(SQLException failure){throw failure("registrar autorización POS",failure);}
     }
 
     private CashZReport loadZReport(Connection c,long id)throws SQLException{

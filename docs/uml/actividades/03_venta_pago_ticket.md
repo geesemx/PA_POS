@@ -33,4 +33,4 @@ flowchart TD
     Y --> Z2
 ```
 
-El sistema solo realiza cobro en efectivo en este flujo. Impresión física no forma parte de esta actividad; el resultado implementado es vista previa y exportación HTML. La misma clave idempotente permite recuperar la venta previa en un reintento.
+El cobro admite efectivo, tarjeta y mixto; los importes aplicados deben cubrir el total y solo el efectivo neto altera caja. La impresión física depende del escritorio; se ofrece vista previa y exportación HTML. La misma clave idempotente permite recuperar la venta previa en un reintento.

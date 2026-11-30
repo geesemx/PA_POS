@@ -43,7 +43,12 @@ public final class ReceiptRenderer {
         if(config.showDiscounts()) out.append("Descuentos:    -").append(money(receipt.discountTotal())).append('\n');
         out.append("TOTAL:          ").append(money(receipt.total())).append('\n');
         out.append("Pago:           ").append(receipt.paymentMethod().label()).append('\n');
-        out.append("Efectivo:       ").append(money(receipt.amountReceived())).append('\n');
+        if(receipt.payments().isEmpty())out.append("Efectivo:       ").append(money(receipt.amountReceived())).append('\n');
+        else for(var payment:receipt.payments()){
+            out.append(payment.method().label()).append(": ").append(money(payment.amount())).append('\n');
+            if(payment.method()==mx.com.bienestarpos.model.PaymentMethod.CASH)out.append("  Recibido: ").append(money(payment.amountReceived())).append('\n');
+            if(payment.method()==mx.com.bienestarpos.model.PaymentMethod.CARD&&!payment.reference().isBlank())out.append("  Referencia: ").append(payment.reference()).append('\n');
+        }
         out.append("Cambio:         ").append(money(receipt.changeAmount())).append('\n');
         out.append("──────────────────────────────────────────\n");
         out.append("     ").append(config.ticketMessage().isBlank()?"¡Gracias por tu compra!":config.ticketMessage()).append('\n');
@@ -70,6 +75,12 @@ public final class ReceiptRenderer {
         String logo=logoDataUri(config.logoPath());
         String logoHtml=logo.isBlank()?"<span class=\"logo\">B</span>":"<img class=\"logo-image\" src=\""+logo+"\" alt=\"Logotipo\">";
         String discount=config.showDiscounts()?"<div class=\"row\"><span>Descuentos</span><span>−"+money(receipt.discountTotal())+"</span></div>":"";
+        String paymentBreakdown=receipt.payments().stream().map(payment->{
+            String detail="<div class=\"row\"><span>"+escape(payment.method().label())+"</span><span>"+money(payment.amount())+"</span></div>";
+            if(payment.method()==mx.com.bienestarpos.model.PaymentMethod.CASH)detail+="<div class=\"row\"><span>Efectivo recibido</span><span>"+money(payment.amountReceived())+"</span></div>";
+            if(payment.method()==mx.com.bienestarpos.model.PaymentMethod.CARD&&!payment.reference().isBlank())detail+="<div class=\"row\"><span>Referencia</span><span>"+escape(payment.reference())+"</span></div>";
+            return detail;
+        }).reduce(String::concat).orElse("");
         String paper="Letter".equals(config.paperFormat())?"letter":config.paperFormat(); String pageSize="Letter".equals(config.paperFormat())?"letter":paper+" auto"; String width="Letter".equals(config.paperFormat())?"190mm":("58mm".equals(paper)?"50mm":"72mm");
         return ("""
                 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -81,9 +92,9 @@ public final class ReceiptRenderer {
                 .totals{padding:8px 0;border-bottom:1px dashed #8a94a3}.row{display:flex;justify-content:space-between;padding:2px 0}.grand{font-weight:bold;font-size:17px;padding-top:6px}.thanks{text-align:center;padding:13px 0;font-weight:bold}
                 </style></head><body><header>%s%s</header><section class="meta">%s</section>
                 <table><tbody>%s</tbody></table><section class="totals"><div class="row"><span>Subtotal</span><span>%s</span></div>%s
-                <div class="row grand"><span>TOTAL</span><span>%s</span></div><div class="row"><span>Pago (%s)</span><span>%s</span></div><div class="row"><span>Cambio</span><span>%s</span></div>
+                <div class="row grand"><span>TOTAL</span><span>%s</span></div><div class="row"><span>Pago (%s)</span><span>%s</span></div>%s<div class="row"><span>Cambio</span><span>%s</span></div>
                 </section><div class="thanks">%s</div></body></html>
-                """).formatted(config.showFolio()?"Ticket "+escape(receipt.folio()):"Ticket",pageSize,width,logoHtml,branding,meta,items,money(receipt.subtotal()),discount,money(receipt.total()),escape(receipt.paymentMethod().label()),money(receipt.amountReceived()),money(receipt.changeAmount()),escape(config.ticketMessage().isBlank()?"¡Gracias por tu compra!":config.ticketMessage()));
+                """).formatted(config.showFolio()?"Ticket "+escape(receipt.folio()):"Ticket",pageSize,width,logoHtml,branding,meta,items,money(receipt.subtotal()),discount,money(receipt.total()),escape(receipt.paymentMethod().label()),money(receipt.amountReceived()),paymentBreakdown,money(receipt.changeAmount()),escape(config.ticketMessage().isBlank()?"¡Gracias por tu compra!":config.ticketMessage()));
     }
 
     private static TicketConfiguration defaults() { var d=AppSettings.defaults(); var b=d.business(); var t=d.ticket(); return new TicketConfiguration(b.name(),b.address(),b.phone(),b.email(),b.taxId(),b.ticketMessage(),b.logoPath(),t.showCashier(),t.showDateTime(),t.showFolio(),t.showProductDetails(),t.showDiscounts(),t.paperFormat()); }

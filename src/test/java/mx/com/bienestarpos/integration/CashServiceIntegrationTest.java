@@ -62,6 +62,51 @@ class CashServiceIntegrationTest {
         assertThrows(IllegalArgumentException.class, () -> service.open(new BigDecimal("1.001"), ""));
     }
 
+    @Test void openingDenominationBreakdownIsValidatedPersistedAndImmutable() throws Exception {
+        var denominations=service.denominations();
+        var breakdown=java.util.List.of(
+                new mx.com.bienestarpos.model.CashCountLine("B100","Billete $100",new BigDecimal("100.00"),2),
+                new mx.com.bienestarpos.model.CashCountLine("B50","Billete $50",new BigDecimal("50.00"),1));
+        assertThrows(IllegalArgumentException.class,()->service.open(new BigDecimal("100.00"),"No coincide",breakdown));
+        assertTrue(service.current().isEmpty());
+        assertThrows(IllegalArgumentException.class,()->service.open(new BigDecimal("250.00"),"Código/valor no válido",
+                java.util.List.of(new mx.com.bienestarpos.model.CashCountLine("B100", "Billete",new BigDecimal("20.00"),1))));
+
+        var opened=service.open(new BigDecimal("250.00"),"Fondo contado",breakdown);
+        try(var connection=mx.com.bienestarpos.config.DatabaseConnection.getConnection();
+            var statement=connection.prepareStatement("SELECT denomination_code,quantity,subtotal FROM cash_opening_count_detail WHERE session_id=? ORDER BY denomination_value DESC")){
+            statement.setLong(1,opened.id());try(var rows=statement.executeQuery()){
+                assertTrue(rows.next());assertEquals("B100",rows.getString(1));assertEquals(2,rows.getInt(2));assertEquals(0,new BigDecimal("200.00").compareTo(rows.getBigDecimal(3)));
+                assertTrue(rows.next());assertEquals("B50",rows.getString(1));assertEquals(1,rows.getInt(2));assertEquals(0,new BigDecimal("50.00").compareTo(rows.getBigDecimal(3)));
+                assertFalse(rows.next());
+            }
+        }
+        assertThrows(java.sql.SQLException.class,()->{
+            try(var connection=mx.com.bienestarpos.config.DatabaseConnection.getConnection();var statement=connection.createStatement()){
+                statement.executeUpdate("UPDATE cash_opening_count_detail SET quantity=9 WHERE session_id="+opened.id());
+            }
+        });
+        assertThrows(java.sql.SQLException.class,()->{
+            try(var connection=mx.com.bienestarpos.config.DatabaseConnection.getConnection();var statement=connection.createStatement()){
+                statement.executeUpdate("DELETE FROM cash_opening_count_detail WHERE session_id="+opened.id());
+            }
+        });
+        assertEquals(0,new BigDecimal("250.00").compareTo(service.snapshot().orElseThrow().expectedCash()));
+    }
+
+    @Test void failedOpeningAuditRollsBackSessionMovementAndDenominationBreakdown() throws Exception {
+        var breakdown=java.util.List.of(new mx.com.bienestarpos.model.CashCountLine("B100","Billete $100",new BigDecimal("100.00"),1));
+        try(var connection=mx.com.bienestarpos.config.DatabaseConnection.getConnection();var statement=connection.createStatement()){
+            statement.execute("CREATE TRIGGER fail_cash_open_audit BEFORE INSERT ON cash_audit WHEN NEW.action='OPEN' BEGIN SELECT RAISE(ABORT,'forced opening audit failure'); END");
+        }
+        assertThrows(RuntimeException.class,()->service.open(new BigDecimal("100.00"),"Fondo",breakdown));
+        assertTrue(service.current().isEmpty());
+        try(var connection=mx.com.bienestarpos.config.DatabaseConnection.getConnection();var statement=connection.createStatement();
+            var rows=statement.executeQuery("SELECT (SELECT COUNT(*) FROM cash_session),(SELECT COUNT(*) FROM cash_movement),(SELECT COUNT(*) FROM cash_opening_count_detail)")){
+            assertTrue(rows.next());assertEquals(0,rows.getInt(1));assertEquals(0,rows.getInt(2));assertEquals(0,rows.getInt(3));
+        }
+    }
+
     @Test void multipleXReportsArePersistedWithoutClosingOrResettingCash() {
         var opened=service.open(new BigDecimal("100.00"),"Apertura");
         service.cashIn(new BigDecimal("25.00"),"Cambio","Refuerzo");

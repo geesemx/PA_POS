@@ -5,7 +5,7 @@ sales AS (
     WHERE s.status='COMPLETED' AND (f.from_date IS NULL OR date(s.sold_at)>=f.from_date) AND (f.to_date IS NULL OR date(s.sold_at)<=f.to_date)
       AND (f.user_id IS NULL OR s.cashier_user_id=f.user_id) AND (f.category_id IS NULL OR p.category_id=f.category_id)
       AND (f.subcategory_id IS NULL OR p.subcategory_id=f.subcategory_id)
-      AND (f.product_id IS NULL OR p.id=f.product_id) AND (f.payment_method IS NULL OR pay.payment_method=f.payment_method)
+      AND (f.product_id IS NULL OR p.id=f.product_id) AND (f.payment_method IS NULL OR CASE f.payment_method WHEN 'CASH' THEN pay.cash_amount>0 WHEN 'CARD' THEN pay.card_amount>0 WHEN 'TRANSFER' THEN pay.transfer_amount>0 ELSE pay.payment_method=f.payment_method END)
     GROUP BY strftime('%Y-%m',s.sold_at)
 ), refunds AS (
     SELECT strftime('%Y-%m',r.returned_at) AS period,COALESCE(SUM(rl.refund_amount),0) AS amount
@@ -13,7 +13,7 @@ sales AS (
     WHERE (f.from_date IS NULL OR date(r.returned_at)>=f.from_date) AND (f.to_date IS NULL OR date(r.returned_at)<=f.to_date)
       AND (f.user_id IS NULL OR r.user_id=f.user_id) AND (f.category_id IS NULL OR p.category_id=f.category_id)
       AND (f.subcategory_id IS NULL OR p.subcategory_id=f.subcategory_id)
-      AND (f.product_id IS NULL OR p.id=f.product_id) AND (f.payment_method IS NULL OR pay.payment_method=f.payment_method)
+      AND (f.product_id IS NULL OR p.id=f.product_id) AND (f.payment_method IS NULL OR CASE f.payment_method WHEN 'CASH' THEN pay.cash_amount>0 WHEN 'CARD' THEN pay.card_amount>0 WHEN 'TRANSFER' THEN pay.transfer_amount>0 ELSE pay.payment_method=f.payment_method END)
     GROUP BY strftime('%Y-%m',r.returned_at)
 ), periods AS (SELECT period FROM sales UNION SELECT period FROM refunds)
 SELECT periods.period AS item,

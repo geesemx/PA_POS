@@ -67,21 +67,23 @@ Cada operación atribuida a una sesión registra tipo, cantidad, saldos anterior
 
 ## 8. Punto de venta
 
-Abre **Punto de venta**. El panel izquierdo busca y lista productos; el derecho contiene el carrito y el resumen.
+Abre **Punto de venta**. El panel izquierdo contiene el escáner y el carrito; el derecho contiene la búsqueda, el resumen y las acciones.
+
+Al iniciar sesión sin un turno propio, el sistema abre el flujo obligatorio **Apertura de Caja**. Verifica cajero, caja y fecha/hora; captura el fondo o usa un importe rápido ($500, $1,000, $1,500 o $2,000), que solo llena el campo. Si desglosas billetes/monedas, la suma debe coincidir con el fondo y se guarda junto con la apertura. Las observaciones son opcionales. Confirma **Abrir caja e iniciar turno** para comenzar; cancelar cierra la sesión.
 
 ### Buscar y agregar
 
-Escribe nombre, código interno o código de barras en el campo de búsqueda y selecciona el resultado para agregarlo. Un lector USB que emule teclado puede usarse en el campo **Escáner**: lee el código y termina con Enter. Si ya existe una línea para el mismo artículo, otro escaneo incrementa su cantidad en esa línea.
+Presiona **F2** o el botón de búsqueda. Escribe nombre, código interno o código de barras y navega resultados con ↑/↓; **Enter** agrega el seleccionado y **Esc** cierra. Los agotados aparecen deshabilitados. Un lector USB que emule teclado puede usarse en el campo **Escáner**: lee el código de barras o SKU y termina con Enter. Si ya existe una línea para el mismo artículo, otro escaneo incrementa su cantidad en esa línea.
 
 ### Carrito y total
 
 Selecciona una línea y usa **Cantidad** para modificarla, **Descuento** para aplicar el descuento permitido o **Quitar** para retirarla. Revisa precio unitario, cantidad, descuento, subtotal y total antes de cobrar. Los importes se calculan con precisión decimal; no se agregan impuestos en la política actual.
 
-Atajos: **F2** enfoca búsqueda, **F4** comienza el cobro, **Delete/Supr** quita la línea seleccionada y **Escape** cancela la operación con confirmación o cierra el diálogo activo según contexto.
+Atajos: **F2** abre la búsqueda de productos, **F12** abre/confirma el cobro, **F6** registra una entrada de efectivo, **F7** solicita autorización para retiro, **F8** genera corte X y **F9** inicia corte Z. **Delete/Supr** solicita autorización para quitar la línea seleccionada y **Escape** cancela la operación con confirmación según contexto.
 
-### Cobro en efectivo
+### Cobro
 
-Selecciona **Cobrar en efectivo** o presiona F4. Captura el efectivo recibido; debe ser mayor o igual al total. Revisa el cambio mostrado y confirma. La venta, detalle, pago, actualización del inventario y movimiento se registran como una sola operación; si ocurre un error, se revierte. Evita repetir la confirmación mientras se procesa.
+Selecciona **Cobrar** o presiona F12. Elige efectivo, tarjeta o pago mixto. Para efectivo, captura el importe recibido y revisa el cambio. Para tarjeta, captura el importe y, si se proporciona, su referencia. En mixto, captura el efectivo recibido y la parte de tarjeta; ambos deben cubrir exactamente el total después de calcular el cambio en efectivo. La tarjeta no incrementa el efectivo esperado de caja. La venta, asignaciones, actualización del inventario y efectivo neto se guardan en una sola operación; si ocurre un error, se revierte. Evita repetir la confirmación mientras se procesa.
 
 Al completarse, revisa la vista previa del ticket. Puedes usar la impresión disponible si hay impresora configurada, o exportar HTML e imprimirlo desde un navegador. El ticket incluye folio, fecha, cajero, líneas, importes, total, efectivo y cambio.
 

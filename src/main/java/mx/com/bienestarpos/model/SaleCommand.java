@@ -7,6 +7,12 @@ import java.util.List;
 public record SaleCommand(String idempotencyKey, long cashierUserId, LocalDateTime soldAt,
                           List<PricedSaleLine> lines, BigDecimal subtotal, BigDecimal discountTotal,
                           BigDecimal total, PaymentMethod paymentMethod, BigDecimal amountReceived,
-                          BigDecimal changeAmount) {
-    public SaleCommand { lines = List.copyOf(lines); }
+                          BigDecimal changeAmount, List<PaymentAllocation> payments) {
+    public SaleCommand { lines = List.copyOf(lines); payments = List.copyOf(payments); }
+    public SaleCommand(String idempotencyKey,long cashierUserId,LocalDateTime soldAt,List<PricedSaleLine> lines,
+                       BigDecimal subtotal,BigDecimal discountTotal,BigDecimal total,PaymentMethod paymentMethod,
+                       BigDecimal amountReceived,BigDecimal changeAmount){
+        this(idempotencyKey,cashierUserId,soldAt,lines,subtotal,discountTotal,total,paymentMethod,amountReceived,
+                changeAmount,List.of(new PaymentAllocation(paymentMethod,total,amountReceived,changeAmount,"")));
+    }
 }

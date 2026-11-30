@@ -99,6 +99,51 @@ class SaleServiceTest {
         assertEquals(0, new BigDecimal("10").compareTo(productDao.findProduct(productId).orElseThrow().stock()));
     }
 
+    @Test void recordsCardOnlyAndMixedPaymentsWithCashNetOfChange() throws Exception {
+        var mixed=sales.checkoutFromSession(List.of(new SaleLineRequest(productId,new BigDecimal("2"),BigDecimal.ZERO)),List.of(
+                new mx.com.bienestarpos.model.PaymentAllocation(mx.com.bienestarpos.model.PaymentMethod.CASH,new BigDecimal("10.00"),new BigDecimal("12.00"),new BigDecimal("2.00"),""),
+                new mx.com.bienestarpos.model.PaymentAllocation(mx.com.bienestarpos.model.PaymentMethod.CARD,new BigDecimal("20.00"),new BigDecimal("20.00"),BigDecimal.ZERO,"AUTH-42")),"mixed-key");
+        assertEquals(mx.com.bienestarpos.model.PaymentMethod.MIXED,mixed.paymentMethod());
+        assertEquals(2,mixed.payments().size());assertEquals(0,new BigDecimal("32.00").compareTo(mixed.amountReceived()));
+        assertEquals(0,new BigDecimal("2.00").compareTo(mixed.changeAmount()));
+        assertEquals("AUTH-42",mixed.payments().get(1).reference());
+        var card=sales.checkoutFromSession(List.of(new SaleLineRequest(productId,BigDecimal.ONE,BigDecimal.ZERO)),List.of(
+                new mx.com.bienestarpos.model.PaymentAllocation(mx.com.bienestarpos.model.PaymentMethod.CARD,new BigDecimal("15.00"),new BigDecimal("15.00"),BigDecimal.ZERO,"AUTH-43")),"card-key");
+        assertEquals(mx.com.bienestarpos.model.PaymentMethod.CARD,card.paymentMethod());
+        assertEquals(2,saleDao.findSales(new mx.com.bienestarpos.model.SaleSearchFilter("",null,null,mx.com.bienestarpos.model.PaymentMethod.CARD)).size());
+        try(var connection=DatabaseConnection.getConnection();var statement=connection.createStatement();
+            var result=statement.executeQuery("SELECT payment_method,cash_amount,card_amount,cash_received,change_amount FROM sale_payment WHERE sale_id="+mixed.id())){
+            assertTrue(result.next());assertEquals("MIXED",result.getString(1));assertEquals(0,new BigDecimal("10.00").compareTo(result.getBigDecimal(2)));
+            assertEquals(0,new BigDecimal("20.00").compareTo(result.getBigDecimal(3)));assertEquals(0,new BigDecimal("12.00").compareTo(result.getBigDecimal(4)));
+            assertEquals(0,new BigDecimal("2.00").compareTo(result.getBigDecimal(5)));
+        }
+        assertEquals(0,new BigDecimal("10.00").compareTo(new CashService(new mx.com.bienestarpos.dao.impl.SqliteCashDao()).snapshot().orElseThrow().expectedCash()));
+        var cut=new CashService(new mx.com.bienestarpos.dao.impl.SqliteCashDao()).cutX();
+        assertTrue(cut.snapshotJson().contains("\"totalVentas\":45"),cut.snapshotJson());assertTrue(cut.snapshotJson().contains("\"ventasEfectivo\":10"),cut.snapshotJson());assertTrue(cut.snapshotJson().contains("\"ventasTarjeta\":35"),cut.snapshotJson());
+        try(var connection=DatabaseConnection.getConnection();var statement=connection.createStatement()){
+            assertEquals(1,count(statement,"cash_movement WHERE movement_type='SALE'"));
+        }
+    }
+
+    @Test void rejectsPaymentAllocationsThatDoNotExactlyCoverSale() {
+        assertThrows(IllegalArgumentException.class,()->sales.checkoutFromSession(List.of(new SaleLineRequest(productId,BigDecimal.ONE,BigDecimal.ZERO)),List.of(
+                new mx.com.bienestarpos.model.PaymentAllocation(mx.com.bienestarpos.model.PaymentMethod.CARD,new BigDecimal("10.00"),new BigDecimal("10.00"),BigDecimal.ZERO,"")),"partial-payment"));
+        assertThrows(IllegalArgumentException.class,()->sales.checkoutFromSession(List.of(new SaleLineRequest(productId,BigDecimal.ONE,BigDecimal.ZERO)),List.of(
+                new mx.com.bienestarpos.model.PaymentAllocation(mx.com.bienestarpos.model.PaymentMethod.CASH,new BigDecimal("15.00"),new BigDecimal("15.00"),BigDecimal.ZERO,""),
+                new mx.com.bienestarpos.model.PaymentAllocation(mx.com.bienestarpos.model.PaymentMethod.CARD,new BigDecimal("1.00"),new BigDecimal("1.00"),BigDecimal.ZERO,"")),"overpayment"));
+        assertTrue(saleDao.findSales(new mx.com.bienestarpos.model.SaleSearchFilter("",null,null,null)).isEmpty());
+    }
+
+    @Test void refusesSaleWhenAuthenticatedUserDoesNotOwnTheOpenCashTurn() throws Exception {
+        CurrentSession.start(new User(999,"other.cashier","Otro cajero","ADMIN"));
+        assertThrows(IllegalStateException.class,()->sales.checkoutCashFromSession(
+                List.of(new SaleLineRequest(productId,BigDecimal.ONE,BigDecimal.ZERO)),new BigDecimal("20"),"foreign-cash-session"));
+        try(var connection=DatabaseConnection.getConnection();var statement=connection.createStatement()){
+            assertEquals(0,count(statement,"sale"));
+            assertEquals(0,count(statement,"cash_movement WHERE movement_type='SALE'"));
+        }
+    }
+
     private int count(java.sql.Statement statement, String table) throws Exception {
         try (var result = statement.executeQuery("SELECT COUNT(*) FROM " + table)) { assertTrue(result.next()); return result.getInt(1); }
     }

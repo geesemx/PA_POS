@@ -12,5 +12,5 @@ WHERE (f.from_date IS NULL OR date(r.returned_at)>=f.from_date)
   AND (f.category_id IS NULL OR p.category_id=f.category_id)
   AND (f.subcategory_id IS NULL OR p.subcategory_id=f.subcategory_id)
   AND (f.product_id IS NULL OR p.id=f.product_id)
-  AND (f.payment_method IS NULL OR pay.payment_method=f.payment_method)
+  AND (f.payment_method IS NULL OR CASE f.payment_method WHEN 'CASH' THEN pay.cash_amount>0 WHEN 'CARD' THEN pay.card_amount>0 WHEN 'TRANSFER' THEN pay.transfer_amount>0 ELSE pay.payment_method=f.payment_method END)
 ORDER BY r.returned_at DESC,r.id DESC,sl.product_name

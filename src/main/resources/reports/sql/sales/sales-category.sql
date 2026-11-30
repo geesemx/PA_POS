@@ -12,6 +12,6 @@ WHERE s.status='COMPLETED'
   AND (f.category_id IS NULL OR c.id=f.category_id)
   AND (f.subcategory_id IS NULL OR p.subcategory_id=f.subcategory_id)
   AND (f.user_id IS NULL OR s.cashier_user_id=f.user_id)
-  AND (f.payment_method IS NULL OR pay.payment_method=f.payment_method)
+  AND (f.payment_method IS NULL OR CASE f.payment_method WHEN 'CASH' THEN pay.cash_amount>0 WHEN 'CARD' THEN pay.card_amount>0 WHEN 'TRANSFER' THEN pay.transfer_amount>0 ELSE pay.payment_method=f.payment_method END)
   AND (f.product_id IS NULL OR p.id=f.product_id)
 GROUP BY c.id,c.name ORDER BY amount DESC,c.name

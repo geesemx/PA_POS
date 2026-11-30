@@ -25,11 +25,11 @@ class DatabaseInitializerTest {
                 }
                 try (var result = statement.executeQuery("SELECT setting_value FROM app_setting WHERE setting_key='schema_version'")) {
                     assertTrue(result.next());
-                    assertEquals("9", result.getString(1));
+                    assertEquals("11", result.getString(1));
                 }
-                try (var result = statement.executeQuery("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('category','subcategory','product','inventory_movement','sale','sale_line','sale_payment','sale_return','sale_return_line','user_admin_audit','cash_session','cash_movement','cash_audit','cash_x_report','cash_z_report','cash_count_detail')")) {
+                try (var result = statement.executeQuery("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('category','subcategory','product','inventory_movement','sale','sale_line','sale_payment','sale_return','sale_return_line','user_admin_audit','cash_session','cash_movement','cash_audit','cash_x_report','cash_z_report','cash_count_detail','cash_opening_count_detail')")) {
                     assertTrue(result.next());
-                    assertEquals(16, result.getInt(1));
+                    assertEquals(17, result.getInt(1));
                 }
             }
         } finally {
@@ -58,6 +58,46 @@ class DatabaseInitializerTest {
                 assertThrows(java.sql.SQLException.class, () -> statement.executeUpdate("UPDATE sale SET total=11 WHERE folio='OLD-1'"));
             }
         } finally { System.clearProperty("bienestarpos.db.path"); }
+    }
+
+    @Test void schemaElevenAddsOpeningCountsAndPaymentAllocationsIdempotently() throws Exception {
+        System.setProperty("bienestarpos.db.path", tempDir.resolve("cash-opening.db").toString());
+        try {
+            DatabaseInitializer.initialize();
+            DatabaseInitializer.initialize();
+            try(var connection=DatabaseConnection.getConnection();var statement=connection.createStatement();
+                var result=statement.executeQuery("SELECT setting_value FROM app_setting WHERE setting_key='schema_version'")){
+                assertTrue(result.next());assertEquals("11",result.getString(1));
+            }
+            try(var connection=DatabaseConnection.getConnection();var statement=connection.createStatement();
+                var result=statement.executeQuery("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='cash_opening_count_detail'")){
+                assertTrue(result.next());assertEquals(1,result.getInt(1));
+            }
+            try(var connection=DatabaseConnection.getConnection();var statement=connection.createStatement();var result=statement.executeQuery("PRAGMA table_info(sale_payment)")){
+                var columns=new java.util.HashSet<String>();while(result.next())columns.add(result.getString("name"));
+                assertTrue(columns.containsAll(java.util.Set.of("cash_amount","card_amount","transfer_amount","cash_received","card_reference")));
+            }
+        }finally{System.clearProperty("bienestarpos.db.path");}
+    }
+
+    @Test void migratesLegacySalePaymentRowsToNetTenderAllocations() throws Exception {
+        System.setProperty("bienestarpos.db.path",tempDir.resolve("legacy-payments.db").toString());
+        try{
+            try(var connection=DatabaseConnection.getConnection();var statement=connection.createStatement()){
+                statement.execute("CREATE TABLE app_user(id INTEGER PRIMARY KEY,username TEXT UNIQUE,password_hash TEXT,display_name TEXT,role TEXT,active INTEGER DEFAULT 1,created_at TEXT DEFAULT CURRENT_TIMESTAMP)");
+                statement.execute("INSERT INTO app_user(id,username,password_hash,display_name,role) VALUES(1,'legacy','hash','Legacy','ADMIN')");
+                statement.execute("CREATE TABLE sale(id INTEGER PRIMARY KEY,folio TEXT UNIQUE,idempotency_key TEXT UNIQUE,sold_at TEXT,cashier_user_id INTEGER,subtotal NUMERIC,discount_total NUMERIC,total NUMERIC,status TEXT)");
+                statement.execute("INSERT INTO sale(id,folio,idempotency_key,sold_at,cashier_user_id,subtotal,discount_total,total,status) VALUES(1,'OLD-1','OLD-K','2025-01-01T10:00:00',1,10,0,10,'COMPLETED')");
+                statement.execute("CREATE TABLE sale_payment(id INTEGER PRIMARY KEY,sale_id INTEGER,payment_method TEXT CHECK(payment_method IN ('CASH','CARD','TRANSFER')),amount_received NUMERIC,change_amount NUMERIC)");
+                statement.execute("INSERT INTO sale_payment VALUES(1,1,'CASH',12,2)");
+            }
+            DatabaseInitializer.initialize();
+            try(var connection=DatabaseConnection.getConnection();var statement=connection.createStatement();var result=statement.executeQuery("SELECT payment_method,amount_received,change_amount,cash_amount,cash_received FROM sale_payment WHERE sale_id=1")){
+                assertTrue(result.next());assertEquals("CASH",result.getString(1));assertEquals(0,new java.math.BigDecimal("12").compareTo(result.getBigDecimal(2)));
+                assertEquals(0,new java.math.BigDecimal("2").compareTo(result.getBigDecimal(3)));assertEquals(0,new java.math.BigDecimal("10").compareTo(result.getBigDecimal(4)));
+                assertEquals(0,new java.math.BigDecimal("12").compareTo(result.getBigDecimal(5)));
+            }
+        }finally{System.clearProperty("bienestarpos.db.path");}
     }
 
     @Test void seedsCatalogWithTwentyCategoriesFortySubcategoriesAndFourHundredProductsIdempotently() throws Exception {

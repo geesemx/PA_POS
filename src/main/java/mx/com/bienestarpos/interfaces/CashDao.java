@@ -15,6 +15,10 @@ import java.util.Optional;
 
 public interface CashDao {
     CashSession openSession(long userId, String terminalCode, BigDecimal openingFund, String notes, LocalDateTime openedAt);
+    default CashSession openSession(long userId, String terminalCode, BigDecimal openingFund, String notes,
+                                    LocalDateTime openedAt, List<CashCountLine> openingCountLines) {
+        return openSession(userId, terminalCode, openingFund, notes, openedAt);
+    }
     Optional<CashSession> findOpenSession(String terminalCode);
     Optional<CashSession> findSession(long sessionId);
     CashMovement recordMovement(long sessionId, long userId, CashMovementType type, BigDecimal amount,
@@ -29,4 +33,6 @@ public interface CashDao {
                        long expectedMovementCount, BigDecimal countedCash, String closingNotes,
                        List<CashCountLine> countLines, String snapshotJson);
     List<CashZReport> findZReports(Long userId);
+    void recordPosAuthorization(long sessionId, long requesterUserId, long authorizerUserId, String action,
+                                Long productId, LocalDateTime occurredAt, String details);
 }

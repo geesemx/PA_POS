@@ -1,5 +1,78 @@
 # Progreso real
 
+## Rediseño visual Bienestar POS y flujo OXXO (4 pantallas) — 2026-11-29
+
+- **Pantalla principal POS (`pos.fxml` + `PosController` + `app.css`)**: encabezado blanco con logo circular verde `WB`, título `Bienestar` + pill `POS` y fecha/hora en vivo; columna izquierda con barra de escaneo pill verde (`Enter ↵`) y tarjeta `Artículos en venta` usando `ListView` con celdas estilizadas (círculo verde de cantidad, nombre, precio unitario e importe total, más banner verde solo cuando existe descuento real); columna derecha con indicador de cajero/turno, botón `Buscar (F2)`, teclado numérico 4×4 funcional (`0-9`, `00`, `.`, `×` con autorización Admin, `⌫`, `C`, `Subtotal`) conectado al cálculo en vivo de `TOTAL | PAGO | CAMBIO`, `Opciones Gerenciales` y `Cancelar venta`.
+- **Modal Buscar Producto (`F2`)**: encabezado estilizado con badge `F2`, barra de búsqueda con botón limpiar, pills horizontales de categorías reales (`Todos` + categorías activas de SQLite), tabla con badges de existencia (verde, ámbar bajo stock, rojo agotado deshabilitado) y pie con atajos `[↑↓] Navegar`, `[Enter] Agregar`, `[Esc] Cerrar`.
+- **Modal Cobrar Venta (`F12`)**: diseño en dos columnas con resumen (`Subtotal`, `Descuento`, `TOTAL A PAGAR`), selector segmentado (`Efectivo`, `Tarjeta`, `Mixto`), opción funcional `Imprimir ticket automáticamente`, campo grande de `Monto recibido` (prellenado desde el teclado numérico si se capturó), botones rápidos (`Exacto`, `$100`, `$200`, `$500`) y caja verde de `CAMBIO A ENTREGAR` (o aviso de monto faltante).
+- **Pantalla Apertura de Caja (`cash-opening.fxml` + `CashOpeningController`) y Cambio de Turno**: vista dedicada mostrada automáticamente al iniciar sesión sin turno abierto, con barra superior `Bienestar POS`, tarjeta centrada, barra de turno (`Cajero`, `Caja`, `Turno` Matutino/Vespertino/Nocturno), campo de fondo inicial con botones rápidos (`$500`, `$1,000`, `$1,500`, `$2,000`), panel desplegable `Desglosar billetes` persistente, observaciones y botones `Cerrar sesión` / `Abrir Caja e Iniciar Turno`. Se añadió acción dedicada **Cambio de turno (Corte Z y cerrar sesión)** tanto en `Opciones Gerenciales` del POS como en `Control de caja`.
+- **Ajustes tras revisión visual (2026-11-29)**: se ocultaron el sidebar y la barra superior externa en modo POS y Apertura de Caja (`MainLayoutController.setFullScreenPosShell`) añadiendo botón `← Volver al POS` al visitar otros módulos; se movió el indicador de cajero/caja/turno a la barra superior de `pos.fxml` para evitar colisión con `Buscar producto (F2)`; se corrigió el despacho de acciones de `Opciones Gerenciales` (`Dialog<Runnable>` ejecutado tras cerrar el modal) y se incorporaron accesos directos a `Control de caja`, `Consultar productos`, `Historial de ventas`, `Panel administrativo` (ADMIN) y `Cerrar sesión`.
+- **Verificación**: `mvn clean test` — BUILD SUCCESS, 94 pruebas ejecutadas, 0 fallas/errores (incluye `FxmlResourcesTest` ampliado para `cash-opening.fxml` y validación de pesos CSS y bindings); `git diff --check` limpio. QA visual en escritorio JavaFX sigue pendiente por falta de display accesible en este entorno.
+
+## Cobro con efectivo, tarjeta y pago mixto — 2026-11-29
+
+- La ventana F12 permite efectivo, tarjeta o mixto; muestra total, importes por método, referencia opcional de tarjeta, cambio y monto faltante. El servicio valida suma exacta, evita pagos duplicados/inválidos y conserva idempotencia del checkout.
+- La migración aditiva a esquema 11 amplía `sale_payment` y migra los pagos anteriores a sus columnas de asignación. Historial, reportes por método, ticket y exportación muestran el pago mixto sin duplicar ventas.
+- La caja registra únicamente efectivo aplicado neto del cambio; tarjeta/transferencia no aumentan saldo. X/Z resumen ventas por método y total de venta.
+- Pruebas añadidas para migración de pago histórico, tarjeta y mixto, referencias, efectivo neto, búsqueda por método y rechazo de asignaciones incompletas. Verificación final: `mvn clean test` — BUILD SUCCESS, 94 pruebas, 0 fallas/errores; QA gráfico JavaFX sigue pendiente.
+
+## Apertura de caja con desglose persistente — 2026-11-29
+
+- Apertura obligatoria con identidad real, fecha/hora, importes rápidos que no confirman, observaciones y conteo opcional. Los detalles de denominación se guardan inmutables en la misma transacción que la sesión, movimiento y auditoría.
+- Migración aditiva a esquema 10. Pruebas cubren validación, persistencia, inmutabilidad e interrupción transaccional.
+- Verificación de apertura: `mvn clean test` — BUILD SUCCESS, 91 pruebas, 0 fallas/errores; QA visual aún pendiente por falta de escritorio accesible.
+
+## Apertura de caja y desglose de fondo — 2026-11-29
+
+- El diálogo obligatorio de apertura identifica cajero autenticado, caja lógica `CAJA-1`, nuevo turno y fecha/hora viva; ofrece botones $500, $1,000, $1,500 y $2,000 que solo rellenan el importe.
+- El desglose opcional se valida contra el fondo declarado y el catálogo de denominaciones en `CashService`, y se persiste con una migración aditiva a esquema 10 en `cash_opening_count_detail`. Los detalles son inmutables y la apertura, fondo/movimiento, auditoría y desglose confirman o revierten en una sola transacción.
+- Se agregaron pruebas de esquema/idempotencia, coincidencia de total, persistencia, inmutabilidad y rollback por fallo de auditoría.
+- Verificación: `mvn clean test` — BUILD SUCCESS, 91 pruebas, 0 fallas/errores. QA visual/operativo del diálogo en escritorio JavaFX sigue pendiente.
+
+## Búsqueda de producto con teclado — 2026-11-29
+
+- El diálogo de búsqueda presenta catálogo real en tabla con código, producto, existencia y precio, conserva filtro de categoría y búsqueda dinámica parametrizada del DAO existente.
+- Flechas ↑/↓ permiten moverse por los resultados, Enter agrega el seleccionado, doble clic/botón agrega, y Esc cierra. Resultados agotados quedan deshabilitados y el controlador impide agregarlos.
+- El campo de escaneo ahora reconoce coincidencia exacta por código de barras o SKU; se mantiene el incremento de unidades y validación de stock del carrito.
+- Verificación: `mvn clean test` — BUILD SUCCESS, 88 pruebas, 0 fallas/errores. El entorno no permite probar interacción gráfica real; QA visual y de teclado con JavaFX queda pendiente.
+
+## Diseño de la pantalla POS — 2026-11-29
+
+- Se reorganizó el módulo en dos zonas: carrito/escáner y panel de búsqueda, resumen de importes y cobro; se aplicó el verde, encabezado con marca POS y fecha/reloj actualizados cada segundo.
+- La cabecera muestra al cajero autenticado y los datos reales del turno (caja, folio, hora de apertura y efectivo esperado). Se conservó la validación de turno en caja antes de cobrar.
+- F2 abre el catálogo de búsqueda y F12 inicia/confirma el flujo de cobro en efectivo; siguen disponibles F6–F9 para acciones de caja. Se añadió “Opciones Gerenciales” con acceso al control de caja y al catálogo existente, que conserva sus verificaciones de permiso.
+- Verificación: `mvn clean test` — BUILD SUCCESS, 88 pruebas, 0 fallas/errores; XML FXML, bindings y literales monetarios verificados por pruebas. QA visual de la ventana JavaFX aún no disponible en este entorno.
+- Alcance: esta iteración implementa el diseño de la pantalla principal. Cobro con tarjeta/mixto y selección de producto por flechas pertenecen a las etapas posteriores del brief y no se simulan aquí.
+
+## Acciones de caja desde el POS — 2026-11-29
+
+- Se añadió menú de Acciones de caja con consulta de movimientos, entrada, retiro, corte X y cierre Z. F6–F9 ejecutan entrada, retiro, X y Z; los atajos no disparan mientras se escribe.
+- Entradas y retiros persisten por `CashService`; retiros requieren reautenticación ADMIN y evento auditado. El corte X persiste snapshot sin cerrar el turno.
+- El arqueo/corte Z recalcula efectivo contado/diferencia en vivo, requiere motivo para cualquier descuadre, confirma el cierre, bloquea si hay una venta pendiente y deshabilita cobros al cerrar.
+- Verificación: `mvn clean test` — BUILD SUCCESS, 88 pruebas, 0 fallas/errores; FXML y handlers estructurales pasan. QA visual aún pendiente por falta de escritorio accesible.
+
+## Autorizaciones del carrito POS — 2026-11-29
+
+- Disminuir cantidad, quitar producto, cancelar una venta con contenido y aumentar un descuento solicitan usuario y contraseña de una cuenta ADMIN activa; el solicitante no puede aprobar su propia operación.
+- Cada permiso se valida contra `AuthenticationService`, y el cambio del carrito sucede solo tras autenticar correctamente.
+- `PosAuthorizationService` persiste evento inmutable en `cash_audit` dentro del turno propio, con solicitante, aprobador, acción, producto/cantidades y motivo. La contraseña se limpia y nunca se guarda.
+- Verificación: `mvn clean test` — BUILD SUCCESS, 88 pruebas, 0 fallas/errores; nuevas pruebas verifican ADMIN autorizado, cajero, credenciales incorrectas, autoautorización, auditoría y su inmutabilidad. `git diff --check` pendiente de revisión final.
+
+## Ergonomía principal del POS — 2026-11-29
+
+- El FXML principal centra la venta en el carrito, escáner y cobro; el catálogo dejó de estar permanentemente visible.
+- `Buscar producto`/F2 abre el catálogo modal; la primera iteración usaba tarjetas, y el rediseño del 2026-11-29 lo sustituyó por tabla seleccionable con navegación de teclado.
+- La barra operativa muestra cajero, turno/caja/efectivo esperado, estado de apertura, hora y fecha. El reloj JavaFX actualiza cada segundo y se detiene al retirar la vista.
+- Atajos actuales: F2 búsqueda, F12 cobro, F6–F9 operaciones de caja, Supr quitar (cuando el carrito tiene foco), Esc cancelar (fuera de campos de texto).
+- Verificación: `mvn clean test` — BUILD SUCCESS, 86 pruebas, 0 fallas/errores; incluye estructura y bindings FXML. La carga interactiva y QA visual JavaFX siguen pendientes por falta de escritorio accesible.
+
+## Flujo obligatorio de turno al iniciar sesión — 2026-11-29
+
+- El layout valida el turno de `CAJA-1` abierto por el usuario autenticado. Si existe, continúa al módulo inicial permitido; si no, abre Control de caja y presenta automáticamente el diálogo de apertura.
+- Cancelar la apertura cierra la sesión y regresa al login. Si la caja está abierta por otra cuenta, informa al usuario y vuelve al login en vez de compartir el turno.
+- El checkout valida dentro de la transacción que el turno corresponda al cajero autenticado. El POS informa y bloquea el cobro cuando no existe turno propio.
+- Verificación: `mvn clean test` — BUILD SUCCESS, 86 pruebas, 0 fallas/errores; incluye prueba de venta con sesión ajena. `FxmlResourcesTest` verifica los enlaces estructurales; no se pudo hacer QA visual JavaFX sin escritorio accesible.
+
 ## Etapa 10B — Persistencia base de control de caja — 2026-11-27
 
 - Se migró de forma aditiva el esquema SQLite a versión 7. Se agregaron `cash_session`, `cash_movement`, `cash_audit`, `cash_x_report` y `cash_z_report`, restricciones, índices e inmutabilidad para movimientos y auditoría.
@@ -14,7 +87,7 @@
 - Una venta nueva requiere turno abierto. El DAO asocia la venta al turno y registra `SALE` por el total neto cobrado más la auditoría, en la misma transacción que la venta, el pago y el inventario. Reintentos idempotentes devuelven la venta existente sin crear otro movimiento.
 - Las devoluciones solicitan método (`CASH`, `CARD` o `TRANSFER`). Un reembolso en efectivo requiere turno abierto y fondos disponibles, crea un `REFUND` más auditoría dentro de la misma transacción de devolución e inventario; tarjeta/transferencia no cambia el efectivo físico. Las dos pantallas existentes incluyen selector de método.
 - Verificación: `mvn -q -DskipTests package` y `mvn -q test` completaron sin fallas; pruebas de integración verifican rollback de venta/devolución, ingreso único, reembolso efectivo, devolución no monetaria en caja y método histórico desconocido mediante la migración.
-- Pendiente: pago mixto todavía no existe en el POS; la política actual continúa registrando solo pagos en efectivo. No hay aún UI de control de turnos, cortes X/Z ni arqueo.
+- En esta subetapa todavía no existía pago mixto; quedó implementado en la ampliación del 2026-11-29 registrada al inicio de este documento. No había UI de control de turnos, cortes X/Z ni arqueo.
 
 ## Etapa 10D — Estado y movimientos de caja — 2026-11-27
 

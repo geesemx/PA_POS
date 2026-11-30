@@ -40,11 +40,24 @@ public class CashService {
     public CashService(CashDao cash) { this.cash = Objects.requireNonNull(cash); }
 
     public CashSession open(BigDecimal openingFund, String notes) {
+        return open(openingFund,notes,List.of());
+    }
+    public CashSession open(BigDecimal openingFund, String notes,List<CashCountLine> openingCountLines) {
         AccessControlService.require(Permission.CASH_OPEN);
         BigDecimal amount = money(openingFund, true);
-        return cash.openSession(CurrentSession.requireUser().id(), DEFAULT_TERMINAL, amount, text(notes, 500), LocalDateTime.now());
+        List<CashCountLine> counts=validateOpeningCounts(openingFund,openingCountLines);
+        return cash.openSession(CurrentSession.requireUser().id(), DEFAULT_TERMINAL, amount, text(notes, 500), LocalDateTime.now(),counts);
     }
+    public String terminalCode(){return DEFAULT_TERMINAL;}
     public Optional<CashSession> current() { AccessControlService.require(Permission.CASH_X_READ); return cash.findOpenSession(DEFAULT_TERMINAL); }
+    public Optional<CashSession> currentForCurrentUser() {
+        var user=CurrentSession.requireUser();
+        return current().map(session->{
+            if(session.openedBy()!=user.id()) throw new IllegalStateException(
+                    "La caja "+session.terminalCode()+" ya está abierta por "+session.cashierName()+" ("+session.folio()+").");
+            return session;
+        });
+    }
     public Optional<CashSnapshot> snapshot() {
         AccessControlService.require(Permission.CASH_X_READ);
         Optional<CashSession> current = cash.findOpenSession(DEFAULT_TERMINAL);
@@ -62,6 +75,20 @@ public class CashService {
                 movements.stream().filter(m->m.type()==CashMovementType.REFUND).count(),movements));
     }
     public List<CashCountLine> denominations(){return DENOMINATIONS;}
+
+    private List<CashCountLine> validateOpeningCounts(BigDecimal openingFund,List<CashCountLine> lines){
+        if(lines==null||lines.isEmpty())return List.of();
+        var allowed=DENOMINATIONS.stream().collect(java.util.stream.Collectors.toMap(CashCountLine::denominationCode,line->line));
+        var seen=new java.util.HashSet<String>();var normalized=new java.util.ArrayList<CashCountLine>();BigDecimal total=BigDecimal.ZERO.setScale(2);
+        for(CashCountLine line:lines){
+            if(line==null||line.denominationCode()==null||!seen.add(line.denominationCode()))throw new IllegalArgumentException("El desglose contiene denominaciones duplicadas o inválidas.");
+            CashCountLine canonical=allowed.get(line.denominationCode());
+            if(canonical==null||line.value()==null||line.value().compareTo(canonical.value())!=0||line.quantity()<0)throw new IllegalArgumentException("El desglose contiene una denominación o cantidad inválida.");
+            CashCountLine valid=new CashCountLine(canonical.denominationCode(),canonical.label(),canonical.value(),line.quantity());normalized.add(valid);total=total.add(valid.subtotal());
+        }
+        if(total.compareTo(money(openingFund,true))!=0)throw new IllegalArgumentException("El fondo inicial debe coincidir con el desglose de denominaciones.");
+        return List.copyOf(normalized);
+    }
     public CashMovement cashIn(BigDecimal amount,String concept,String notes){return movement(CashMovementType.CASH_IN,amount,concept,"","",notes,true);}
     public CashMovement cashOut(BigDecimal amount,String concept,String notes){return movement(CashMovementType.CASH_OUT,amount,concept,"","",notes,true);}
     public CashMovement expense(BigDecimal amount,String concept,String notes,boolean paidCash){return expense(amount,concept,"Otros","",notes,paidCash);}

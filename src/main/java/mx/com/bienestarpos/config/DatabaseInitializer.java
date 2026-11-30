@@ -40,7 +40,7 @@ public final class DatabaseInitializer {
                         updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                     )
                     """);
-                statement.execute("INSERT INTO app_setting(setting_key, setting_value) VALUES ('schema_version', '9') ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value, updated_at=CURRENT_TIMESTAMP");
+                statement.execute("INSERT INTO app_setting(setting_key, setting_value) VALUES ('schema_version', '11') ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value, updated_at=CURRENT_TIMESTAMP");
                 statement.execute("""
                     CREATE TABLE IF NOT EXISTS user_admin_audit (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -162,11 +162,17 @@ public final class DatabaseInitializer {
                     CREATE TABLE IF NOT EXISTS sale_payment (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
                         sale_id INTEGER NOT NULL REFERENCES sale(id),
-                        payment_method TEXT NOT NULL CHECK(payment_method IN ('CASH','CARD','TRANSFER')),
+                        payment_method TEXT NOT NULL CHECK(payment_method IN ('CASH','CARD','TRANSFER','MIXED')),
                         amount_received NUMERIC NOT NULL CHECK(amount_received >= 0),
-                        change_amount NUMERIC NOT NULL CHECK(change_amount >= 0)
+                        change_amount NUMERIC NOT NULL CHECK(change_amount >= 0),
+                        cash_amount NUMERIC NOT NULL DEFAULT 0 CHECK(cash_amount >= 0),
+                        card_amount NUMERIC NOT NULL DEFAULT 0 CHECK(card_amount >= 0),
+                        transfer_amount NUMERIC NOT NULL DEFAULT 0 CHECK(transfer_amount >= 0),
+                        cash_received NUMERIC NOT NULL DEFAULT 0 CHECK(cash_received >= 0),
+                        card_reference TEXT NOT NULL DEFAULT ''
                     )
                     """);
+                migrateSalePayments(connection);
                 statement.execute("CREATE INDEX IF NOT EXISTS idx_sale_sold_at ON sale(sold_at DESC)");
                 statement.execute("CREATE INDEX IF NOT EXISTS idx_sale_line_sale ON sale_line(sale_id)");
                 statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_sale_update BEFORE UPDATE ON sale BEGIN SELECT RAISE(ABORT, 'sales are immutable'); END");
@@ -316,6 +322,21 @@ public final class DatabaseInitializer {
                 statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_cash_count_update BEFORE UPDATE ON cash_count_detail BEGIN SELECT RAISE(ABORT, 'cash counts are immutable'); END");
                 statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_cash_count_delete BEFORE DELETE ON cash_count_detail BEGIN SELECT RAISE(ABORT, 'cash counts cannot be deleted'); END");
                 statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_cash_count_after_close BEFORE INSERT ON cash_count_detail WHEN (SELECT cs.status FROM cash_session cs JOIN cash_z_report z ON z.session_id=cs.id WHERE z.id=NEW.z_report_id)!='OPEN' BEGIN SELECT RAISE(ABORT, 'cannot add count detail after cash session close'); END");
+                statement.execute("""
+                    CREATE TABLE IF NOT EXISTS cash_opening_count_detail (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        session_id INTEGER NOT NULL REFERENCES cash_session(id),
+                        denomination_code TEXT NOT NULL,
+                        denomination_label TEXT NOT NULL,
+                        denomination_value NUMERIC NOT NULL CHECK(denomination_value > 0),
+                        quantity INTEGER NOT NULL CHECK(quantity >= 0),
+                        subtotal NUMERIC NOT NULL CHECK(subtotal >= 0),
+                        UNIQUE(session_id,denomination_code)
+                    )
+                    """);
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_cash_opening_count_update BEFORE UPDATE ON cash_opening_count_detail BEGIN SELECT RAISE(ABORT, 'cash opening counts are immutable'); END");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_cash_opening_count_delete BEFORE DELETE ON cash_opening_count_detail BEGIN SELECT RAISE(ABORT, 'cash opening counts cannot be deleted'); END");
+                statement.execute("CREATE TRIGGER IF NOT EXISTS prevent_cash_opening_count_after_close BEFORE INSERT ON cash_opening_count_detail WHEN (SELECT status FROM cash_session WHERE id=NEW.session_id)!='OPEN' BEGIN SELECT RAISE(ABORT, 'cannot add opening count to a closed cash session'); END");
                 ensureColumn(connection, "sale", "cash_session_id", "INTEGER REFERENCES cash_session(id)");
                 ensureColumn(connection, "sale_return", "refund_method", "TEXT NOT NULL DEFAULT 'UNKNOWN'");
                 try (var query = statement.executeQuery("PRAGMA quick_check")) {
@@ -338,6 +359,45 @@ public final class DatabaseInitializer {
         }
         if (!exists) try (var statement = connection.createStatement()) {
             statement.execute("ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition);
+        }
+    }
+
+    private static void migrateSalePayments(java.sql.Connection connection)throws SQLException{
+        if(hasColumn(connection,"sale_payment","cash_amount"))return;
+        try(var statement=connection.createStatement()){
+            statement.execute("DROP TRIGGER IF EXISTS prevent_sale_payment_update");
+            statement.execute("DROP TRIGGER IF EXISTS prevent_sale_payment_delete");
+            statement.execute("""
+                CREATE TABLE sale_payment_v11 (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    sale_id INTEGER NOT NULL REFERENCES sale(id),
+                    payment_method TEXT NOT NULL CHECK(payment_method IN ('CASH','CARD','TRANSFER','MIXED')),
+                    amount_received NUMERIC NOT NULL CHECK(amount_received >= 0),
+                    change_amount NUMERIC NOT NULL CHECK(change_amount >= 0),
+                    cash_amount NUMERIC NOT NULL DEFAULT 0 CHECK(cash_amount >= 0),
+                    card_amount NUMERIC NOT NULL DEFAULT 0 CHECK(card_amount >= 0),
+                    transfer_amount NUMERIC NOT NULL DEFAULT 0 CHECK(transfer_amount >= 0),
+                    cash_received NUMERIC NOT NULL DEFAULT 0 CHECK(cash_received >= 0),
+                    card_reference TEXT NOT NULL DEFAULT ''
+                )
+                """);
+            statement.execute("""
+                INSERT INTO sale_payment_v11(id,sale_id,payment_method,amount_received,change_amount,cash_amount,card_amount,transfer_amount,cash_received,card_reference)
+                SELECT id,sale_id,payment_method,amount_received,change_amount,
+                       CASE WHEN payment_method='CASH' THEN amount_received-change_amount ELSE 0 END,
+                       CASE WHEN payment_method='CARD' THEN amount_received ELSE 0 END,
+                       CASE WHEN payment_method='TRANSFER' THEN amount_received ELSE 0 END,
+                       CASE WHEN payment_method='CASH' THEN amount_received ELSE 0 END,'' FROM sale_payment
+                """);
+            statement.execute("DROP TABLE sale_payment");
+            statement.execute("ALTER TABLE sale_payment_v11 RENAME TO sale_payment");
+        }
+    }
+
+    private static boolean hasColumn(java.sql.Connection connection,String table,String column)throws SQLException{
+        try(var statement=connection.createStatement();var result=statement.executeQuery("PRAGMA table_info("+table+")")){
+            while(result.next())if(column.equalsIgnoreCase(result.getString("name")))return true;
+            return false;
         }
     }
 }

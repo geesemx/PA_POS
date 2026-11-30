@@ -8,7 +8,7 @@ JOIN sale s ON s.id=r.sale_id JOIN sale_payment pay ON pay.sale_id=s.id
 WHERE (f.from_date IS NULL OR date(r.returned_at)>=f.from_date)
   AND (f.to_date IS NULL OR date(r.returned_at)<=f.to_date)
   AND (f.user_id IS NULL OR r.user_id=f.user_id)
-  AND (f.payment_method IS NULL OR pay.payment_method=f.payment_method)
+  AND (f.payment_method IS NULL OR CASE f.payment_method WHEN 'CASH' THEN pay.cash_amount>0 WHEN 'CARD' THEN pay.card_amount>0 WHEN 'TRANSFER' THEN pay.transfer_amount>0 ELSE pay.payment_method=f.payment_method END)
   AND (f.category_id IS NULL AND f.subcategory_id IS NULL OR EXISTS (
       SELECT 1 FROM sale_return_line rl JOIN sale_line sl ON sl.id=rl.sale_line_id JOIN product p ON p.id=sl.product_id
       WHERE rl.return_id=r.id AND (f.category_id IS NULL OR p.category_id=f.category_id)

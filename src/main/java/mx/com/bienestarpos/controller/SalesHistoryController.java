@@ -62,7 +62,7 @@ public class SalesHistoryController {
         itemsColumn.setCellValueFactory(cell -> new SimpleStringProperty(Integer.toString(cell.getValue().itemCount())));
         paymentColumn.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().paymentMethod().label()));
         totalColumn.setCellValueFactory(cell -> new SimpleStringProperty(money(cell.getValue().total())));
-        paymentFilter.setItems(FXCollections.observableArrayList("Todas", PaymentMethod.CASH.label(), PaymentMethod.CARD.label(), PaymentMethod.TRANSFER.label()));
+        paymentFilter.setItems(FXCollections.observableArrayList("Todas", PaymentMethod.CASH.label(), PaymentMethod.CARD.label(), PaymentMethod.TRANSFER.label(),PaymentMethod.MIXED.label()));
         paymentFilter.getSelectionModel().selectFirst();
         salesTable.setRowFactory(table -> { TableRow<SaleListItem> row = new TableRow<>(); row.setOnMouseClicked(event -> { if (event.getClickCount() == 2 && !row.isEmpty()) showTicket(); }); return row; });
         queryField.textProperty().addListener((observable, oldValue, newValue) -> search());

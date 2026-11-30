@@ -25,7 +25,7 @@ public class SqliteSaleDao implements SaleDao {
         if (filter != null && filter.query() != null && !filter.query().isBlank()) sql.append(" AND (s.folio LIKE ? ESCAPE '\\' OR COALESCE(NULLIF(s.cashier_username_snapshot,''),u.username) LIKE ? ESCAPE '\\' OR COALESCE(NULLIF(s.cashier_name_snapshot,''),u.display_name) LIKE ? ESCAPE '\\')");
         if (filter != null && filter.fromDate() != null) sql.append(" AND substr(s.sold_at,1,10)>=?");
         if (filter != null && filter.toDate() != null) sql.append(" AND substr(s.sold_at,1,10)<=?");
-        if (filter != null && filter.paymentMethod() != null) sql.append(" AND p.payment_method=?");
+        if (filter != null && filter.paymentMethod() != null) sql.append(" AND CASE ? WHEN 'CASH' THEN p.cash_amount>0 WHEN 'CARD' THEN p.card_amount>0 WHEN 'TRANSFER' THEN p.transfer_amount>0 ELSE p.payment_method=? END");
         if (filter != null && filter.cashierUserId() != null) sql.append(" AND s.cashier_user_id=?");
         sql.append(" GROUP BY s.id ORDER BY s.sold_at DESC,s.id DESC");
         try (var connection = DatabaseConnection.getConnection(); var statement = connection.prepareStatement(sql.toString())) {
@@ -36,7 +36,7 @@ public class SqliteSaleDao implements SaleDao {
             }
             if (filter != null && filter.fromDate() != null) statement.setString(index++, filter.fromDate().toString());
             if (filter != null && filter.toDate() != null) statement.setString(index++, filter.toDate().toString());
-            if (filter != null && filter.paymentMethod() != null) statement.setString(index++, filter.paymentMethod().name());
+            if (filter != null && filter.paymentMethod() != null) { statement.setString(index++, filter.paymentMethod().name()); statement.setString(index++, filter.paymentMethod().name()); }
             if (filter != null && filter.cashierUserId() != null) statement.setLong(index, filter.cashierUserId());
             try (var result = statement.executeQuery()) {
                 List<SaleListItem> items = new ArrayList<>();
@@ -61,7 +61,7 @@ public class SqliteSaleDao implements SaleDao {
                 Optional<SaleReceipt> duplicate = findByIdempotencyKey(connection, command.idempotencyKey());
                 if (duplicate.isPresent()) { connection.commit(); return duplicate.get(); }
                 verifyCashier(connection, command.cashierUserId());
-                long cashSessionId = requireOpenCashSession(connection);
+                long cashSessionId = requireOpenCashSession(connection, command.cashierUserId());
                 String folio = "BPOS-" + command.soldAt().format(DateTimeFormatter.ofPattern("yyyyMMdd")) + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(java.util.Locale.ROOT);
                 long saleId = insertSale(connection, command, folio, cashSessionId);
                 for (PricedSaleLine line : command.lines()) {
@@ -120,16 +120,22 @@ public class SqliteSaleDao implements SaleDao {
         }
     }
 
-    private long requireOpenCashSession(Connection c) throws SQLException {
-        try (var s=c.prepareStatement("SELECT id FROM cash_session WHERE terminal_code='CAJA-1' AND status='OPEN'")) {
-            try(var r=s.executeQuery()){if(!r.next())throw new SQLException("Abre la caja antes de registrar una venta.");return r.getLong(1);}
+    private long requireOpenCashSession(Connection c,long cashierUserId) throws SQLException {
+        try (var s=c.prepareStatement("SELECT id FROM cash_session WHERE terminal_code='CAJA-1' AND status='OPEN' AND opened_by=?")) {
+            s.setLong(1,cashierUserId);
+            try(var r=s.executeQuery()){
+                if(!r.next())throw new SQLException("Abre tu turno de caja antes de registrar una venta.");
+                return r.getLong(1);
+            }
         }
     }
 
     private void insertCashSaleMovement(Connection c,long sessionId,long saleId,SaleCommand command,String folio)throws SQLException{
+        BigDecimal cashAmount=command.payments().stream().filter(p->p.method()==PaymentMethod.CASH).map(mx.com.bienestarpos.model.PaymentAllocation::amount).reduce(BigDecimal.ZERO,BigDecimal::add);
+        if(cashAmount.signum()==0)return;
         String sql="INSERT INTO cash_movement(session_id,movement_type,amount,user_id,occurred_at,concept,reference,sale_id) VALUES(?,'SALE',?,?,?,?,?,?)";
-        try(var s=c.prepareStatement(sql)){s.setLong(1,sessionId);s.setBigDecimal(2,command.total());s.setLong(3,command.cashierUserId());s.setString(4,command.soldAt().toString());s.setString(5,"Venta en efectivo");s.setString(6,folio);s.setLong(7,saleId);if(s.executeUpdate()!=1)throw new SQLException("No se registró el efectivo de la venta.");}
-        try(var s=c.prepareStatement("INSERT INTO cash_audit(session_id,user_id,action,record_type,record_id,occurred_at,details) VALUES(?,?,'SALE','cash_movement',?,?,?)")){s.setLong(1,sessionId);s.setLong(2,command.cashierUserId());s.setLong(3,lastId(c));s.setString(4,command.soldAt().toString());s.setString(5,"Entrada de efectivo por venta "+folio+"; total="+command.total().toPlainString());s.executeUpdate();}
+        try(var s=c.prepareStatement(sql)){s.setLong(1,sessionId);s.setBigDecimal(2,cashAmount);s.setLong(3,command.cashierUserId());s.setString(4,command.soldAt().toString());s.setString(5,"Efectivo neto de venta");s.setString(6,folio);s.setLong(7,saleId);if(s.executeUpdate()!=1)throw new SQLException("No se registró el efectivo de la venta.");}
+        try(var s=c.prepareStatement("INSERT INTO cash_audit(session_id,user_id,action,record_type,record_id,occurred_at,details) VALUES(?,?,'SALE','cash_movement',?,?,?)")){s.setLong(1,sessionId);s.setLong(2,command.cashierUserId());s.setLong(3,lastId(c));s.setString(4,command.soldAt().toString());s.setString(5,"Efectivo neto por venta "+folio+"; importe="+cashAmount.toPlainString());s.executeUpdate();}
     }
     private long lastId(Connection c)throws SQLException{try(var s=c.createStatement();var r=s.executeQuery("SELECT last_insert_rowid()")){if(!r.next())throw new SQLException("No se obtuvo el identificador del movimiento.");return r.getLong(1);}}
 
@@ -173,16 +179,32 @@ public class SqliteSaleDao implements SaleDao {
     }
 
     private void insertPayment(Connection c, long saleId, SaleCommand cmd) throws SQLException {
-        String sql = "INSERT INTO sale_payment(sale_id,payment_method,amount_received,change_amount) VALUES(?,?,?,?)";
+        if(cmd.payments()==null||cmd.payments().isEmpty())throw new SQLException("La venta no contiene formas de pago.");
+        BigDecimal cash=BigDecimal.ZERO,card=BigDecimal.ZERO,transfer=BigDecimal.ZERO,cashReceived=BigDecimal.ZERO;
+        BigDecimal applied=BigDecimal.ZERO,receivedTotal=BigDecimal.ZERO,changeTotal=BigDecimal.ZERO;String cardReference="";int methodCount=0;PaymentMethod onlyMethod=null;
+        java.util.EnumSet<PaymentMethod> seenMethods=java.util.EnumSet.noneOf(PaymentMethod.class);
+        for(var payment:cmd.payments())if(payment==null||payment.method()==null||payment.amount()==null||payment.amountReceived()==null||payment.changeAmount()==null||!seenMethods.add(payment.method()))throw new SQLException("La venta contiene una asignación de pago incompleta o duplicada.");
+        for(var payment:cmd.payments())switch(payment.method()){
+            case CASH->{cash=cash.add(payment.amount());cashReceived=cashReceived.add(payment.amountReceived());}
+            case CARD->{card=card.add(payment.amount());if(payment.reference()!=null&&!payment.reference().isBlank())cardReference=payment.reference();}
+            case TRANSFER->transfer=transfer.add(payment.amount());
+            case MIXED->throw new SQLException("MIXED es un resumen, no una forma de pago individual.");
+        }
+        for(var payment:cmd.payments()){if(payment.method()==null||payment.amount()==null||payment.amountReceived()==null||payment.changeAmount()==null)throw new SQLException("La venta contiene una asignación de pago incompleta.");applied=applied.add(payment.amount());receivedTotal=receivedTotal.add(payment.amountReceived());changeTotal=changeTotal.add(payment.changeAmount());methodCount++;onlyMethod=payment.method();}
+        PaymentMethod expectedMethod=methodCount==1?onlyMethod:PaymentMethod.MIXED;
+        if(applied.compareTo(cmd.total())!=0||receivedTotal.compareTo(cmd.amountReceived())!=0||changeTotal.compareTo(cmd.changeAmount())!=0||expectedMethod!=cmd.paymentMethod()||cashReceived.subtract(cash).compareTo(changeTotal)!=0)
+            throw new SQLException("Los importes del pago no cuadran con el total de la venta.");
+        String sql = "INSERT INTO sale_payment(sale_id,payment_method,amount_received,change_amount,cash_amount,card_amount,transfer_amount,cash_received,card_reference) VALUES(?,?,?,?,?,?,?,?,?)";
         try (var statement = c.prepareStatement(sql)) {
             statement.setLong(1, saleId); statement.setString(2, cmd.paymentMethod().name()); statement.setBigDecimal(3, cmd.amountReceived()); statement.setBigDecimal(4, cmd.changeAmount());
+            statement.setBigDecimal(5,cash);statement.setBigDecimal(6,card);statement.setBigDecimal(7,transfer);statement.setBigDecimal(8,cashReceived);statement.setString(9,cardReference);
             if (statement.executeUpdate() != 1) throw new SQLException("No se pudo guardar el pago.");
         }
     }
 
     private SaleReceipt loadReceipt(Connection c, long saleId) throws SQLException {
-        String sql = "SELECT s.*,u.username,u.display_name,p.payment_method,p.amount_received,p.change_amount FROM sale s JOIN app_user u ON u.id=s.cashier_user_id JOIN sale_payment p ON p.sale_id=s.id WHERE s.id=?";
-        String folio; java.time.LocalDateTime soldAt; String username; String displayName; BigDecimal subtotal; BigDecimal discount; BigDecimal total; PaymentMethod method; BigDecimal received; BigDecimal change;
+        String sql = "SELECT s.*,u.username,u.display_name,p.payment_method,p.amount_received,p.change_amount,p.cash_amount,p.card_amount,p.transfer_amount,p.cash_received,p.card_reference FROM sale s JOIN app_user u ON u.id=s.cashier_user_id JOIN sale_payment p ON p.sale_id=s.id WHERE s.id=?";
+        String folio; java.time.LocalDateTime soldAt; String username; String displayName; BigDecimal subtotal; BigDecimal discount; BigDecimal total; PaymentMethod method; BigDecimal received; BigDecimal change;List<mx.com.bienestarpos.model.PaymentAllocation> payments=new ArrayList<>();
         try (var statement = c.prepareStatement(sql)) {
             statement.setLong(1, saleId);
             try (var rs = statement.executeQuery()) {
@@ -192,6 +214,10 @@ public class SqliteSaleDao implements SaleDao {
                 displayName = rs.getString("cashier_name_snapshot"); if (displayName == null || displayName.isBlank()) displayName = rs.getString("display_name");
                 subtotal = new BigDecimal(rs.getString("subtotal")); discount = new BigDecimal(rs.getString("discount_total")); total = new BigDecimal(rs.getString("total"));
                 method = PaymentMethod.valueOf(rs.getString("payment_method")); received = new BigDecimal(rs.getString("amount_received")); change = new BigDecimal(rs.getString("change_amount"));
+                BigDecimal cashAmount=new BigDecimal(rs.getString("cash_amount")),cardAmount=new BigDecimal(rs.getString("card_amount")),transferAmount=new BigDecimal(rs.getString("transfer_amount")),cashTender=new BigDecimal(rs.getString("cash_received"));
+                if(cashAmount.signum()>0)payments.add(new mx.com.bienestarpos.model.PaymentAllocation(PaymentMethod.CASH,cashAmount,cashTender,cashTender.subtract(cashAmount),""));
+                if(cardAmount.signum()>0)payments.add(new mx.com.bienestarpos.model.PaymentAllocation(PaymentMethod.CARD,cardAmount,cardAmount,BigDecimal.ZERO.setScale(2),rs.getString("card_reference")));
+                if(transferAmount.signum()>0)payments.add(new mx.com.bienestarpos.model.PaymentAllocation(PaymentMethod.TRANSFER,transferAmount,transferAmount,BigDecimal.ZERO.setScale(2),""));
             }
         }
         List<PricedSaleLine> lines = new ArrayList<>();
@@ -201,7 +227,7 @@ public class SqliteSaleDao implements SaleDao {
         }
         long cashierUserId;
         try (var statement = c.prepareStatement("SELECT cashier_user_id FROM sale WHERE id=?")) { statement.setLong(1, saleId); try (var rs = statement.executeQuery()) { if (!rs.next()) throw new SQLException("No se encontró el usuario de la venta."); cashierUserId = rs.getLong(1); } }
-        return new SaleReceipt(saleId, cashierUserId, folio, soldAt, username, displayName, lines, subtotal, discount, total, method, received, change);
+        return new SaleReceipt(saleId, cashierUserId, folio, soldAt, username, displayName, lines, subtotal, discount, total, method, received, change,payments);
     }
 
     private IllegalStateException failure(String message, SQLException cause) { return new IllegalStateException(message + ": " + cause.getMessage(), cause); }

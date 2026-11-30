@@ -9,7 +9,7 @@
 <BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="mx.com.bienestarpos.controller.MainLayoutController" styleClass="app-shell">
     <left>
-        <VBox spacing="5" prefWidth="246" styleClass="sidebar">
+        <VBox fx:id="sidebarPane" spacing="5" prefWidth="246" styleClass="sidebar">
             <padding><Insets top="25" right="15" bottom="18" left="15"/></padding>
             <HBox spacing="10" alignment="CENTER_LEFT" styleClass="brand-row">
                 <Label text="B" styleClass="brand-icon"/>
@@ -38,10 +38,11 @@
         </VBox>
     </left>
     <center>
-        <VBox spacing="22" styleClass="main-content">
+        <VBox fx:id="mainContentBox" spacing="22" styleClass="main-content">
             <padding><Insets top="25" right="30" bottom="30" left="30"/></padding>
-            <HBox alignment="CENTER_LEFT" spacing="20" styleClass="top-bar">
+            <HBox fx:id="topBarBox" alignment="CENTER_LEFT" spacing="20" styleClass="top-bar">
                 <VBox spacing="4" HBox.hgrow="ALWAYS"><Label fx:id="pageTitle" text="Dashboard" styleClass="page-title"/><Label fx:id="pageSubtitle" text="Resumen operativo de tu tienda" styleClass="page-subtitle"/></VBox>
+                <Button fx:id="backToPosButton" text="← Volver al POS" onAction="#showPos" styleClass="secondary-button"/>
                 <Label text="●  Sistema local" styleClass="status-pill"/>
             </HBox>
             <StackPane fx:id="contentArea" VBox.vgrow="ALWAYS" styleClass="content-area"/>
