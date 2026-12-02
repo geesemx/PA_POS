@@ -740,7 +740,8 @@ public class PosController {
             dialog.setResult(null);
             dialog.close();
         });
-        Label info = new Label("Esta operación requiere credenciales de una cuenta ENCARGADO o ADMIN activa y queda auditada en el turno.");
+        Label info = new Label(
+                "Esta operación requiere credenciales de una cuenta ENCARGADO o ADMIN activa y queda auditada en el turno.");
         info.setWrapText(true);
         info.getStyleClass().add("pos-modal-subtitle");
 
@@ -777,7 +778,8 @@ public class PosController {
                 dialog.setResult(authorizer);
                 dialog.close();
             } catch (RuntimeException failure) {
-                error.setText(failure.getMessage() == null ? "No se pudo autorizar la operación." : failure.getMessage());
+                error.setText(
+                        failure.getMessage() == null ? "No se pudo autorizar la operación." : failure.getMessage());
                 username.requestFocus();
             }
         });
@@ -1222,19 +1224,9 @@ public class PosController {
             return;
         try {
             var report = cashService.cutX();
-            TextArea detail = new TextArea(report.snapshotJson());
-            detail.setEditable(false);
-            detail.setWrapText(true);
-            detail.setPrefColumnCount(72);
-            detail.setPrefRowCount(20);
-            Alert result = new Alert(Alert.AlertType.INFORMATION);
-            result.initOwner(ownerWindow());
-            result.setTitle("Corte X generado");
-            result.setHeaderText(report.folio() + " · El turno sigue abierto");
-            result.getDialogPane().setContent(detail);
-            result.getButtonTypes().setAll(ButtonType.OK);
-            result.setResizable(true);
-            result.showAndWait();
+            var snapshot = cashService.snapshot()
+                    .orElseThrow(() -> new IllegalStateException("No hay un turno abierto."));
+            mx.com.bienestarpos.util.CashCutXDialog.show(ownerWindow(), report, snapshot);
             refreshCashStatus();
         } catch (RuntimeException failure) {
             showError("No se pudo generar corte X: " + failure.getMessage());

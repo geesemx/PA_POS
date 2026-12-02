@@ -171,6 +171,16 @@ public class MainLayoutController {
             Node dashboard = loader.load();
             DashboardController controller = loader.getController();
             controller.setSnapshot(dashboardService.loadSnapshot());
+            controller.setOnRefresh(() -> controller.setSnapshot(dashboardService.loadSnapshot()));
+            controller.setNavigator(target -> {
+                switch (target) {
+                    case "pos" -> showPos();
+                    case "cash" -> showCash();
+                    case "reports" -> showReports();
+                    case "analytics" -> showAnalytics();
+                    default -> showDashboard();
+                }
+            });
             pageTitle.setText("Dashboard");
             pageSubtitle.setText("Resumen operativo de tu tienda");
             contentArea.getChildren().setAll(dashboard);

@@ -375,8 +375,6 @@ public class SqliteCashDao implements CashDao {
                 try (var ps = c.prepareStatement("SELECT role FROM app_user WHERE id=?")) {
                     ps.setLong(1, authorizerUserId);
                     try (var rs = ps.executeQuery()) {
-                        if (!rs.next() || !"ADMIN".equals(rs.getString(1)))
-                            throw new SecurityException("La autorización requiere una cuenta ADMIN activa.");
                         if (!rs.next() || (!"ADMIN".equals(rs.getString(1)) && !"ENCARGADO".equals(rs.getString(1))))
                             throw new SecurityException(
                                     "La autorización requiere una cuenta ADMIN o ENCARGADO activa.");
