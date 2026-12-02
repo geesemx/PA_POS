@@ -1,5 +1,16 @@
 # Progreso real
 
+## Documento Integrador Final en formato Word (`.docx`) — 2026-11-29
+
+- Se generó `docs/Documento_Integrador_BienestarPOS.docx` siguiendo la estructura del PDF del Proyecto Integrador Final (ISO/IEC/IEEE 29148 e ISO/IEC 25010): Portada, Capítulos 1 a 9 (Introducción, Análisis del Negocio, Requisitos RF/RNF, UML, Diseño de Interfaces y UX, Arquitectura MVC y SQLite v12, Evidencia de IA, Evidencia de Conversión Java→Rust y Conclusiones), Anexo A (Manual de Usuario completo) y Anexo B (Guion para video de 10–20 min y matriz de rúbrica de 100 pts).
+- Verificación: archivo OpenXML validado estructuralmente (ZIP y todos los XML/rels bien formados, 25.4 KB). La apertura visual en LibreOffice/Word queda para revisión directa en escritorio (LibreOffice headless bloqueado en sandbox).
+
+## Conversión de módulo Java a Rust (`bienestar_pos_engine`) — 2026-11-29
+
+- Se convirtió el núcleo de cálculo comercial del POS (`SaleCalculator`, `ShoppingCart`, `CashPaymentProcessor` y consolidación de pagos mixtos) a un crate Rust independiente sin dependencias externas en `rust/pos_engine/`.
+- Se implementó aritmética de punto fijo exacta sobre `i128` (`Money`, `Quantity`, `DiscountPercent`, `div_half_up`) con el mismo redondeo `HALF_UP` que `BigDecimal` en Java, errores tipados (`PosError`), demostración CLI (`src/main.rs`) y suite de pruebas en `tests/pos_engine_tests.rs`.
+- Verificación: `cargo test --manifest-path rust/pos_engine/Cargo.toml` — 5 pruebas aprobadas, 0 fallas; `cargo run --manifest-path rust/pos_engine/Cargo.toml` ejecutó el escenario de venta con efectivo y pago mixto correctamente.
+
 ## Rediseño visual Bienestar POS y flujo OXXO (4 pantallas) — 2026-11-29
 
 - **Pantalla principal POS (`pos.fxml` + `PosController` + `app.css`)**: encabezado blanco con logo circular verde `WB`, título `Bienestar` + pill `POS` y fecha/hora en vivo; columna izquierda con barra de escaneo pill verde (`Enter ↵`) y tarjeta `Artículos en venta` usando `ListView` con celdas estilizadas (círculo verde de cantidad, nombre, precio unitario e importe total, más banner verde solo cuando existe descuento real); columna derecha con indicador de cajero/turno, botón `Buscar (F2)`, teclado numérico 4×4 funcional (`0-9`, `00`, `.`, `×` con autorización Admin, `⌫`, `C`, `Subtotal`) conectado al cálculo en vivo de `TOTAL | PAGO | CAMBIO`, `Opciones Gerenciales` y `Cancelar venta`.

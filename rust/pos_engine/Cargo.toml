@@ -1,0 +1,7 @@
+[package]
+name = "bienestar_pos_engine"
+version = "0.1.0"
+edition = "2021"
+description = "Conversión a Rust del módulo de cálculo de ventas, carrito y pagos de BienestarPOS"
+
+[dependencies]

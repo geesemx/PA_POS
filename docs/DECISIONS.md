@@ -305,3 +305,9 @@
 - **Estado:** Aceptada (esquema versión 12).
 - **Decisión:** Incorporar `UserRole.ENCARGADO` con migración segura de `app_user`, otorgándole permisos de POS, devoluciones, retiros, historial completo de cortes y autorización de operaciones restringidas de cajeros (junto con `ADMIN`). Dirigir a `ADMIN` directamente al Dashboard al iniciar sesión y permitirle abrir el POS de forma opcional.
 - **Motivo:** Reflejar la operación real de tienda de conveniencia (cajero, encargado de turno y administrador) evitando obligar al administrador a abrir caja cuando solo realiza tareas administrativas.
+
+## D-051 — Conversión del motor de cálculo POS a Rust sin dependencias externas
+
+- **Estado:** Aceptada.
+- **Decisión:** Convertir el módulo de cálculo de ventas, carrito y pagos (`SaleCalculator`, `ShoppingCart`, `CashPaymentProcessor` y consolidación de pagos mixtos) en un crate Rust autocontenido bajo `rust/pos_engine/` usando enteros escalados `i128` con redondeo `HALF_UP` para replicar exactamente `BigDecimal` de Java sin depender de crates externos.
+- **Motivo:** Cumplir el requisito académico de conversión a Rust con equivalencia verificable 1:1, compilación reproducible offline y manejo tipado de errores (`Result<T, PosError>`).
