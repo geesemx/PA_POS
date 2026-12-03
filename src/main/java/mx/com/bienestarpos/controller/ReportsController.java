@@ -1,15 +1,22 @@
 package mx.com.bienestarpos.controller;
 
+import javafx.beans.binding.Bindings;
 import javafx.concurrent.Task;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
+import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.control.*;
 import javafx.scene.Node;
 import javafx.scene.chart.*;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
+import javafx.stage.Screen;
+import javafx.stage.Stage;
 import javafx.stage.Window;
 import mx.com.bienestarpos.dao.impl.SqliteReportDao;
 import mx.com.bienestarpos.model.*;
@@ -117,24 +124,89 @@ public class ReportsController {
     }
 
     private void showPreview(GeneratedReport generated) {
-        Dialog<Void> dialog = new Dialog<>(); dialog.initOwner(generateButton.getScene().getWindow()); dialog.setTitle("Vista previa · " + generated.definition().title()); dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
-        VBox pages = new VBox(16); pages.setStyle("-fx-padding: 18px; -fx-background-color: #E9EEF5;");
+        Window owner = generateButton.getScene().getWindow();
+        Rectangle2D screenBounds = resolveScreenBounds(owner);
+        double dialogWidth = Math.min(screenBounds.getWidth() - 48, Math.min(960, Math.max(640, screenBounds.getWidth() * 0.82)));
+        double dialogHeight = Math.min(screenBounds.getHeight() - 48, Math.min(720, Math.max(480, screenBounds.getHeight() * 0.82)));
+
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.initOwner(owner);
+        dialog.setTitle("Vista previa · " + generated.definition().title());
+        dialog.setResizable(true);
+        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+
+        VBox pages = new VBox(16);
+        pages.setAlignment(Pos.TOP_CENTER);
+        pages.setStyle("-fx-padding: 18px; -fx-background-color: #E9EEF5;");
+        ScrollPane scroll = new ScrollPane(pages);
+        scroll.setFitToWidth(true);
+        scroll.setPrefViewportWidth(Math.max(320, dialogWidth - 48));
+        scroll.setPrefViewportHeight(Math.max(240, dialogHeight - 140));
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+
         try {
             List<byte[]> rendered = ReportPreviewRenderer.renderPngPages(generated.document(), 1.0f);
             for (byte[] bytes : rendered) {
-                Image image = new Image(new ByteArrayInputStream(bytes)); ImageView page = new ImageView(image);
-                page.setPreserveRatio(true); page.setFitWidth(1000); page.setSmooth(true);
+                Image image = new Image(new ByteArrayInputStream(bytes));
+                ImageView page = new ImageView(image);
+                page.setPreserveRatio(true);
+                page.setSmooth(true);
+                page.fitWidthProperty().bind(Bindings.createDoubleBinding(
+                        () -> {
+                            double viewportWidth = scroll.getViewportBounds().getWidth();
+                            double available = viewportWidth > 0 ? viewportWidth - 40 : dialogWidth - 96;
+                            return Math.max(320, Math.min(available, 1000));
+                        },
+                        scroll.viewportBoundsProperty()
+                ));
                 page.setStyle("-fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.18), 12, 0.15, 0, 3);");
                 pages.getChildren().add(page);
             }
-        } catch (RuntimeException exception) { showError("No se pudo mostrar la vista previa.", exception); return; }
+        } catch (RuntimeException exception) {
+            showError("No se pudo mostrar la vista previa.", exception);
+            return;
+        }
+
         Node chart = createChart(generated);
         if (chart != null) pages.getChildren().add(0, chart);
-        ScrollPane scroll = new ScrollPane(pages); scroll.setFitToWidth(true); scroll.setPrefViewportWidth(1030); scroll.setPrefViewportHeight(680);
-        Button export = new Button("Exportar PDF"); export.getStyleClass().add("primary-button"); Label feedback = new Label(); feedback.getStyleClass().add("success-text");
+
+        Button export = new Button("Exportar PDF");
+        export.getStyleClass().add("primary-button");
+        Label feedback = new Label();
+        feedback.getStyleClass().add("success-text");
         export.setOnAction(event -> choosePdfDestination(generated, feedback));
-        dialog.getDialogPane().setContent(new VBox(9, scroll, new javafx.scene.layout.HBox(10, export, feedback)));
-        dialog.getDialogPane().setPrefWidth(1080); dialog.showAndWait();
+
+        HBox actions = new HBox(10, export, feedback);
+        actions.setAlignment(Pos.CENTER_LEFT);
+        VBox content = new VBox(9, scroll, actions);
+        content.setFillWidth(true);
+
+        dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().setMinSize(Math.min(560, dialogWidth), Math.min(400, dialogHeight));
+        dialog.getDialogPane().setPrefSize(dialogWidth, dialogHeight);
+
+        dialog.setOnShown(event -> {
+            Window dialogWindow = dialog.getDialogPane().getScene().getWindow();
+            if (dialogWindow instanceof Stage stage) {
+                stage.setMinWidth(Math.min(560, dialogWidth));
+                stage.setMinHeight(Math.min(400, dialogHeight));
+                stage.setWidth(dialogWidth);
+                stage.setHeight(dialogHeight);
+                stage.setX(screenBounds.getMinX() + Math.max(0, (screenBounds.getWidth() - dialogWidth) / 2));
+                stage.setY(screenBounds.getMinY() + Math.max(0, (screenBounds.getHeight() - dialogHeight) / 2));
+            }
+        });
+
+        dialog.showAndWait();
+    }
+
+    private Rectangle2D resolveScreenBounds(Window owner) {
+        if (owner != null && !Double.isNaN(owner.getX()) && !Double.isNaN(owner.getY())) {
+            List<Screen> screens = Screen.getScreensForRectangle(
+                    owner.getX(), owner.getY(), Math.max(1, owner.getWidth()), Math.max(1, owner.getHeight()));
+            if (!screens.isEmpty()) return screens.get(0).getVisualBounds();
+        }
+        return Screen.getPrimary().getVisualBounds();
     }
 
     private Node createChart(GeneratedReport generated) {

@@ -1,5 +1,11 @@
 # Progreso real
 
+## Conservación de pantalla completa y estado maximizado entre vistas — 2026-12-02
+
+- **Causa raíz corregida**: `NavigationManager.show(...)` creaba un `new Scene(root, width, height)` y llamaba a `stage.setScene(scene)` en cada transición (`showHome()`, `showLogin()`, `showFirstAdmin()`), lo que en JavaFX/Windows redimensionaba el `Stage` a `1100×720` o `720×640` y sacaba la ventana del modo maximizado/pantalla completa al iniciar sesión, cerrar sesión o finalizar un Corte Z con cambio de turno.
+- **Corrección (`NavigationManager`)**: ahora reutiliza el `Scene` activo sustituyendo únicamente su nodo raíz (`existingScene.setRoot(root)`), conserva el estado `isFullScreen()` e `isMaximized()` sin redimensionar la ventana, y en modo ventana normal amplía solo si la vista requiere mayor tamaño sin encoger ventanas ya agrandadas ni desbordar los límites visuales del monitor.
+- **Verificación**: `NavigationManagerTest` (4 pruebas, incluyendo verificación real de `Stage` JavaFX maximizado y en pantalla completa al pasar de Login → Home → Login) y suite completa `mvn test` — **BUILD SUCCESS, 100 pruebas ejecutadas, 0 fallas/errores**.
+
 ## Documento Integrador Final en formato Word (`.docx`) — 2026-11-29
 
 - Se generó `docs/Documento_Integrador_BienestarPOS.docx` siguiendo la estructura del PDF del Proyecto Integrador Final (ISO/IEC/IEEE 29148 e ISO/IEC 25010): Portada, Capítulos 1 a 9 (Introducción, Análisis del Negocio, Requisitos RF/RNF, UML, Diseño de Interfaces y UX, Arquitectura MVC y SQLite v12, Evidencia de IA, Evidencia de Conversión Java→Rust y Conclusiones), Anexo A (Manual de Usuario completo) y Anexo B (Guion para video de 10–20 min y matriz de rúbrica de 100 pts).

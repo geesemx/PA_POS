@@ -311,3 +311,9 @@
 - **Estado:** Aceptada.
 - **Decisión:** Convertir el módulo de cálculo de ventas, carrito y pagos (`SaleCalculator`, `ShoppingCart`, `CashPaymentProcessor` y consolidación de pagos mixtos) en un crate Rust autocontenido bajo `rust/pos_engine/` usando enteros escalados `i128` con redondeo `HALF_UP` para replicar exactamente `BigDecimal` de Java sin depender de crates externos.
 - **Motivo:** Cumplir el requisito académico de conversión a Rust con equivalencia verificable 1:1, compilación reproducible offline y manejo tipado de errores (`Result<T, PosError>`).
+
+## D-052 — Reutilización de `Scene` en `NavigationManager` para conservar pantalla completa y estado maximizado
+
+- **Estado:** Aceptada.
+- **Decisión:** En lugar de reemplazar el `Scene` del `Stage` principal con dimensiones fijas en cada navegación (`showLogin`, `showFirstAdmin`, `showHome`), `NavigationManager` reutiliza el `Scene` existente mediante `scene.setRoot(root)` y preserva los modos `fullScreen` y `maximized` (en modo ventana normal solo amplía dentro de los límites visuales del monitor sin encoger ventanas ya agrandadas).
+- **Motivo:** En JavaFX sobre Windows, llamar a `stage.setScene(new Scene(root, w, h))` invoca redimensionamiento nativo y saca la aplicación del estado maximizado/pantalla completa al iniciar sesión, cerrar sesión o concluir un Corte Z con cambio de turno.
