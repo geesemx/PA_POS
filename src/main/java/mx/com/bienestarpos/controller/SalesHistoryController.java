@@ -230,7 +230,7 @@ public class SalesHistoryController {
             startReturnButton.setDisable(!canReturn);
             int returnCount = canReturn ? returns.history(item.id()).size() : 0;
             showReturnsButton.setDisable(!canReturn || returnCount == 0);
-            showReturnsButton.setText(returnCount > 0 ? "Ver devoluciones (" + returnCount + ")" : "Sin devoluciones");
+            showReturnsButton.setText(returnCount > 0 ? "Devoluciones (" + returnCount + ")" : "Devoluciones");
         } catch (RuntimeException exception) {
             feedback.setText(exception.getMessage());
         }

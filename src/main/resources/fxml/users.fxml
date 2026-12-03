@@ -7,30 +7,48 @@
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
-<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="mx.com.bienestarpos.controller.UsersController" spacing="12" styleClass="users-root">
-    <VBox spacing="3"><Label text="Administración de usuarios" styleClass="section-title"/><Label text="Crea cuentas, asigna los roles disponibles y revisa cambios administrativos." styleClass="page-subtitle"/></VBox>
-    <HBox alignment="CENTER_LEFT" spacing="8" styleClass="sales-filter-panel">
-        <TextField fx:id="searchField" promptText="Buscar por nombre o usuario" HBox.hgrow="ALWAYS" onAction="#refresh"/>
-        <ComboBox fx:id="roleFilter" promptText="Todos los roles" prefWidth="155" onAction="#refresh"/>
-        <ComboBox fx:id="stateFilter" promptText="Todos los estados" prefWidth="150" onAction="#refresh"/>
-        <Button text="Buscar" onAction="#refresh" styleClass="primary-button"/><Button text="Actualizar" onAction="#refresh" styleClass="secondary-button"/>
-    </HBox>
-    <HBox alignment="CENTER_LEFT" spacing="8"><Label text="Cuentas" styleClass="panel-title"/><Label fx:id="resultLabel" text="0 usuarios" styleClass="result-count"/><VBox HBox.hgrow="ALWAYS"/><Label fx:id="feedbackLabel" styleClass="success-text"/></HBox>
-    <TableView fx:id="usersTable" VBox.vgrow="ALWAYS" styleClass="data-table users-table">
-        <columns>
-            <TableColumn fx:id="nameColumn" text="Nombre" prefWidth="220"/><TableColumn fx:id="usernameColumn" text="Usuario" prefWidth="145"/>
-            <TableColumn fx:id="roleColumn" text="Rol" prefWidth="125"/><TableColumn fx:id="stateColumn" text="Estado" prefWidth="100"/>
-            <TableColumn fx:id="createdColumn" text="Creación" prefWidth="150"/>
-        </columns>
-        <placeholder><Label text="No hay cuentas que coincidan con los filtros." styleClass="table-empty"/></placeholder>
-    </TableView>
-    <HBox spacing="8" alignment="CENTER_LEFT" styleClass="user-actions">
-        <Button text="Registrar usuario" onAction="#newUser" styleClass="primary-button"/>
-        <Button fx:id="editButton" text="Editar" onAction="#editUser" styleClass="secondary-button"/>
-        <Button fx:id="stateButton" text="Desactivar" onAction="#toggleState" styleClass="danger-button"/>
-        <Button fx:id="passwordButton" text="Restablecer contraseña" onAction="#resetPassword" styleClass="secondary-button"/>
-        <VBox HBox.hgrow="ALWAYS"/><Button fx:id="auditButton" text="Ver actividad" onAction="#showAudit" styleClass="secondary-button"/>
-    </HBox>
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="mx.com.bienestarpos.controller.UsersController" spacing="14" styleClass="users-root">
+
+    <!-- Barra de filtros y acciones principales -->
+    <VBox spacing="10" styleClass="sales-filter-panel">
+        <HBox alignment="CENTER_LEFT" spacing="10">
+            <TextField fx:id="searchField" promptText="Buscar por nombre o usuario..." HBox.hgrow="ALWAYS" onAction="#refresh" styleClass="search-field"/>
+            <ComboBox fx:id="roleFilter" promptText="Todos los roles" prefWidth="155" onAction="#refresh"/>
+            <ComboBox fx:id="stateFilter" promptText="Todos los estados" prefWidth="150" onAction="#refresh"/>
+            <Button text="Buscar" onAction="#refresh" styleClass="primary-button"/>
+            <Button text="↻ Actualizar" onAction="#refresh" styleClass="secondary-button"/>
+        </HBox>
+        <HBox spacing="8" alignment="CENTER_LEFT" styleClass="user-actions">
+            <Button text="+ Registrar usuario" onAction="#newUser" styleClass="pos-modal-primary"/>
+            <Button fx:id="editButton" text="Editar" onAction="#editUser" styleClass="secondary-button"/>
+            <Button fx:id="passwordButton" text="Restablecer contraseña" onAction="#resetPassword" styleClass="secondary-button"/>
+            <Button fx:id="stateButton" text="Desactivar" onAction="#toggleState" styleClass="danger-button"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="auditButton" text="Ver actividad" onAction="#showAudit" styleClass="secondary-button"/>
+        </HBox>
+    </VBox>
+
+    <!-- Tarjeta principal de tabla -->
+    <VBox spacing="10" VBox.vgrow="ALWAYS" styleClass="panel-card">
+        <HBox alignment="CENTER_LEFT" spacing="10">
+            <Label text="Cuentas registradas" styleClass="panel-title"/>
+            <Label fx:id="resultLabel" text="0 usuarios" styleClass="period-chip"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="feedbackLabel" styleClass="success-text"/>
+        </HBox>
+        <TableView fx:id="usersTable" VBox.vgrow="ALWAYS" styleClass="data-table, users-table">
+            <columns>
+                <TableColumn fx:id="nameColumn" text="Nombre" prefWidth="220"/>
+                <TableColumn fx:id="usernameColumn" text="Usuario" prefWidth="145"/>
+                <TableColumn fx:id="roleColumn" text="Rol" prefWidth="125"/>
+                <TableColumn fx:id="stateColumn" text="Estado" prefWidth="100"/>
+                <TableColumn fx:id="createdColumn" text="Creación" prefWidth="150"/>
+            </columns>
+            <placeholder><Label text="No hay cuentas que coincidan con los filtros." styleClass="table-empty"/></placeholder>
+        </TableView>
+    </VBox>
     <padding><Insets top="2" right="2" bottom="2" left="2"/></padding>
 </VBox>

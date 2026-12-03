@@ -9,56 +9,122 @@
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
-<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="mx.com.bienestarpos.controller.AnalyticsController" spacing="13" styleClass="analytics-root">
-    <HBox alignment="CENTER_LEFT" spacing="9" styleClass="analytics-filter-panel">
-        <Label text="Periodo de análisis" styleClass="form-label"/>
-        <DatePicker fx:id="fromDate" promptText="Desde"/>
-        <Label text="a" styleClass="muted-text"/>
-        <DatePicker fx:id="toDate" promptText="Hasta"/>
-        <Button text="Analizar" onAction="#analyze" styleClass="primary-button"/>
-        <Button text="Últimos 30 días" onAction="#lastThirtyDays" styleClass="secondary-button"/>
-        <Label fx:id="statusLabel" text="Selecciona un periodo para medir tendencias y cobertura." styleClass="empty-state-description" wrapText="true" HBox.hgrow="ALWAYS"/>
-    </HBox>
-    <HBox spacing="10" styleClass="analytics-metrics">
-        <VBox spacing="5" styleClass="inventory-metric" HBox.hgrow="ALWAYS"><Label text="VENTA BRUTA" styleClass="stat-label"/><Label fx:id="grossSalesValue" text="—" styleClass="stat-value"/></VBox>
-        <VBox spacing="5" styleClass="inventory-metric" HBox.hgrow="ALWAYS"><Label text="DEVOLUCIONES" styleClass="stat-label"/><Label fx:id="returnsValue" text="—" styleClass="stat-value metric-amber"/></VBox>
-        <VBox spacing="5" styleClass="inventory-metric" HBox.hgrow="ALWAYS"><Label text="VENTA NETA" styleClass="stat-label"/><Label fx:id="netSalesValue" text="—" styleClass="stat-value metric-green"/></VBox>
-        <VBox spacing="5" styleClass="inventory-metric" HBox.hgrow="ALWAYS"><Label text="OPERACIONES" styleClass="stat-label"/><Label fx:id="transactionCountValue" text="—" styleClass="stat-value"/></VBox>
-        <VBox spacing="5" styleClass="inventory-metric" HBox.hgrow="ALWAYS"><Label text="ALERTAS DE STOCK" styleClass="stat-label"/><Label fx:id="stockAlertCountValue" text="—" styleClass="stat-value metric-red"/></VBox>
-    </HBox>
-    <HBox spacing="13" VBox.vgrow="ALWAYS">
-        <VBox spacing="8" styleClass="panel-card analytics-chart-panel" HBox.hgrow="ALWAYS">
-            <Label text="Tendencia diaria de ventas" styleClass="panel-title"/>
-            <LineChart fx:id="salesChart" animated="false" createSymbols="false" styleClass="sales-chart" VBox.vgrow="ALWAYS">
-                <xAxis><CategoryAxis label="Fecha"/></xAxis><yAxis><NumberAxis label="Importe" forceZeroInRange="true"/></yAxis>
-            </LineChart>
-            <Label fx:id="chartEmptyLabel" text="Sin ventas registradas en el periodo seleccionado." styleClass="table-empty"/>
+<ScrollPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="mx.com.bienestarpos.controller.AnalyticsController"
+            fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED" styleClass="dash-scroll">
+    <VBox spacing="14" styleClass="analytics-root">
+        <padding><Insets top="2" right="4" bottom="18" left="2"/></padding>
+
+        <!-- Barra de periodo -->
+        <HBox alignment="CENTER_LEFT" spacing="10" styleClass="sales-filter-panel">
+            <Label text="Periodo de análisis" styleClass="form-label"/>
+            <DatePicker fx:id="fromDate" promptText="Desde" prefWidth="135"/>
+            <Label text="a" styleClass="muted-text"/>
+            <DatePicker fx:id="toDate" promptText="Hasta" prefWidth="135"/>
+            <Button text="Analizar" onAction="#analyze" styleClass="pos-modal-primary"/>
+            <Button text="Últimos 30 días" onAction="#lastThirtyDays" styleClass="secondary-button"/>
+            <Label fx:id="statusLabel" text="Selecciona un periodo para medir tendencias y cobertura." styleClass="empty-state-description" wrapText="true" HBox.hgrow="ALWAYS"/>
+        </HBox>
+
+        <!-- 5 Tarjetas KPI uniformes -->
+        <GridPane hgap="12" styleClass="stats-grid">
+            <columnConstraints>
+                <ColumnConstraints percentWidth="20" hgrow="ALWAYS"/>
+                <ColumnConstraints percentWidth="20" hgrow="ALWAYS"/>
+                <ColumnConstraints percentWidth="20" hgrow="ALWAYS"/>
+                <ColumnConstraints percentWidth="20" hgrow="ALWAYS"/>
+                <ColumnConstraints percentWidth="20" hgrow="ALWAYS"/>
+            </columnConstraints>
+            <VBox spacing="4" styleClass="stat-card, stat-card-compact" GridPane.columnIndex="0">
+                <HBox alignment="CENTER_LEFT">
+                    <Label text="VENTA BRUTA" styleClass="stat-label"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Label text="\$" styleClass="stat-icon, blue-icon"/>
+                </HBox>
+                <Label fx:id="grossSalesValue" text="—" styleClass="stat-value"/>
+                <Label text="Ingresos brutos" styleClass="stat-footnote"/>
+            </VBox>
+            <VBox spacing="4" styleClass="stat-card, stat-card-amber, stat-card-compact" GridPane.columnIndex="1">
+                <HBox alignment="CENTER_LEFT">
+                    <Label text="DEVOLUCIONES" styleClass="stat-label"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Label text="−" styleClass="stat-icon, amber-icon"/>
+                </HBox>
+                <Label fx:id="returnsValue" text="—" styleClass="stat-value, stat-value-amber"/>
+                <Label text="Reembolsos aplicados" styleClass="stat-footnote"/>
+            </VBox>
+            <VBox spacing="4" styleClass="stat-card, stat-card-primary, stat-card-compact" GridPane.columnIndex="2">
+                <HBox alignment="CENTER_LEFT">
+                    <Label text="VENTA NETA" styleClass="stat-label"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Label text="✓" styleClass="stat-icon, green-icon"/>
+                </HBox>
+                <Label fx:id="netSalesValue" text="—" styleClass="stat-value, stat-value-emerald"/>
+                <Label text="Ingreso neto real" styleClass="stat-footnote"/>
+            </VBox>
+            <VBox spacing="4" styleClass="stat-card, stat-card-compact" GridPane.columnIndex="3">
+                <HBox alignment="CENTER_LEFT">
+                    <Label text="OPERACIONES" styleClass="stat-label"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Label text="#" styleClass="stat-icon, violet-icon"/>
+                </HBox>
+                <Label fx:id="transactionCountValue" text="—" styleClass="stat-value"/>
+                <Label text="Tickets del periodo" styleClass="stat-footnote"/>
+            </VBox>
+            <VBox spacing="4" styleClass="stat-card, stat-card-red, stat-card-compact" GridPane.columnIndex="4">
+                <HBox alignment="CENTER_LEFT">
+                    <Label text="ALERTAS DE STOCK" styleClass="stat-label"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Label text="!" styleClass="stat-icon, red-icon"/>
+                </HBox>
+                <Label fx:id="stockAlertCountValue" text="—" styleClass="stat-value, stat-value-red"/>
+                <Label text="Requieren atención" styleClass="stat-footnote"/>
+            </VBox>
+        </GridPane>
+
+        <!-- Gráfica + Resumen -->
+        <HBox spacing="14" minHeight="260" prefHeight="280">
+            <VBox spacing="8" styleClass="panel-card, analytics-chart-panel" HBox.hgrow="ALWAYS">
+                <Label text="Tendencia diaria de ventas" styleClass="panel-title"/>
+                <LineChart fx:id="salesChart" animated="false" createSymbols="false" styleClass="sales-chart" VBox.vgrow="ALWAYS">
+                    <xAxis><CategoryAxis label="Fecha"/></xAxis>
+                    <yAxis><NumberAxis label="Importe" forceZeroInRange="true"/></yAxis>
+                </LineChart>
+                <Label fx:id="chartEmptyLabel" text="Sin ventas registradas en el periodo seleccionado." styleClass="table-empty"/>
+            </VBox>
+            <VBox spacing="8" prefWidth="340" minWidth="300" styleClass="panel-card, analytics-summary-panel">
+                <Label text="Resumen del periodo" styleClass="panel-title"/>
+                <Label fx:id="summaryLabel" text="El resumen se generará con datos persistidos al analizar." styleClass="empty-state-description" wrapText="true"/>
+                <Label text="Criterios" styleClass="form-label"/>
+                <Label text="Promedio diario: unidades vendidas ÷ días seleccionados. Compra sugerida: máximo entre stock mínimo y 14 días de demanda, menos existencia; se redondea hacia arriba." styleClass="muted-text" wrapText="true"/>
+                <Label text="Es una referencia estadística. La demanda puede cambiar; revisa proveedor, caducidad y estacionalidad antes de comprar." styleClass="analytics-notice" wrapText="true"/>
+            </VBox>
+        </HBox>
+
+        <!-- Tabla de recomendaciones -->
+        <VBox spacing="10" minHeight="280" prefHeight="320" styleClass="panel-card, analytics-table-panel">
+            <HBox alignment="CENTER_LEFT" spacing="10">
+                <Label text="Reabastecimiento, agotados y rotación" styleClass="panel-title"/>
+                <Label fx:id="recommendationCountLabel" text="0 productos" styleClass="period-chip"/>
+            </HBox>
+            <TableView fx:id="productsTable" styleClass="data-table, analytics-table" VBox.vgrow="ALWAYS">
+                <placeholder><Label text="No hay productos activos en el catálogo." styleClass="table-empty"/></placeholder>
+                <columns>
+                    <TableColumn fx:id="codeColumn" text="Código" prefWidth="90"/>
+                    <TableColumn fx:id="nameColumn" text="Producto" prefWidth="180"/>
+                    <TableColumn fx:id="stockColumn" text="Existencia" prefWidth="85"/>
+                    <TableColumn fx:id="minimumColumn" text="Mínimo" prefWidth="78"/>
+                    <TableColumn fx:id="soldColumn" text="Vendido" prefWidth="78"/>
+                    <TableColumn fx:id="coverageColumn" text="Cobertura" prefWidth="90"/>
+                    <TableColumn fx:id="suggestedColumn" text="Compra sugerida" prefWidth="112"/>
+                    <TableColumn fx:id="recommendationColumn" text="Estado y calidad de datos" prefWidth="300"/>
+                </columns>
+            </TableView>
         </VBox>
-        <VBox spacing="8" styleClass="panel-card analytics-summary-panel">
-            <Label text="Resumen del periodo" styleClass="panel-title"/>
-            <Label fx:id="summaryLabel" text="El resumen se generará con datos persistidos al analizar." styleClass="empty-state-description" wrapText="true"/>
-            <Label text="Criterios" styleClass="form-label"/>
-            <Label text="Promedio diario: unidades vendidas ÷ días seleccionados. Compra sugerida: máximo entre stock mínimo y 14 días de demanda, menos existencia; se redondea hacia arriba." styleClass="muted-text" wrapText="true"/>
-            <Label text="Es una referencia estadística. La demanda puede cambiar; revisa proveedor, caducidad y estacionalidad antes de comprar." styleClass="analytics-notice" wrapText="true"/>
-        </VBox>
-    </HBox>
-    <VBox spacing="8" styleClass="panel-card analytics-table-panel" VBox.vgrow="ALWAYS">
-        <HBox alignment="CENTER_LEFT" spacing="10"><Label text="Reabastecimiento, agotados y rotación" styleClass="panel-title"/><Label fx:id="recommendationCountLabel" text="0 productos" styleClass="result-count"/></HBox>
-        <TableView fx:id="productsTable" styleClass="data-table analytics-table" VBox.vgrow="ALWAYS">
-            <placeholder><Label text="No hay productos activos en el catálogo." styleClass="table-empty"/></placeholder>
-            <columns>
-                <TableColumn fx:id="codeColumn" text="Código" prefWidth="90"/>
-                <TableColumn fx:id="nameColumn" text="Producto" prefWidth="180"/>
-                <TableColumn fx:id="stockColumn" text="Existencia" prefWidth="85"/>
-                <TableColumn fx:id="minimumColumn" text="Mínimo" prefWidth="78"/>
-                <TableColumn fx:id="soldColumn" text="Vendido" prefWidth="78"/>
-                <TableColumn fx:id="coverageColumn" text="Cobertura" prefWidth="90"/>
-                <TableColumn fx:id="suggestedColumn" text="Compra sugerida" prefWidth="112"/>
-                <TableColumn fx:id="recommendationColumn" text="Estado y calidad de datos" prefWidth="300"/>
-            </columns>
-        </TableView>
     </VBox>
-    <padding><Insets top="2" right="2" bottom="2" left="2"/></padding>
-</VBox>
+</ScrollPane>

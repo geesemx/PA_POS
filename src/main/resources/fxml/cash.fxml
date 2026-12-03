@@ -6,38 +6,118 @@
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="mx.com.bienestarpos.controller.CashController" spacing="14" styleClass="cash-root">
-    <HBox alignment="CENTER_LEFT" spacing="12" styleClass="cash-header">
-        <VBox spacing="3" HBox.hgrow="ALWAYS"><Label text="Control de caja" styleClass="panel-title"/><Label fx:id="statusLabel" text="Consultando turno…" styleClass="cash-status"/></VBox>
-        <Label text="Cajero" styleClass="form-label"/><Label fx:id="cashierLabel" text="—" styleClass="cash-user"/>
-        <Button text="Actualizar" onAction="#refresh" styleClass="secondary-button"/>
+
+    <!-- Encabezado ejecutivo del turno -->
+    <HBox alignment="CENTER_LEFT" spacing="12" styleClass="dash-hero-card">
+        <VBox spacing="3" HBox.hgrow="ALWAYS">
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <Label text="Control de caja" styleClass="panel-title"/>
+                <Label fx:id="statusLabel" text="Consultando turno…" styleClass="period-chip"/>
+            </HBox>
+            <HBox spacing="12" alignment="CENTER_LEFT">
+                <Label text="Cajero:" styleClass="panel-subtitle"/>
+                <Label fx:id="cashierLabel" text="—" styleClass="cash-user"/>
+                <Label text="·" styleClass="panel-subtitle"/>
+                <Label text="Apertura:" styleClass="panel-subtitle"/>
+                <Label fx:id="openedLabel" text="—" styleClass="cash-user"/>
+            </HBox>
+        </VBox>
+        <Button text="↻ Actualizar" onAction="#refresh" styleClass="secondary-button"/>
     </HBox>
-    <GridPane hgap="10" vgap="10" styleClass="cash-metrics">
-        <columnConstraints><ColumnConstraints hgrow="ALWAYS"/><ColumnConstraints hgrow="ALWAYS"/><ColumnConstraints hgrow="ALWAYS"/></columnConstraints>
-        <VBox GridPane.columnIndex="0" GridPane.rowIndex="0" styleClass="cash-metric"><Label text="FONDO INICIAL" styleClass="stat-label"/><Label fx:id="openingFundLabel" text="\$0.00" styleClass="stat-value"/><Label text="Apertura del turno" styleClass="stat-footnote"/></VBox>
-        <VBox GridPane.columnIndex="1" GridPane.rowIndex="0" styleClass="cash-metric"><Label text="VENTAS EN EFECTIVO" styleClass="stat-label"/><Label fx:id="salesLabel" text="\$0.00" styleClass="stat-value"/><Label text="Cobros registrados" styleClass="stat-footnote"/></VBox>
-        <VBox GridPane.columnIndex="2" GridPane.rowIndex="0" styleClass="cash-metric"><Label text="EFECTIVO ESPERADO" styleClass="stat-label"/><Label fx:id="expectedLabel" text="\$0.00" styleClass="cash-total"/><Label text="Estimación del turno" styleClass="stat-footnote"/></VBox>
-        <VBox GridPane.columnIndex="0" GridPane.rowIndex="1" styleClass="cash-metric"><Label text="ENTRADAS" styleClass="stat-label"/><Label fx:id="cashInLabel" text="\$0.00" styleClass="cash-value-positive"/></VBox>
-        <VBox GridPane.columnIndex="1" GridPane.rowIndex="1" styleClass="cash-metric"><Label text="RETIROS" styleClass="stat-label"/><Label fx:id="cashOutLabel" text="\$0.00" styleClass="cash-value-negative"/></VBox>
-        <VBox GridPane.columnIndex="2" GridPane.rowIndex="1" styleClass="cash-metric"><Label text="GASTOS · DEVOLUCIONES" styleClass="stat-label"/><HBox spacing="12"><Label fx:id="expensesLabel" text="\$0.00"/><Label fx:id="refundsLabel" text="\$0.00"/></HBox></VBox>
+
+    <!-- 6 Tarjetas KPI del turno -->
+    <GridPane hgap="12" vgap="12" styleClass="stats-grid">
+        <columnConstraints>
+            <ColumnConstraints percentWidth="33.33" hgrow="ALWAYS"/>
+            <ColumnConstraints percentWidth="33.33" hgrow="ALWAYS"/>
+            <ColumnConstraints percentWidth="33.34" hgrow="ALWAYS"/>
+        </columnConstraints>
+        <VBox spacing="4" GridPane.columnIndex="0" GridPane.rowIndex="0" styleClass="stat-card, stat-card-compact">
+            <HBox alignment="CENTER_LEFT">
+                <Label text="FONDO INICIAL" styleClass="stat-label"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label text="\$" styleClass="stat-icon, blue-icon"/>
+            </HBox>
+            <Label fx:id="openingFundLabel" text="\$0.00" styleClass="stat-value"/>
+            <Label text="Apertura del turno" styleClass="stat-footnote"/>
+        </VBox>
+        <VBox spacing="4" GridPane.columnIndex="1" GridPane.rowIndex="0" styleClass="stat-card, stat-card-compact">
+            <HBox alignment="CENTER_LEFT">
+                <Label text="VENTAS EN EFECTIVO" styleClass="stat-label"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label text="#" styleClass="stat-icon, green-icon"/>
+            </HBox>
+            <Label fx:id="salesLabel" text="\$0.00" styleClass="stat-value"/>
+            <Label text="Cobros registrados" styleClass="stat-footnote"/>
+        </VBox>
+        <VBox spacing="4" GridPane.columnIndex="2" GridPane.rowIndex="0" styleClass="stat-card, stat-card-primary, stat-card-compact">
+            <HBox alignment="CENTER_LEFT">
+                <Label text="EFECTIVO ESPERADO" styleClass="stat-label"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label text="✓" styleClass="stat-icon, green-icon"/>
+            </HBox>
+            <Label fx:id="expectedLabel" text="\$0.00" styleClass="stat-value, stat-value-emerald"/>
+            <Label text="Estimación del turno" styleClass="stat-footnote"/>
+        </VBox>
+        <VBox spacing="4" GridPane.columnIndex="0" GridPane.rowIndex="1" styleClass="stat-card, stat-card-compact">
+            <HBox alignment="CENTER_LEFT">
+                <Label text="ENTRADAS" styleClass="stat-label"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label text="+" styleClass="stat-icon, green-icon"/>
+            </HBox>
+            <Label fx:id="cashInLabel" text="\$0.00" styleClass="stat-value, stat-value-emerald"/>
+            <Label text="Ingresos adicionales" styleClass="stat-footnote"/>
+        </VBox>
+        <VBox spacing="4" GridPane.columnIndex="1" GridPane.rowIndex="1" styleClass="stat-card, stat-card-amber, stat-card-compact">
+            <HBox alignment="CENTER_LEFT">
+                <Label text="RETIROS" styleClass="stat-label"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label text="−" styleClass="stat-icon, amber-icon"/>
+            </HBox>
+            <Label fx:id="cashOutLabel" text="\$0.00" styleClass="stat-value, stat-value-amber"/>
+            <Label text="Salidas de efectivo" styleClass="stat-footnote"/>
+        </VBox>
+        <VBox spacing="4" GridPane.columnIndex="2" GridPane.rowIndex="1" styleClass="stat-card, stat-card-compact">
+            <HBox alignment="CENTER_LEFT">
+                <Label text="GASTOS · DEVOLUCIONES" styleClass="stat-label"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label text="≡" styleClass="stat-icon, violet-icon"/>
+            </HBox>
+            <HBox spacing="12" alignment="BASELINE_LEFT">
+                <Label fx:id="expensesLabel" text="\$0.00" styleClass="stat-value"/>
+                <Label text="·" styleClass="panel-subtitle"/>
+                <Label fx:id="refundsLabel" text="\$0.00" styleClass="stat-value"/>
+            </HBox>
+            <Label text="Gastos y reembolsos del turno" styleClass="stat-footnote"/>
+        </VBox>
     </GridPane>
-    <HBox spacing="8" styleClass="cash-actions">
-        <Button fx:id="openButton" text="Abrir caja" onAction="#openCash" styleClass="primary-button"/>
-        <Button fx:id="cashInButton" text="Entrada de efectivo" onAction="#cashIn" styleClass="secondary-button"/>
-        <Button fx:id="cashOutButton" text="Retiro" onAction="#cashOut" styleClass="secondary-button"/>
+
+    <!-- Barra de acciones del turno -->
+    <HBox spacing="8" alignment="CENTER_LEFT" styleClass="sales-filter-panel">
+        <Button fx:id="openButton" text="Abrir caja" onAction="#openCash" styleClass="pos-modal-primary"/>
+        <Button fx:id="cashInButton" text="+ Entrada" onAction="#cashIn" styleClass="secondary-button"/>
+        <Button fx:id="cashOutButton" text="− Retiro" onAction="#cashOut" styleClass="secondary-button"/>
         <Button fx:id="expenseButton" text="Registrar gasto" onAction="#expense" styleClass="secondary-button"/>
         <Button fx:id="cutXButton" text="Corte X" onAction="#cutX" styleClass="secondary-button"/>
         <Button fx:id="cutZButton" text="Arqueo y corte Z" onAction="#cutZ" styleClass="danger-button"/>
         <Button fx:id="shiftChangeButton" text="Cambio de turno" onAction="#shiftChange" styleClass="secondary-button"/>
+        <Region HBox.hgrow="ALWAYS"/>
         <Button text="Historial de cortes" onAction="#history" styleClass="secondary-button"/>
-        <Label HBox.hgrow="ALWAYS"/><Label text="Apertura:" styleClass="form-label"/><Label fx:id="openedLabel" text="—" styleClass="cash-user"/>
     </HBox>
+
+    <!-- Movimientos del turno -->
     <VBox spacing="8" styleClass="panel-card" VBox.vgrow="ALWAYS">
-        <HBox alignment="CENTER_LEFT"><Label text="Movimientos del turno" styleClass="panel-title"/><Label HBox.hgrow="ALWAYS"/><Label text="Más recientes primero" styleClass="panel-subtitle"/></HBox>
+        <HBox alignment="CENTER_LEFT" spacing="10">
+            <Label text="Movimientos del turno" styleClass="panel-title"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label text="Más recientes primero" styleClass="panel-subtitle"/>
+        </HBox>
         <ListView fx:id="movementsList" VBox.vgrow="ALWAYS" styleClass="cash-movement-list"/>
         <Label fx:id="feedbackLabel" text="" styleClass="error-text"/>
     </VBox>
-    <padding><Insets top="0" right="0" bottom="0" left="0"/></padding>
+    <padding><Insets top="2" right="2" bottom="2" left="2"/></padding>
 </VBox>

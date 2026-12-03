@@ -7,34 +7,53 @@
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="mx.com.bienestarpos.controller.ProductCatalogController" spacing="14" styleClass="products-root">
-    <HBox alignment="CENTER_LEFT" spacing="10" styleClass="catalog-toolbar">
-        <TextField fx:id="searchField" promptText="Buscar nombre, código interno o código de barras…" HBox.hgrow="ALWAYS" styleClass="search-field"/>
-        <ComboBox fx:id="categoryFilter" promptText="Todas las categorías" prefWidth="185" styleClass="filter-control"/>
-        <ComboBox fx:id="sortFilter" prefWidth="145" styleClass="filter-control"/>
-        <Button text="Limpiar" onAction="#clearFilters" styleClass="secondary-button"/>
-    </HBox>
-    <HBox alignment="CENTER_LEFT" spacing="10" styleClass="catalog-actions">
-        <Button fx:id="newProductButton" text="＋  Nuevo producto" onAction="#newProduct" styleClass="primary-button"/>
-        <Button fx:id="editButton" text="Editar" onAction="#editSelected" styleClass="secondary-button"/>
-        <Button text="Detalles" onAction="#detailsSelected" styleClass="secondary-button"/>
-        <Button fx:id="deactivateButton" text="Dar de baja" onAction="#deactivateSelected" styleClass="danger-button"/>
-        <VBox HBox.hgrow="ALWAYS"/>
-        <Button fx:id="categoriesButton" text="⚙  Categorías y subcategorías" onAction="#manageCategories" styleClass="secondary-button"/>
-    </HBox>
-    <HBox alignment="CENTER_LEFT" spacing="8"><Label fx:id="resultCount" text="0 productos" styleClass="result-count"/><Label fx:id="errorLabel" styleClass="error-text"/></HBox>
-    <TableView fx:id="productsTable" VBox.vgrow="ALWAYS" styleClass="data-table product-table">
-        <columns>
-            <TableColumn fx:id="codeColumn" text="Código" prefWidth="110"/>
-            <TableColumn fx:id="nameColumn" text="Producto" prefWidth="230"/>
-            <TableColumn fx:id="categoryColumn" text="Categoría / subcategoría" prefWidth="210"/>
-            <TableColumn fx:id="priceColumn" text="Precio venta" prefWidth="110"/>
-            <TableColumn fx:id="stockColumn" text="Existencias" prefWidth="100"/>
-            <TableColumn fx:id="statusColumn" text="Estado de stock" prefWidth="115"/>
-        </columns>
-        <placeholder><VBox alignment="CENTER" spacing="7" styleClass="catalog-empty"><Label text="▦" styleClass="empty-icon"/><Label text="No hay productos para mostrar" styleClass="empty-state-title"/><Label text="Registra un producto o ajusta los filtros de búsqueda." styleClass="empty-state-description"/></VBox></placeholder>
-    </TableView>
-    <padding><Insets top="2" right="1" bottom="2" left="1"/></padding>
+
+    <!-- Barra de búsqueda y acciones -->
+    <VBox spacing="10" styleClass="sales-filter-panel">
+        <HBox alignment="CENTER_LEFT" spacing="10">
+            <TextField fx:id="searchField" promptText="Buscar por nombre, código interno o código de barras…" HBox.hgrow="ALWAYS" styleClass="search-field"/>
+            <ComboBox fx:id="categoryFilter" promptText="Todas las categorías" prefWidth="190" styleClass="filter-control"/>
+            <ComboBox fx:id="sortFilter" prefWidth="150" styleClass="filter-control"/>
+            <Button text="Limpiar" onAction="#clearFilters" styleClass="secondary-button"/>
+        </HBox>
+        <HBox alignment="CENTER_LEFT" spacing="8">
+            <Button fx:id="newProductButton" text="+ Nuevo producto" onAction="#newProduct" styleClass="pos-modal-primary"/>
+            <Button fx:id="editButton" text="Editar" onAction="#editSelected" styleClass="secondary-button"/>
+            <Button text="Detalles" onAction="#detailsSelected" styleClass="secondary-button"/>
+            <Button fx:id="deactivateButton" text="Dar de baja" onAction="#deactivateSelected" styleClass="danger-button"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="categoriesButton" text="Categorías y subcategorías" onAction="#manageCategories" styleClass="secondary-button"/>
+        </HBox>
+    </VBox>
+
+    <!-- Tarjeta principal de tabla -->
+    <VBox spacing="10" VBox.vgrow="ALWAYS" styleClass="panel-card">
+        <HBox alignment="CENTER_LEFT" spacing="10">
+            <Label text="Catálogo de productos" styleClass="panel-title"/>
+            <Label fx:id="resultCount" text="0 productos" styleClass="period-chip"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="errorLabel" styleClass="error-text"/>
+        </HBox>
+        <TableView fx:id="productsTable" VBox.vgrow="ALWAYS" styleClass="data-table, product-table">
+            <columns>
+                <TableColumn fx:id="codeColumn" text="Código" prefWidth="110"/>
+                <TableColumn fx:id="nameColumn" text="Producto" prefWidth="230"/>
+                <TableColumn fx:id="categoryColumn" text="Categoría / subcategoría" prefWidth="210"/>
+                <TableColumn fx:id="priceColumn" text="Precio venta" prefWidth="110"/>
+                <TableColumn fx:id="stockColumn" text="Existencias" prefWidth="100"/>
+                <TableColumn fx:id="statusColumn" text="Estado de stock" prefWidth="115"/>
+            </columns>
+            <placeholder>
+                <VBox alignment="CENTER" spacing="6" styleClass="catalog-empty">
+                    <Label text="No hay productos para mostrar" styleClass="empty-state-title"/>
+                    <Label text="Registra un producto o ajusta los filtros de búsqueda." styleClass="empty-state-description"/>
+                </VBox>
+            </placeholder>
+        </TableView>
+    </VBox>
+    <padding><Insets top="2" right="2" bottom="2" left="2"/></padding>
 </VBox>
