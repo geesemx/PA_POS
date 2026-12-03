@@ -1,9 +1,6 @@
 package mx.com.bienestarpos.controller;
 
 import javafx.collections.FXCollections;
-import javafx.application.Platform;
-import javafx.animation.KeyFrame;
-import javafx.animation.Timeline;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
@@ -14,7 +11,6 @@ import javafx.stage.FileChooser;
 import javafx.print.PrinterJob;
 import mx.com.bienestarpos.model.CashMovement;
 import mx.com.bienestarpos.model.CashMovementType;
-import mx.com.bienestarpos.model.CashCountLine;
 import mx.com.bienestarpos.service.CashService;
 import mx.com.bienestarpos.util.CurrentSession;
 
@@ -31,6 +27,11 @@ public class CashController {
     private final CashService service = new CashService();
     private final NumberFormat money = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("es-MX"));
     private final DateTimeFormatter dateTime = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private Runnable onOpenCash;
+
+    public void setOnOpenCash(Runnable onOpenCash) {
+        this.onOpenCash = onOpenCash;
+    }
 
     @FXML private void initialize() {
         cashierLabel.setText(CurrentSession.requireUser().displayName()); refresh();
@@ -58,83 +59,9 @@ public class CashController {
     }
 
     @FXML private void openCash() {
-        var denominations=service.denominations();
-        var fields=new java.util.ArrayList<TextField>();
-        TextField amount=new TextField("0.00");amount.setPromptText("0.00");
-        amount.getStyleClass().add("cash-opening-amount");
-        Label countTotal=new Label("Total por denominación: "+money.format(BigDecimal.ZERO));
-        Label difference=new Label("Diferencia frente al fondo: "+money.format(BigDecimal.ZERO));
-        Label error=new Label();error.getStyleClass().add("error-text");
-        VBox rows=new VBox(6);
-        Runnable updateOpeningTotal=()->{
-            BigDecimal total=BigDecimal.ZERO.setScale(2);
-            try {
-                for(int i=0;i<fields.size();i++){
-                    String raw=fields.get(i).getText().trim();
-                    int quantity=raw.isEmpty()?0:Integer.parseInt(raw);
-                    total=total.add(denominations.get(i).value().multiply(BigDecimal.valueOf(quantity)));
-                }
-                countTotal.setText("Total por denominación: "+money.format(total));
-                BigDecimal declared=parseMoney(amount.getText());
-                difference.setText("Diferencia frente al fondo: "+money.format(declared.subtract(total)));
-                error.setText("");
-            } catch(IllegalArgumentException | ArithmeticException invalid){
-                countTotal.setText("Total por denominación: no disponible");
-                difference.setText("Diferencia frente al fondo: no disponible");
-                error.setText(invalid.getMessage()==null?"Revisa las cantidades y el fondo inicial.":invalid.getMessage());
-            }
-        };
-        for(var denomination:denominations){
-            TextField quantity=new TextField();quantity.setPromptText("0");quantity.setPrefWidth(82);
-            quantity.setTextFormatter(new TextFormatter<String>(change->change.getControlNewText().matches("\\d{0,6}")?change:null));
-            quantity.textProperty().addListener((o,oldValue,newValue)->updateOpeningTotal.run());fields.add(quantity);
-            rows.getChildren().add(new HBox(10,new Label(denomination.label()),new Label(money.format(denomination.value())),quantity,new Label("pzas.")));
+        if (onOpenCash != null) {
+            onOpenCash.run();
         }
-        amount.textProperty().addListener((o,oldValue,newValue)->updateOpeningTotal.run());
-        javafx.scene.control.ScrollPane scroll=new javafx.scene.control.ScrollPane(rows);scroll.setFitToWidth(true);scroll.setPrefViewportHeight(250);
-        TextArea notes=new TextArea();notes.setPromptText("Observaciones opcionales");notes.setPrefRowCount(2);
-        Label openingInfo=new Label();openingInfo.getStyleClass().add("cash-opening-info");
-        Runnable updateOpeningInfo=()->openingInfo.setText("Cajero: "+CurrentSession.requireUser().displayName()+"   ·   Caja: "+service.terminalCode()+"   ·   Nuevo turno   ·   "+java.time.LocalDateTime.now().format(dateTime));
-        updateOpeningInfo.run();Timeline headerClock=new Timeline(new KeyFrame(javafx.util.Duration.seconds(1),event->updateOpeningInfo.run()));headerClock.setCycleCount(Timeline.INDEFINITE);headerClock.play();
-        GridPane form=new GridPane();form.setHgap(10);form.setVgap(10);form.addRow(0,new Label("Fondo inicial en efectivo ($)"),amount);form.addRow(1,new Label("Observaciones"),notes);
-        HBox quickAmounts=new HBox(8);quickAmounts.getStyleClass().add("cash-opening-quick-amounts");
-        for(String preset:java.util.List.of("500","1000","1500","2000")){
-            Button quick=new Button("$"+java.text.NumberFormat.getIntegerInstance(Locale.forLanguageTag("es-MX")).format(Integer.parseInt(preset)));
-            quick.getStyleClass().add("secondary-button");quick.setOnAction(event->{amount.setText(preset+".00");amount.requestFocus();amount.positionCaret(amount.getText().length());});quickAmounts.getChildren().add(quick);
-        }
-        VBox content=new VBox(8,new Label("Apertura de Caja"),openingInfo,form,quickAmounts,new Label("Desglose opcional por billetes y monedas"),scroll,countTotal,difference,error);
-        updateOpeningTotal.run();
-        Dialog<ButtonType> dialog=formDialog("Apertura de Caja",content,"Abrir caja e iniciar turno");
-        ButtonType confirmType=dialog.getDialogPane().getButtonTypes().getFirst();
-        Button confirmButton=(Button)dialog.getDialogPane().lookupButton(confirmType);
-        confirmButton.addEventFilter(javafx.event.ActionEvent.ACTION,event->{
-            event.consume();
-            try{
-                BigDecimal opening=parseMoney(amount.getText());
-                if(opening.signum()<0)throw new IllegalArgumentException("El fondo inicial no puede ser negativo.");
-                BigDecimal denominationTotal=BigDecimal.ZERO.setScale(2);
-                for(int i=0;i<fields.size();i++){
-                    int quantity=Integer.parseInt(fields.get(i).getText().isBlank()?"0":fields.get(i).getText());
-                    denominationTotal=denominationTotal.add(denominations.get(i).value().multiply(BigDecimal.valueOf(quantity)));
-                }
-                boolean countsCaptured=fields.stream().anyMatch(field->!field.getText().isBlank());
-                if(countsCaptured&&opening.compareTo(denominationTotal)!=0)
-                    throw new IllegalArgumentException("El fondo inicial debe coincidir con el desglose de denominaciones.");
-                var openingCounts=new java.util.ArrayList<CashCountLine>();
-                if(countsCaptured)for(int i=0;i<denominations.size();i++){
-                    var denomination=denominations.get(i);int quantity=Integer.parseInt(fields.get(i).getText().isBlank()?"0":fields.get(i).getText());
-                    openingCounts.add(new CashCountLine(denomination.denominationCode(),denomination.label(),denomination.value(),quantity));
-                }
-                service.open(opening,notes.getText(),openingCounts);
-                dialog.setResult(confirmType);
-                dialog.close();
-                refresh();
-            }catch(RuntimeException failure){
-                error.setText(failure.getMessage()==null?"No se pudo abrir la caja.":failure.getMessage());
-                amount.requestFocus();
-            }
-        });
-        try{dialog.showAndWait();}finally{headerClock.stop();}
     }
     @FXML private void cashIn(){movementDialog(CashMovementType.CASH_IN,"Entrada de efectivo");}
     @FXML private void cashOut(){movementDialog(CashMovementType.CASH_OUT,"Retiro de efectivo");}

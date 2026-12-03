@@ -4,9 +4,12 @@ import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
+import javafx.geometry.Pos;
 import javafx.print.PrinterJob;
 import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
@@ -25,8 +28,8 @@ import mx.com.bienestarpos.util.ReturnReceiptRenderer;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.NumberFormat;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -45,18 +48,24 @@ public class SalesHistoryController {
     @FXML private TableColumn<SaleListItem, String> totalColumn;
     @FXML private Label resultCount;
     @FXML private Label feedback;
-    @FXML private Label filteredTotalLabel, filteredCountLabel, filteredItemsLabel;
-    @FXML private Button showReturnsButton, startReturnButton;
+    @FXML private Label filteredTotalLabel, filteredCountLabel, filteredAvgLabel, filteredItemsLabel;
+    @FXML private Button periodAllBtn, periodTodayBtn, periodWeekBtn, periodMonthBtn;
+    @FXML private Button showTicketButton, showReturnsButton, startReturnButton;
+    @FXML private VBox detailEmptyBox, detailContentBox, detailItemsBox;
+    @FXML private HBox detailDiscountRow, detailCashRow;
+    @FXML private Label detailFolioLabel, detailPaymentLabel, detailMetaLabel, detailItemCountLabel;
+    @FXML private Label detailSubtotalLabel, detailDiscountLabel, detailTotalLabel, detailReceivedLabel, detailChangeLabel;
 
     private final SalesHistoryService history = new SalesHistoryService(new SqliteSaleDao());
     private final ReturnService returns = new ReturnService(new SqliteReturnDao());
     private final ReturnReceiptExportService returnExport = new ReturnReceiptExportService();
     private final SettingsService settings = new SettingsService(new SqliteSettingsDao());
     private final DateTimeFormatter dateTime = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private boolean canReturn;
+    private boolean updatingDates;
 
     @FXML private void initialize() {
-        boolean canReturn = mx.com.bienestarpos.service.AccessControlService.allows(mx.com.bienestarpos.model.Permission.RETURNS);
-        showReturnsButton.setDisable(!canReturn); startReturnButton.setDisable(!canReturn);
+        canReturn = mx.com.bienestarpos.service.AccessControlService.allows(mx.com.bienestarpos.model.Permission.RETURNS);
         salesTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         folioColumn.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().folio()));
         folioColumn.setCellFactory(col -> new TableCell<>() {
@@ -78,31 +87,153 @@ public class SalesHistoryController {
             @Override protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
                 setText(empty ? null : item);
-                setAlignment(javafx.geometry.Pos.CENTER_RIGHT);
+                setAlignment(Pos.CENTER_RIGHT);
                 getStyleClass().removeAll("dash-sale-total-cell");
                 if (!empty) getStyleClass().add("dash-sale-total-cell");
             }
         });
-        paymentFilter.setItems(FXCollections.observableArrayList("Todas", PaymentMethod.CASH.label(), PaymentMethod.CARD.label(), PaymentMethod.TRANSFER.label(),PaymentMethod.MIXED.label()));
+        paymentFilter.setItems(FXCollections.observableArrayList("Todas", PaymentMethod.CASH.label(), PaymentMethod.CARD.label(), PaymentMethod.TRANSFER.label(), PaymentMethod.MIXED.label()));
         paymentFilter.getSelectionModel().selectFirst();
-        salesTable.setRowFactory(table -> { TableRow<SaleListItem> row = new TableRow<>(); row.setOnMouseClicked(event -> { if (event.getClickCount() == 2 && !row.isEmpty()) showTicket(); }); return row; });
+        salesTable.setRowFactory(table -> {
+            TableRow<SaleListItem> row = new TableRow<>();
+            row.setOnMouseClicked(event -> {
+                if (event.getClickCount() == 2 && !row.isEmpty()) showTicket();
+            });
+            return row;
+        });
+        salesTable.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, selected) -> updateDetailPanel(selected));
         queryField.textProperty().addListener((observable, oldValue, newValue) -> search());
         search();
     }
 
+    @FXML private void filterAll() {
+        applyQuickPeriod(null, null, periodAllBtn);
+    }
+
+    @FXML private void filterToday() {
+        LocalDate today = LocalDate.now();
+        applyQuickPeriod(today, today, periodTodayBtn);
+    }
+
+    @FXML private void filterWeek() {
+        LocalDate today = LocalDate.now();
+        applyQuickPeriod(today.minusDays(6), today, periodWeekBtn);
+    }
+
+    @FXML private void filterMonth() {
+        LocalDate today = LocalDate.now();
+        applyQuickPeriod(today.withDayOfMonth(1), today, periodMonthBtn);
+    }
+
+    @FXML private void onDateChanged() {
+        if (updatingDates) return;
+        setActivePeriodButton(null);
+        search();
+    }
+
+    private void applyQuickPeriod(LocalDate from, LocalDate to, Button activeBtn) {
+        updatingDates = true;
+        try {
+            fromDate.setValue(from);
+            toDate.setValue(to);
+        } finally {
+            updatingDates = false;
+        }
+        setActivePeriodButton(activeBtn);
+        search();
+    }
+
+    private void setActivePeriodButton(Button active) {
+        for (Button btn : List.of(periodAllBtn, periodTodayBtn, periodWeekBtn, periodMonthBtn)) {
+            if (btn == null) continue;
+            btn.getStyleClass().remove("sales-quick-pill-active");
+            if (btn == active) btn.getStyleClass().add("sales-quick-pill-active");
+        }
+    }
+
     @FXML private void search() {
         try {
+            SaleListItem previousSelection = salesTable.getSelectionModel().getSelectedItem();
             PaymentMethod method = paymentFilter == null || paymentFilter.getValue() == null || "Todas".equals(paymentFilter.getValue()) ? null : paymentMethod(paymentFilter.getValue());
             List<SaleListItem> rows = history.search(new SaleSearchFilter(queryField.getText(), fromDate.getValue(), toDate.getValue(), method));
             salesTable.getItems().setAll(rows);
             resultCount.setText(rows.size() + (rows.size() == 1 ? " venta" : " ventas"));
             BigDecimal sum = rows.stream().map(SaleListItem::total).reduce(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP), BigDecimal::add);
             int totalItems = rows.stream().mapToInt(SaleListItem::itemCount).sum();
+            BigDecimal avg = rows.isEmpty() ? BigDecimal.ZERO : sum.divide(BigDecimal.valueOf(rows.size()), 2, RoundingMode.HALF_UP);
             filteredTotalLabel.setText(money(sum));
             filteredCountLabel.setText(Integer.toString(rows.size()));
+            if (filteredAvgLabel != null) filteredAvgLabel.setText(money(avg));
             filteredItemsLabel.setText(Integer.toString(totalItems));
             feedback.setText("");
+
+            if (rows.isEmpty()) {
+                updateDetailPanel(null);
+            } else {
+                SaleListItem toSelect = previousSelection == null ? rows.get(0)
+                        : rows.stream().filter(r -> r.id() == previousSelection.id()).findFirst().orElse(rows.get(0));
+                salesTable.getSelectionModel().select(toSelect);
+                updateDetailPanel(toSelect);
+            }
         } catch (RuntimeException exception) { feedback.setText(exception.getMessage()); }
+    }
+
+    private void updateDetailPanel(SaleListItem item) {
+        boolean hasSelection = item != null;
+        detailEmptyBox.setVisible(!hasSelection);
+        detailEmptyBox.setManaged(!hasSelection);
+        detailContentBox.setVisible(hasSelection);
+        detailContentBox.setManaged(hasSelection);
+        if (!hasSelection) return;
+
+        try {
+            SaleReceipt receipt = history.details(item.id());
+            detailFolioLabel.setText(receipt.folio());
+            detailPaymentLabel.setText(receipt.paymentMethod().label());
+            detailMetaLabel.setText(receipt.soldAt().format(dateTime) + "  ·  Cajero: " + receipt.cashierName());
+            int lineCount = receipt.lines().size();
+            detailItemCountLabel.setText(lineCount + (lineCount == 1 ? " producto" : " productos"));
+
+            detailItemsBox.getChildren().clear();
+            for (PricedSaleLine line : receipt.lines()) {
+                Label name = new Label(line.productName());
+                name.getStyleClass().add("sales-detail-item-name");
+                name.setWrapText(true);
+                Label qtyPrice = new Label(qty(line.quantity()) + " × " + money(line.unitPrice()));
+                qtyPrice.getStyleClass().add("stat-footnote");
+                VBox left = new VBox(2, name, qtyPrice);
+                HBox.setHgrow(left, Priority.ALWAYS);
+
+                Label lineTotal = new Label(money(line.total()));
+                lineTotal.getStyleClass().add("sales-detail-item-total");
+                HBox row = new HBox(8, left, lineTotal);
+                row.setAlignment(Pos.CENTER_LEFT);
+                row.getStyleClass().add("sales-detail-item-row");
+                detailItemsBox.getChildren().add(row);
+            }
+
+            detailSubtotalLabel.setText(money(receipt.subtotal()));
+            boolean hasDiscount = receipt.discountTotal() != null && receipt.discountTotal().signum() > 0;
+            detailDiscountRow.setVisible(hasDiscount);
+            detailDiscountRow.setManaged(hasDiscount);
+            if (hasDiscount) detailDiscountLabel.setText("-" + money(receipt.discountTotal()));
+            detailTotalLabel.setText(money(receipt.total()));
+
+            boolean hasCashInfo = receipt.amountReceived() != null && receipt.amountReceived().signum() > 0;
+            detailCashRow.setVisible(hasCashInfo);
+            detailCashRow.setManaged(hasCashInfo);
+            if (hasCashInfo) {
+                detailReceivedLabel.setText("Recibido: " + money(receipt.amountReceived()));
+                detailChangeLabel.setText("Cambio: " + money(receipt.changeAmount() == null ? BigDecimal.ZERO : receipt.changeAmount()));
+            }
+
+            startReturnButton.setDisable(!canReturn);
+            int returnCount = canReturn ? returns.history(item.id()).size() : 0;
+            showReturnsButton.setDisable(!canReturn || returnCount == 0);
+            showReturnsButton.setText(returnCount > 0 ? "Ver devoluciones (" + returnCount + ")" : "Sin devoluciones");
+        } catch (RuntimeException exception) {
+            feedback.setText(exception.getMessage());
+        }
     }
 
     private TableCell<SaleListItem, String> pillTableCell(String styleClass) {
@@ -114,12 +245,24 @@ public class SalesHistoryController {
                 pill.getStyleClass().add(styleClass);
                 setGraphic(pill);
                 setText(null);
-                setAlignment(javafx.geometry.Pos.CENTER);
+                setAlignment(Pos.CENTER);
             }
         };
     }
 
-    @FXML private void clearFilters() { queryField.clear(); fromDate.setValue(null); toDate.setValue(null); paymentFilter.getSelectionModel().selectFirst(); search(); }
+    @FXML private void clearFilters() {
+        updatingDates = true;
+        try {
+            queryField.clear();
+            fromDate.setValue(null);
+            toDate.setValue(null);
+            paymentFilter.getSelectionModel().selectFirst();
+        } finally {
+            updatingDates = false;
+        }
+        setActivePeriodButton(periodAllBtn);
+        search();
+    }
 
     @FXML private void showDetails() { selectedSale().ifPresent(item -> showReceipt(history.details(item.id()), "Detalle de venta")); }
     @FXML private void showTicket() { selectedSale().ifPresent(item -> showReceipt(history.details(item.id()), "Ticket · " + item.folio())); }
