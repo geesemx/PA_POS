@@ -14,7 +14,7 @@ public final class AccessControlService {
             Permission.SALES_READ, Permission.RETURNS, Permission.CASH_OPEN, Permission.CASH_MOVEMENT,
             Permission.CASH_X_READ, Permission.CASH_Z_CLOSE, Permission.CASH_HISTORY_OWN, Permission.CASH_HISTORY_ALL);
     private static final Set<Permission> CASHIER = EnumSet.of(Permission.POS, Permission.PRODUCT_READ,
-            Permission.SALES_READ, Permission.CASH_OPEN, Permission.CASH_MOVEMENT,
+            Permission.SALES_READ, Permission.RETURNS, Permission.CASH_OPEN, Permission.CASH_MOVEMENT,
             Permission.CASH_X_READ, Permission.CASH_Z_CLOSE, Permission.CASH_HISTORY_OWN);
 
     private AccessControlService() {

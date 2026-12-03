@@ -394,6 +394,59 @@ public class PosController {
                 : "No hay un turno abierto en esta caja");
         subtitle.getStyleClass().add("pos-modal-subtitle");
 
+        GridPane cashGrid = twoColGrid();
+        Consumer<Runnable> choose = action -> {
+            dialog.setResult(action);
+            dialog.close();
+        };
+
+        cashGrid.add(actionTile("↓  Entrada de efectivo", "F6 · Ingresar efectivo al cajón",
+                () -> choose.accept(() -> cashMovementDialog(false)), false), 0, 0);
+        cashGrid.add(actionTile("↑  Retiro de efectivo",
+                AccessControlService.canAuthorizePosOverrides() ? "F7 · Retiro de caja" : "F7 · Requiere Encargado / Admin",
+                () -> choose.accept(() -> cashMovementDialog(true)), false), 1, 0);
+        cashGrid.add(actionTile("▤  Corte X (Parcial)", "F8 · Resumen sin cerrar turno",
+                () -> choose.accept(this::cutXFromPos), false), 0, 1);
+        cashGrid.add(actionTile("⇄  Corte Z / Cambio de turno", "F9 · Arqueo, cierre y relevo",
+                () -> choose.accept(() -> cutZFromPos(true)), true), 1, 1);
+
+        GridPane navGrid = twoColGrid();
+        String returnSub = AccessControlService.canAuthorizePosOverrides()
+                ? "Procesar devoluciones y reembolsos"
+                : "Requiere autorización de Encargado / Admin";
+        navGrid.add(actionTile("↩  Devoluciones", returnSub,
+                () -> choose.accept(() -> navigateTo("returns")), false), 0, 0);
+        navGrid.add(actionTile("↗  Historial de ventas", "Consultar y reimprimir tickets",
+                () -> choose.accept(() -> navigateTo("sales")), false), 1, 0);
+        navGrid.add(actionTile("💵  Historial de caja y gastos", "Ver cortes pasados, movimientos y gastos",
+                () -> choose.accept(() -> navigateTo("cash")), false), 0, 1);
+
+        if (AccessControlService.allows(Permission.DASHBOARD)) {
+            navGrid.add(actionTile("▦  Panel Administrativo", "Dashboard, inventario, reportes y usuarios",
+                    () -> choose.accept(() -> navigateTo("dashboard")), true), 1, 1);
+        } else {
+            navGrid.add(actionTile("↪  Cerrar sesión", "Requiere cerrar turno antes",
+                    () -> choose.accept(this::logoutFromPos), false), 1, 1);
+        }
+
+        Label sec1 = new Label("TURNO Y CAJA ACTUAL");
+        sec1.getStyleClass().add("stat-label");
+        Label sec2 = new Label("CONSULTAS Y GESTIÓN");
+        sec2.getStyleClass().add("stat-label");
+
+        VBox body = new VBox(12, header, subtitle, sec1, cashGrid, sec2, navGrid);
+        body.getStyleClass().add("pos-modal-container");
+        body.setPrefWidth(590);
+        dialog.getDialogPane().setContent(body);
+
+        Optional<Runnable> selectedAction = dialog.showAndWait();
+        selectedAction.ifPresent(Runnable::run);
+        if (posRoot.getScene() != null) {
+            barcodeField.requestFocus();
+        }
+    }
+
+    private GridPane twoColGrid() {
         GridPane grid = new GridPane();
         grid.setHgap(10);
         grid.setVgap(10);
@@ -404,68 +457,7 @@ public class PosController {
         c2.setPercentWidth(50);
         c2.setHgrow(Priority.ALWAYS);
         grid.getColumnConstraints().setAll(c1, c2);
-
-        Consumer<Runnable> choose = action -> {
-            dialog.setResult(action);
-            dialog.close();
-        };
-
-        int row = 0;
-        grid.add(actionTile("↓  Entrada de efectivo", "F6 · Registrar ingreso",
-                () -> choose.accept(() -> cashMovementDialog(false)), false), 0, row);
-        grid.add(actionTile("↑  Retiro de efectivo", "F7 · Encargado / Admin",
-                () -> choose.accept(() -> cashMovementDialog(true)), false), 1, row++);
-        grid.add(actionTile("▤  Corte X (Parcial)", "F8 · Consulta sin cerrar turno",
-                () -> choose.accept(this::cutXFromPos), false), 0, row);
-        grid.add(actionTile("✓  Arqueo y Corte Z", "F9 · Cierre definitivo de caja",
-                () -> choose.accept(() -> cutZFromPos(false)), false), 1, row++);
-        grid.add(actionTile("⇄  Cambio de turno", "Corte Z y cerrar sesión",
-                () -> choose.accept(() -> cutZFromPos(true)), true), 0, row);
-        grid.add(actionTile("☰  Movimientos del turno", "Ver historial de caja actual",
-                () -> choose.accept(this::showCashMovements), false), 1, row++);
-        grid.add(actionTile("💵  Control de caja", "Panel de turnos y cortes X/Z",
-                () -> choose.accept(() -> navigateTo("cash")), false), 0, row);
-        grid.add(actionTile("◫  Productos", "Catálogo y precios", () -> choose.accept(() -> navigateTo("products")),
-                false), 1, row++);
-        grid.add(actionTile("↗  Historial de ventas", "Consultar y reimprimir tickets",
-                () -> choose.accept(() -> navigateTo("sales")), false), 0, row);
-
-        if (AccessControlService.allows(Permission.DASHBOARD)) {
-            grid.add(actionTile("▦  Dashboard", "Métricas y alertas del día",
-                    () -> choose.accept(() -> navigateTo("dashboard")), false), 1, row++);
-            grid.add(actionTile("▥  Inventario", "Existencias y movimientos",
-                    () -> choose.accept(() -> navigateTo("inventory")), false), 0, row);
-            grid.add(actionTile("↩  Devoluciones", "Gestionar devoluciones",
-                    () -> choose.accept(() -> navigateTo("returns")), false), 1, row++);
-            grid.add(actionTile("▧  Reportes y Análisis", "PDF, CSV y reabastecimiento",
-                    () -> choose.accept(() -> navigateTo("reports")), false), 0, row);
-            grid.add(actionTile("⚙  Usuarios y Config.", "Cuentas, roles y respaldos",
-                    () -> choose.accept(() -> navigateTo("users")), false), 1, row++);
-        } else if (AccessControlService.allows(Permission.RETURNS)) {
-            grid.add(actionTile("↩  Devoluciones", "Gestionar devoluciones",
-                    () -> choose.accept(() -> navigateTo("returns")), false), 1, row++);
-            grid.add(actionTile("↪  Cerrar sesión", "Requiere cerrar turno antes",
-                    () -> choose.accept(this::logoutFromPos), false), 0, row++);
-        } else {
-            grid.add(actionTile("↪  Cerrar sesión", "Requiere cerrar turno antes",
-                    () -> choose.accept(this::logoutFromPos), false), 1, row++);
-        }
-
-        ScrollPane scroll = new ScrollPane(grid);
-        scroll.setFitToWidth(true);
-        scroll.setPrefViewportHeight(380);
-        scroll.getStyleClass().add("pos-breakdown-scroll");
-
-        VBox body = new VBox(12, header, subtitle, scroll);
-        body.getStyleClass().add("pos-modal-container");
-        body.setPrefWidth(580);
-        dialog.getDialogPane().setContent(body);
-
-        Optional<Runnable> selectedAction = dialog.showAndWait();
-        selectedAction.ifPresent(Runnable::run);
-        if (posRoot.getScene() != null) {
-            barcodeField.requestFocus();
-        }
+        return grid;
     }
 
     private void navigateTo(String target) {
@@ -712,80 +704,8 @@ public class PosController {
     // --- Autorización de Encargado / Administrador ---
 
     private Optional<User> requestAuthorization(String action, Long productId, String operationDetails) {
-        if (AccessControlService.canAuthorizePosOverrides()) {
-            return CurrentSession.user();
-        }
-        TextField username = new TextField();
-        username.setPromptText("Usuario encargado o administrador");
-        username.getStyleClass().add("pos-auth-input");
-        PasswordField password = new PasswordField();
-        password.setPromptText("Contraseña");
-        password.getStyleClass().add("pos-auth-input");
-        TextField reason = new TextField();
-        reason.setPromptText("Motivo de la operación (obligatorio)");
-        reason.getStyleClass().add("pos-auth-input");
-        Label error = new Label();
-        error.getStyleClass().add("error-text");
-
-        Dialog<User> dialog = new Dialog<>();
-        dialog.initOwner(ownerWindow());
-        dialog.setTitle("Autorización de Encargado / Admin");
-        applyDialogStyles(dialog);
-
-        User[] approved = new User[1];
-        dialog.setResultConverter(btn -> approved[0]);
-
-        VBox header = modalHeader("🔒", "Autorización Requerida", "ENCARGADO / ADMIN", () -> {
-            approved[0] = null;
-            dialog.setResult(null);
-            dialog.close();
-        });
-        Label info = new Label(
-                "Esta operación requiere credenciales de una cuenta ENCARGADO o ADMIN activa y queda auditada en el turno.");
-        info.setWrapText(true);
-        info.getStyleClass().add("pos-modal-subtitle");
-
-        VBox form = new VBox(10, header, info,
-                fieldLabel("Usuario administrador"), username,
-                fieldLabel("Contraseña"), password,
-                fieldLabel("Motivo"), reason,
-                error);
-        form.getStyleClass().add("pos-modal-container");
-        form.setPrefWidth(440);
-
-        ButtonType approveType = new ButtonType("Autorizar", ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, approveType);
-        Button cancelBtn = (Button) dialog.getDialogPane().lookupButton(ButtonType.CANCEL);
-        cancelBtn.setText("Cancelar");
-        cancelBtn.getStyleClass().add("pos-modal-cancel");
-        Button approve = (Button) dialog.getDialogPane().lookupButton(approveType);
-        approve.getStyleClass().add("pos-modal-primary");
-
-        dialog.getDialogPane().setContent(form);
-        approve.addEventFilter(ActionEvent.ACTION, event -> {
-            event.consume();
-            if (reason.getText().isBlank()) {
-                error.setText("El motivo es obligatorio para la auditoría.");
-                reason.requestFocus();
-                return;
-            }
-            char[] secret = password.getText().toCharArray();
-            password.clear();
-            try {
-                var authorizer = authorizationService.authorize(username.getText(), secret, action, productId,
-                        operationDetails + "; motivo=" + reason.getText().trim());
-                approved[0] = authorizer;
-                dialog.setResult(authorizer);
-                dialog.close();
-            } catch (RuntimeException failure) {
-                error.setText(
-                        failure.getMessage() == null ? "No se pudo autorizar la operación." : failure.getMessage());
-                username.requestFocus();
-            }
-        });
-        Platform.runLater(username::requestFocus);
-        dialog.showAndWait();
-        return Optional.ofNullable(approved[0]);
+        return mx.com.bienestarpos.util.SupervisorAuthorizationDialog.request(
+                ownerWindow(), authorizationService, action, productId, operationDetails);
     }
 
     // --- Cobrar Venta (F12) ---
@@ -1224,8 +1144,7 @@ public class PosController {
             return;
         try {
             var report = cashService.cutX();
-            var snapshot = cashService.snapshot()
-                    .orElseThrow(() -> new IllegalStateException("No hay un turno abierto."));
+            var snapshot = cashService.snapshot().orElseThrow(() -> new IllegalStateException("No hay un turno abierto."));
             mx.com.bienestarpos.util.CashCutXDialog.show(ownerWindow(), report, snapshot);
             refreshCashStatus();
         } catch (RuntimeException failure) {
@@ -1304,19 +1223,19 @@ public class PosController {
                     dialog.close();
                 });
         Label info = new Label("Turno " + state.session().folio() + " · Efectivo esperado: "
-                + money(state.expectedCash())
-                + (shiftHandover
-                        ? "\nAl confirmar el cierre Z se cerrará tu sesión para que el siguiente cajero inicie turno."
-                        : ""));
+                + money(state.expectedCash()));
         info.setWrapText(true);
         info.getStyleClass().add("pos-modal-subtitle");
 
-        VBox content = new VBox(10, header, info, scroll, summaryTotalLabel, notes, error);
+        CheckBox logoutAfterCheck = new CheckBox("Cerrar sesión al finalizar (Cambio de turno)");
+        logoutAfterCheck.setSelected(shiftHandover);
+        logoutAfterCheck.getStyleClass().add("pos-pay-checkbox");
+
+        VBox content = new VBox(10, header, info, scroll, summaryTotalLabel, notes, logoutAfterCheck, error);
         content.getStyleClass().add("pos-modal-container");
         content.setPrefWidth(520);
 
-        ButtonType closeType = new ButtonType(shiftHandover ? "Cerrar turno y salir" : "Confirmar Corte Z",
-                ButtonBar.ButtonData.OK_DONE);
+        ButtonType closeType = new ButtonType("Confirmar Corte Z", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, closeType);
         Button cancelBtn = (Button) dialog.getDialogPane().lookupButton(ButtonType.CANCEL);
         cancelBtn.setText("Cancelar");
@@ -1342,12 +1261,13 @@ public class PosController {
                 if (difference.signum() != 0 && notes.getText().isBlank()) {
                     throw new IllegalArgumentException("Describe el sobrante o faltante antes de cerrar.");
                 }
+                boolean doLogout = logoutAfterCheck.isSelected();
                 Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
                         "Esperado: " + money(state.expectedCash())
                                 + "\nContado: " + money(counted)
                                 + "\nDiferencia: " + money(difference)
                                 + "\n\nEl cierre es definitivo."
-                                + (shiftHandover ? " Se cerrará la sesión al finalizar." : ""),
+                                + (doLogout ? " Se cerrará la sesión al finalizar." : ""),
                         ButtonType.CANCEL, ButtonType.OK);
                 confirm.initOwner(ownerWindow());
                 confirm.setTitle("Confirmar corte Z");
@@ -1367,7 +1287,7 @@ public class PosController {
                         report.folio() + "\nEsperado: " + money(report.expectedCash())
                                 + "\nContado: " + money(report.countedCash())
                                 + "\nDiferencia: " + money(report.difference()));
-                if (shiftHandover) {
+                if (doLogout) {
                     CurrentSession.clear();
                     NavigationManager.showLogin();
                 }

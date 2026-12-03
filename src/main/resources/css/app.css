@@ -17,6 +17,24 @@
 .error-text { -fx-text-fill: #DC2626; -fx-font-size: 12px; }
 .footer-text { -fx-text-fill: #94A3B8; -fx-font-size: 11px; }
 
+/* Selector visual de usuarios en recuadros (Login y Autorización) */
+.login-users-scroll, .login-users-scroll > .viewport { -fx-background-color: #F8FAFC; -fx-border-color: #E2E8F0; -fx-border-radius: 10px; -fx-background-radius: 10px; }
+.login-users-grid { -fx-padding: 12px; -fx-background-color: transparent; }
+.login-password-box { -fx-padding: 6px 0 0 0; }
+.user-tile-card { -fx-background-color: white; -fx-background-radius: 12px; -fx-border-color: #DCE3ED; -fx-border-width: 1.5px; -fx-border-radius: 12px; -fx-padding: 12px 10px; -fx-cursor: hand; -fx-effect: dropshadow(gaussian, rgba(15,30,54,.05), 6, .1, 0, 2); }
+.user-tile-card:hover { -fx-border-color: #0B7A5C; -fx-background-color: #F4FBF8; }
+.user-tile-card-selected { -fx-background-color: #E6F7EF; -fx-border-color: #0B7A5C; -fx-border-width: 2px; }
+.user-tile-avatar { -fx-min-width: 42px; -fx-min-height: 42px; -fx-max-width: 42px; -fx-max-height: 42px; -fx-alignment: CENTER; -fx-background-radius: 21px; -fx-text-fill: white; -fx-font-size: 15px; -fx-font-weight: 800; }
+.user-avatar-admin { -fx-background-color: #0B7A5C; }
+.user-avatar-manager { -fx-background-color: #0284C7; }
+.user-avatar-cashier { -fx-background-color: #475569; }
+.user-tile-name { -fx-text-fill: #0F1E36; -fx-font-size: 13px; -fx-font-weight: 700; -fx-text-alignment: center; }
+.user-tile-role { -fx-background-radius: 10px; -fx-padding: 2px 9px; -fx-font-size: 10px; -fx-font-weight: 700; }
+.user-role-admin { -fx-background-color: #DCF5EB; -fx-text-fill: #0B5C46; }
+.user-role-manager { -fx-background-color: #E0F2FE; -fx-text-fill: #0369A1; }
+.user-role-cashier { -fx-background-color: #F1F5F9; -fx-text-fill: #475569; }
+.user-tile-username { -fx-text-fill: #64748B; -fx-font-size: 10px; -fx-font-weight: 500; }
+
 /* Aplicación y barra superior horizontal (sin sidebar) */
 .app-shell { -fx-background-color: #F3F5F8; }
 .shell-header-wrap { -fx-background-color: white; -fx-border-color: transparent transparent #E2E8F0 transparent; -fx-border-width: 0 0 1px 0; }

@@ -18,7 +18,7 @@ public final class NavigationManager {
     private NavigationManager() { }
     public static void initialize(Stage primaryStage) { stage = primaryStage; }
 
-    public static void showLogin() { show("/fxml/login.fxml", "BienestarPOS | Acceso", 480, 620); }
+    public static void showLogin() { show("/fxml/login.fxml", "BienestarPOS | Acceso", 720, 640); }
     public static void showFirstAdmin() { show("/fxml/first-admin.fxml", "BienestarPOS | Configuración inicial", 560, 700); }
     public static void showHome() { show("/fxml/main-layout.fxml", "BienestarPOS | Panel principal", 1100, 720); }
 

@@ -6,6 +6,8 @@ import mx.com.bienestarpos.model.User;
 import mx.com.bienestarpos.util.PasswordHasher;
 
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 public class SqliteUserDao implements UserDao {
@@ -58,6 +60,24 @@ public class SqliteUserDao implements UserDao {
             }
         } catch (SQLException exception) {
             throw new IllegalStateException("Error al consultar el usuario.", exception);
+        }
+    }
+
+    @Override
+    public List<User> listActiveUsers() {
+        String sql = "SELECT id, username, display_name, role FROM app_user WHERE active = 1 "
+                + "ORDER BY CASE role WHEN 'ADMIN' THEN 1 WHEN 'ENCARGADO' THEN 2 ELSE 3 END, display_name COLLATE NOCASE";
+        try (var connection = DatabaseConnection.getConnection();
+             var statement = connection.prepareStatement(sql);
+             var result = statement.executeQuery()) {
+            List<User> users = new ArrayList<>();
+            while (result.next()) {
+                users.add(new User(result.getLong("id"), result.getString("username"),
+                        result.getString("display_name"), result.getString("role")));
+            }
+            return List.copyOf(users);
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Error al consultar los usuarios activos.", exception);
         }
     }
 

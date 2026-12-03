@@ -3,6 +3,7 @@ package mx.com.bienestarpos.service;
 import mx.com.bienestarpos.interfaces.UserDao;
 import mx.com.bienestarpos.model.User;
 
+import java.util.List;
 import java.util.Optional;
 
 public class AuthenticationService {
@@ -17,6 +18,14 @@ public class AuthenticationService {
     }
 
     public boolean hasAnyUsers() { return userDao.hasAnyUsers(); }
+
+    public List<User> listActiveUsers() { return userDao.listActiveUsers(); }
+
+    public List<User> listActiveAuthorizers(long excludeUserId) {
+        return userDao.listActiveUsers().stream()
+                .filter(u -> u.id() != excludeUserId && ("ADMIN".equals(u.role()) || "ENCARGADO".equals(u.role())))
+                .toList();
+    }
 
     public User createFirstAdmin(String username, String displayName, char[] password) {
         if (username == null || !username.matches("[A-Za-z0-9._-]{3,40}")) throw new IllegalArgumentException("El usuario debe tener de 3 a 40 caracteres: letras, números, punto, guion o guion bajo.");

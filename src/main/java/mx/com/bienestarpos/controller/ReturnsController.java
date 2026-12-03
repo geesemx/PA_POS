@@ -11,12 +11,14 @@ import mx.com.bienestarpos.dao.impl.SqliteReturnDao;
 import mx.com.bienestarpos.dao.impl.SqliteSaleDao;
 import mx.com.bienestarpos.dao.impl.SqliteSettingsDao;
 import mx.com.bienestarpos.model.*;
+import mx.com.bienestarpos.service.PosAuthorizationService;
 import mx.com.bienestarpos.service.ReturnReceiptExportService;
 import mx.com.bienestarpos.service.ReturnService;
 import mx.com.bienestarpos.service.SalesHistoryService;
 import mx.com.bienestarpos.service.SettingsService;
 import mx.com.bienestarpos.util.ReceiptRenderer;
 import mx.com.bienestarpos.util.ReturnReceiptRenderer;
+import mx.com.bienestarpos.util.SupervisorAuthorizationDialog;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -37,6 +39,7 @@ public class ReturnsController {
 
     private final SalesHistoryService sales = new SalesHistoryService(new SqliteSaleDao());
     private final ReturnService returns = new ReturnService(new SqliteReturnDao());
+    private final PosAuthorizationService authorizationService = new PosAuthorizationService();
     private final ReturnReceiptExportService exportService = new ReturnReceiptExportService();
     private final SettingsService settings = new SettingsService(new SqliteSettingsDao());
     private final DateTimeFormatter dateTime = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
@@ -150,6 +153,12 @@ public class ReturnsController {
                         "Se registrará un reembolso de " + money(total) + ". Los artículos descartados no aumentan existencias.", ButtonType.CANCEL, ButtonType.OK);
                 alert.initOwner(dialog.getDialogPane().getScene().getWindow()); alert.setTitle("Confirmar operación"); alert.setHeaderText("Devolución asociada a " + sale.folio());
                 if (alert.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
+                String authDetails = "venta=" + sale.folio() + "; reembolso=" + total.toPlainString() + "; metodo=" + refundMethod.getValue();
+                if (SupervisorAuthorizationDialog.request(dialog.getDialogPane().getScene().getWindow(),
+                        authorizationService, "PROCESS_RETURN", null, authDetails).isEmpty()) {
+                    status.setText("Se requiere autorización de Encargado o Administrador para registrar la devolución.");
+                    return;
+                }
                 List<ReturnLineRequest> requests = draft.getItems().stream().map(d -> new ReturnLineRequest(d.source().saleLineId(), d.amount(), d.disposition())).toList();
                 ReturnReceipt receipt = returns.process(sale.id(), reason.getText(), requests, refundMethod.getValue());
                 dialog.setResult(receipt); dialog.close();

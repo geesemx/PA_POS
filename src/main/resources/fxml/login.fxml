@@ -3,21 +3,38 @@
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.PasswordField?>
-<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="mx.com.bienestarpos.controller.LoginController" alignment="CENTER" spacing="16" styleClass="login-root">
-    <padding><Insets top="44" right="48" bottom="44" left="48"/></padding>
-    <Label text="BIENESTAR" styleClass="brand-mark"/>
-    <Label text="Punto de venta" styleClass="login-title"/>
-    <Label text="Inicia sesión para continuar" styleClass="muted-text"/>
-    <VBox spacing="8" styleClass="form-card">
-        <Label text="Usuario" styleClass="field-label"/>
-        <TextField fx:id="usernameField" promptText="Tu usuario" styleClass="input-field" onAction="#handleLogin"/>
-        <Label text="Contraseña" styleClass="field-label"/>
-        <PasswordField fx:id="passwordField" promptText="Tu contraseña" styleClass="input-field" onAction="#handleLogin"/>
-        <Label fx:id="feedbackLabel" wrapText="true" styleClass="error-text"/>
-        <Button text="Iniciar sesión" onAction="#handleLogin" defaultButton="true" maxWidth="Infinity" styleClass="primary-button"/>
+    <padding><Insets top="28" right="36" bottom="28" left="36"/></padding>
+
+    <HBox alignment="CENTER" spacing="12">
+        <Label text="WB" styleClass="pos-brand-mark"/>
+        <VBox spacing="2">
+            <HBox spacing="8" alignment="CENTER_LEFT">
+                <Label text="Bienestar" styleClass="pos-title"/>
+                <Label text="POS" styleClass="pos-badge"/>
+            </HBox>
+            <Label text="Selecciona tu usuario e ingresa tu contraseña" styleClass="muted-text"/>
+        </VBox>
+    </HBox>
+
+    <VBox spacing="14" maxWidth="640" styleClass="form-card" VBox.vgrow="SOMETIMES">
+        <Label text="Usuarios disponibles" styleClass="field-label"/>
+        <ScrollPane fitToWidth="true" prefViewportHeight="240" styleClass="login-users-scroll">
+            <FlowPane fx:id="usersGrid" hgap="12" vgap="12" alignment="CENTER" styleClass="login-users-grid"/>
+        </ScrollPane>
+
+        <VBox spacing="8" styleClass="login-password-box">
+            <Label fx:id="selectedUserLabel" text="Haz clic en un usuario para continuar" styleClass="field-label"/>
+            <PasswordField fx:id="passwordField" promptText="Ingresa tu contraseña..." styleClass="input-field" onAction="#handleLogin"/>
+            <Label fx:id="feedbackLabel" wrapText="true" styleClass="error-text"/>
+            <Button fx:id="loginButton" text="Iniciar sesión" onAction="#handleLogin" defaultButton="true" maxWidth="Infinity" styleClass="primary-button"/>
+        </VBox>
     </VBox>
-    <Label text="Acceso seguro · Tienda de abarrotes" styleClass="footer-text"/>
+
+    <Label text="Acceso seguro · Bienestar POS" styleClass="footer-text"/>
 </VBox>

@@ -24,6 +24,7 @@ class AccessControlServiceTest {
         assertTrue(AccessControlService.allows(Permission.POS));
         assertTrue(AccessControlService.allows(Permission.PRODUCT_READ));
         assertTrue(AccessControlService.allows(Permission.SALES_READ));
+        assertTrue(AccessControlService.allows(Permission.RETURNS));
         assertTrue(AccessControlService.allows(Permission.CASH_OPEN));
         assertTrue(AccessControlService.allows(Permission.CASH_MOVEMENT));
         assertTrue(AccessControlService.allows(Permission.CASH_X_READ));
@@ -31,7 +32,7 @@ class AccessControlServiceTest {
         assertTrue(AccessControlService.allows(Permission.CASH_HISTORY_OWN));
         for (Permission permission : Permission.values()) {
             if (!java.util.Set.of(Permission.POS, Permission.PRODUCT_READ, Permission.SALES_READ,
-                    Permission.CASH_OPEN, Permission.CASH_MOVEMENT, Permission.CASH_X_READ,
+                    Permission.RETURNS, Permission.CASH_OPEN, Permission.CASH_MOVEMENT, Permission.CASH_X_READ,
                     Permission.CASH_Z_CLOSE, Permission.CASH_HISTORY_OWN).contains(permission))
                 assertFalse(AccessControlService.allows(permission), permission.name());
         }
