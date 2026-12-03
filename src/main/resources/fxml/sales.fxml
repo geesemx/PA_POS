@@ -7,35 +7,77 @@
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
-<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="mx.com.bienestarpos.controller.SalesHistoryController" spacing="14" styleClass="sales-root">
-    <HBox alignment="CENTER_LEFT" spacing="9" styleClass="sales-filter-panel">
-        <TextField fx:id="queryField" promptText="Folio o usuario" HBox.hgrow="ALWAYS" onAction="#search"/>
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="mx.com.bienestarpos.controller.SalesHistoryController" spacing="14" styleClass="sales-root">
+
+    <!-- Tarjetas resumen de ventas filtradas -->
+    <GridPane hgap="14" styleClass="stats-grid">
+        <columnConstraints>
+            <ColumnConstraints percentWidth="33.33" hgrow="ALWAYS"/>
+            <ColumnConstraints percentWidth="33.33" hgrow="ALWAYS"/>
+            <ColumnConstraints percentWidth="33.34" hgrow="ALWAYS"/>
+        </columnConstraints>
+        <VBox spacing="6" styleClass="stat-card stat-card-primary" GridPane.columnIndex="0">
+            <HBox alignment="CENTER_LEFT"><Label text="TOTAL FILTRADO" styleClass="stat-label"/><Region HBox.hgrow="ALWAYS"/><Label text="\$" styleClass="stat-icon blue-icon"/></HBox>
+            <Label fx:id="filteredTotalLabel" text="\$0.00" styleClass="stat-value stat-value-emerald"/>
+            <Label text="Suma de ventas visibles" styleClass="stat-footnote"/>
+        </VBox>
+        <VBox spacing="6" styleClass="stat-card" GridPane.columnIndex="1">
+            <HBox alignment="CENTER_LEFT"><Label text="VENTAS ENCONTRADAS" styleClass="stat-label"/><Region HBox.hgrow="ALWAYS"/><Label text="#" styleClass="stat-icon green-icon"/></HBox>
+            <Label fx:id="filteredCountLabel" text="0" styleClass="stat-value"/>
+            <Label text="Tickets en consulta" styleClass="stat-footnote"/>
+        </VBox>
+        <VBox spacing="6" styleClass="stat-card" GridPane.columnIndex="2">
+            <HBox alignment="CENTER_LEFT"><Label text="ARTÍCULOS VENDIDOS" styleClass="stat-label"/><Region HBox.hgrow="ALWAYS"/><Label text="◫" styleClass="stat-icon violet-icon"/></HBox>
+            <Label fx:id="filteredItemsLabel" text="0" styleClass="stat-value"/>
+            <Label text="Unidades en el periodo" styleClass="stat-footnote"/>
+        </VBox>
+    </GridPane>
+
+    <!-- Filtros -->
+    <HBox alignment="CENTER_LEFT" spacing="10" styleClass="sales-filter-panel">
+        <TextField fx:id="queryField" promptText="⌕  Buscar por folio o cajero..." HBox.hgrow="ALWAYS" onAction="#search" styleClass="search-field"/>
         <DatePicker fx:id="fromDate" promptText="Desde" onAction="#search"/>
         <DatePicker fx:id="toDate" promptText="Hasta" onAction="#search"/>
         <ComboBox fx:id="paymentFilter" promptText="Forma de pago" onAction="#search"/>
         <Button text="Buscar" onAction="#search" styleClass="primary-button"/>
         <Button text="Limpiar" onAction="#clearFilters" styleClass="secondary-button"/>
     </HBox>
-    <HBox alignment="CENTER_LEFT" spacing="8"><Label text="Historial de ventas" styleClass="panel-title"/><Label fx:id="resultCount" text="0 ventas" styleClass="result-count"/><VBox HBox.hgrow="ALWAYS"/><Label fx:id="feedback" styleClass="scan-feedback"/></HBox>
-    <TableView fx:id="salesTable" VBox.vgrow="ALWAYS" styleClass="data-table sales-table">
-        <columns>
-            <TableColumn fx:id="folioColumn" text="Folio" prefWidth="205"/>
-            <TableColumn fx:id="dateColumn" text="Fecha y hora" prefWidth="155"/>
-            <TableColumn fx:id="cashierColumn" text="Cajero" prefWidth="190"/>
-            <TableColumn fx:id="itemsColumn" text="Productos" prefWidth="95"/>
-            <TableColumn fx:id="paymentColumn" text="Pago" prefWidth="115"/>
-            <TableColumn fx:id="totalColumn" text="Total" prefWidth="130"/>
-        </columns>
-        <placeholder><VBox alignment="CENTER" spacing="8"><Label text="No hay ventas para estos filtros" styleClass="empty-state-title"/><Label text="Ajusta el folio, usuario o fechas para buscar." styleClass="empty-state-description"/></VBox></placeholder>
-    </TableView>
-    <HBox spacing="9" alignment="CENTER_LEFT">
-        <Button text="Ver detalle" onAction="#showDetails" styleClass="secondary-button"/>
-        <Button text="Ver ticket" onAction="#showTicket" styleClass="secondary-button"/>
-        <Button fx:id="showReturnsButton" text="Ver devoluciones" onAction="#showReturns" styleClass="secondary-button"/>
-        <VBox HBox.hgrow="ALWAYS"/>
-        <Button fx:id="startReturnButton" text="Procesar devolución" onAction="#startReturn" styleClass="primary-button"/>
-    </HBox>
+
+    <!-- Tarjeta principal de tabla y acciones -->
+    <VBox spacing="12" VBox.vgrow="ALWAYS" styleClass="panel-card">
+        <HBox alignment="CENTER_LEFT" spacing="10">
+            <Label text="Historial de ventas" styleClass="panel-title"/>
+            <Label fx:id="resultCount" text="0 ventas" styleClass="period-chip"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="feedback" styleClass="pos-scan-feedback"/>
+            <Button text="Ver detalle" onAction="#showDetails" styleClass="secondary-button"/>
+            <Button text="Ver ticket" onAction="#showTicket" styleClass="secondary-button"/>
+            <Button fx:id="showReturnsButton" text="Devoluciones" onAction="#showReturns" styleClass="secondary-button"/>
+            <Button fx:id="startReturnButton" text="↩  Devolver" onAction="#startReturn" styleClass="pos-modal-primary"/>
+        </HBox>
+
+        <TableView fx:id="salesTable" VBox.vgrow="ALWAYS" styleClass="data-table sales-table">
+            <columns>
+                <TableColumn fx:id="folioColumn" text="Folio" prefWidth="210"/>
+                <TableColumn fx:id="dateColumn" text="Fecha y hora" prefWidth="155"/>
+                <TableColumn fx:id="cashierColumn" text="Cajero" prefWidth="185"/>
+                <TableColumn fx:id="itemsColumn" text="Artículos" prefWidth="95"/>
+                <TableColumn fx:id="paymentColumn" text="Pago" prefWidth="125"/>
+                <TableColumn fx:id="totalColumn" text="Total" prefWidth="125"/>
+            </columns>
+            <placeholder>
+                <VBox alignment="CENTER" spacing="6">
+                    <Label text="No hay ventas para estos filtros" styleClass="empty-state-title"/>
+                    <Label text="Ajusta el folio, cajero, fechas o forma de pago para buscar." styleClass="empty-state-description"/>
+                </VBox>
+            </placeholder>
+        </TableView>
+    </VBox>
     <padding><Insets top="2" right="2" bottom="2" left="2"/></padding>
 </VBox>

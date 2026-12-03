@@ -34,11 +34,16 @@ import java.util.Locale;
 
 /** Flujo dedicado e intuitivo para localizar ventas, registrar devoluciones y consultar su historial. */
 public class ReturnsController {
+    @FXML private TabPane returnsTabs;
+    @FXML private Tab historyTab;
     @FXML private TextField queryField;
     @FXML private DatePicker fromDate, toDate;
     @FXML private TableView<SaleListItem> salesTable;
     @FXML private TableColumn<SaleListItem, String> folioColumn, dateColumn, cashierColumn, paymentColumn, totalColumn, statusColumn;
-    @FXML private Label saleCountLabel, feedbackLabel;
+    @FXML private Label saleCountLabel, feedbackLabel, returnsHeaderLabel, returnCountLabel;
+    @FXML private Label previewTitleLabel, previewSubtitleLabel, previewReturnsInfo;
+    @FXML private ListView<String> previewItemsList;
+    @FXML private Button startReturnButton, viewTicketButton;
     @FXML private TableView<ReturnReceipt> returnsTable;
     @FXML private TableColumn<ReturnReceipt, String> returnFolioColumn, returnDateColumn, returnUserColumn, returnReasonColumn, returnTotalColumn;
 
@@ -56,23 +61,71 @@ public class ReturnsController {
         returnsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         folioColumn.setCellValueFactory(c -> text(c.getValue().folio()));
+        folioColumn.setCellFactory(col -> boldTextCell());
         dateColumn.setCellValueFactory(c -> text(c.getValue().soldAt().format(dateTime)));
         cashierColumn.setCellValueFactory(c -> text(c.getValue().cashierName()));
         paymentColumn.setCellValueFactory(c -> text(c.getValue().paymentMethod().label()));
+        paymentColumn.setCellFactory(col -> pillCell("dash-avg-chip"));
         totalColumn.setCellValueFactory(c -> text(money(c.getValue().total())));
-        statusColumn.setCellValueFactory(c -> text(c.getValue().status()));
+        totalColumn.setCellFactory(col -> moneyRightCell());
+        statusColumn.setCellValueFactory(c -> text("COMPLETED".equals(c.getValue().status()) ? "Completada" : c.getValue().status()));
+        statusColumn.setCellFactory(col -> pillCell("dash-qty-pill"));
 
         returnFolioColumn.setCellValueFactory(c -> text(c.getValue().folio()));
+        returnFolioColumn.setCellFactory(col -> boldTextCell());
         returnDateColumn.setCellValueFactory(c -> text(c.getValue().returnedAt().format(dateTime)));
         returnUserColumn.setCellValueFactory(c -> text(c.getValue().cashierName()));
         returnReasonColumn.setCellValueFactory(c -> text(c.getValue().reason()));
         returnTotalColumn.setCellValueFactory(c -> text(money(c.getValue().totalRefund())));
+        returnTotalColumn.setCellFactory(col -> moneyRightCell());
 
         queryField.textProperty().addListener((o, old, value) -> search());
-        salesTable.getSelectionModel().selectedItemProperty().addListener((o, old, value) -> loadReturnHistory());
+        salesTable.getSelectionModel().selectedItemProperty().addListener((o, old, value) -> updateSalePreview(value));
         salesTable.setOnMouseClicked(e -> { if (e.getClickCount() == 2 && selectedSale(false) != null) startReturn(); });
         returnsTable.setOnMouseClicked(e -> { if (e.getClickCount() == 2 && returnsTable.getSelectionModel().getSelectedItem() != null) showReturnDetails(); });
         search();
+        loadReturnHistory();
+        if (!salesTable.getItems().isEmpty()) {
+            salesTable.getSelectionModel().selectFirst();
+        }
+    }
+
+    private void updateSalePreview(SaleListItem sale) {
+        if (sale == null) {
+            previewTitleLabel.setText("Detalle de la venta");
+            previewSubtitleLabel.setText("Selecciona una venta de la lista para ver sus productos.");
+            previewItemsList.getItems().clear();
+            previewReturnsInfo.setText("");
+            startReturnButton.setDisable(true);
+            viewTicketButton.setDisable(true);
+            return;
+        }
+        previewTitleLabel.setText(sale.folio());
+        previewSubtitleLabel.setText(sale.soldAt().format(dateTime) + " · " + sale.cashierName() + " · " + money(sale.total()));
+        viewTicketButton.setDisable(false);
+        try {
+            var lines = returns.returnableLines(sale.id());
+            var existing = returns.history(sale.id());
+            List<String> rows = new ArrayList<>();
+            boolean anyReturnable = false;
+            for (ReturnedSaleLine l : lines) {
+                boolean available = l.returnableQuantity().signum() > 0;
+                if (available) anyReturnable = true;
+                String statusText = available
+                        ? "Disponible: " + quantity(l.returnableQuantity()) + " de " + quantity(l.soldQuantity())
+                        : "Ya devuelto";
+                rows.add(l.productName() + "\n   " + statusText + " · " + money(l.unitPrice()) + " c/u");
+            }
+            previewItemsList.setItems(FXCollections.observableArrayList(rows));
+            startReturnButton.setDisable(!anyReturnable);
+            previewReturnsInfo.setText(existing.isEmpty()
+                    ? (anyReturnable ? "Lista para devolución parcial o total." : "Sin saldo pendiente.")
+                    : "Esta venta ya tiene " + existing.size() + (existing.size() == 1 ? " devolución registrada." : " devoluciones registradas."));
+        } catch (RuntimeException exception) {
+            previewItemsList.getItems().clear();
+            previewReturnsInfo.setText("No se pudo cargar el detalle: " + exception.getMessage());
+            startReturnButton.setDisable(true);
+        }
     }
 
     @FXML private void search() {
@@ -86,12 +139,57 @@ public class ReturnsController {
 
     @FXML private void clearFilters() { queryField.clear(); fromDate.setValue(null); toDate.setValue(null); search(); }
 
+    @FXML private void showAllReturns() {
+        loadReturnHistory();
+    }
+
     @FXML private void loadReturnHistory() {
-        SaleListItem sale = selectedSale(false);
-        returnsTable.getItems().clear();
-        if (sale == null) return;
-        try { returnsTable.setItems(FXCollections.observableArrayList(returns.history(sale.id()))); }
-        catch (RuntimeException exception) { showError(exception); }
+        try {
+            List<ReturnReceipt> list = returns.recentHistory();
+            returnsHeaderLabel.setText("Historial de devoluciones");
+            returnsTable.setItems(FXCollections.observableArrayList(list));
+            returnCountLabel.setText(list.size() + (list.size() == 1 ? " devolución" : " devoluciones"));
+            if (historyTab != null) {
+                historyTab.setText("☰  Historial de Devoluciones (" + list.size() + ")");
+            }
+        } catch (RuntimeException exception) { showError(exception); }
+    }
+
+    private <T> TableCell<T, String> boldTextCell() {
+        return new TableCell<>() {
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty ? null : item);
+                getStyleClass().removeAll("friendly-folio-cell");
+                if (!empty) getStyleClass().add("friendly-folio-cell");
+            }
+        };
+    }
+
+    private <T> TableCell<T, String> moneyRightCell() {
+        return new TableCell<>() {
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty ? null : item);
+                setAlignment(Pos.CENTER_RIGHT);
+                getStyleClass().removeAll("dash-sale-total-cell");
+                if (!empty) getStyleClass().add("dash-sale-total-cell");
+            }
+        };
+    }
+
+    private <T> TableCell<T, String> pillCell(String styleClass) {
+        return new TableCell<>() {
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) { setGraphic(null); setText(null); return; }
+                Label pill = new Label(item);
+                pill.getStyleClass().add(styleClass);
+                setGraphic(pill);
+                setText(null);
+                setAlignment(Pos.CENTER);
+            }
+        };
     }
 
     @FXML private void showSaleDetails() {
@@ -303,6 +401,7 @@ public class ReturnsController {
         dialog.showAndWait();
         if (completed[0] != null) {
             loadReturnHistory();
+            updateSalePreview(selectedSale(false));
             showReturnReceipt(completed[0]);
         }
     }

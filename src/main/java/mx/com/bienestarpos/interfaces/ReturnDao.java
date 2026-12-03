@@ -10,4 +10,5 @@ public interface ReturnDao {
     List<ReturnedSaleLine> findReturnableLines(long saleId);
     ReturnReceipt completeReturn(ReturnCommand command);
     List<ReturnReceipt> findBySaleId(long saleId);
+    default List<ReturnReceipt> findRecent(Long cashierUserId, int limit) { return List.of(); }
 }

@@ -78,6 +78,27 @@ public class SqliteReturnDao implements ReturnDao {
         } catch (SQLException exception) { throw failure("consultar devoluciones", exception); }
     }
 
+    @Override public List<ReturnReceipt> findRecent(Long cashierUserId, int limit) {
+        int safeLimit = Math.max(1, Math.min(limit, 200));
+        String sql = cashierUserId == null
+                ? "SELECT id FROM sale_return ORDER BY returned_at DESC, id DESC LIMIT ?"
+                : "SELECT r.id FROM sale_return r JOIN sale s ON s.id = r.sale_id WHERE r.user_id = ? OR s.cashier_user_id = ? ORDER BY r.returned_at DESC, r.id DESC LIMIT ?";
+        try (var connection = DatabaseConnection.getConnection(); var statement = connection.prepareStatement(sql)) {
+            if (cashierUserId == null) {
+                statement.setInt(1, safeLimit);
+            } else {
+                statement.setLong(1, cashierUserId);
+                statement.setLong(2, cashierUserId);
+                statement.setInt(3, safeLimit);
+            }
+            try (var result = statement.executeQuery()) {
+                List<ReturnReceipt> receipts = new ArrayList<>();
+                while (result.next()) receipts.add(loadReceipt(connection, result.getLong(1)));
+                return receipts;
+            }
+        } catch (SQLException exception) { throw failure("consultar historial reciente de devoluciones", exception); }
+    }
+
     private record PreparedLine(ReturnLineRequest request, long productId, String code, String name,
                                 BigDecimal unitPrice, BigDecimal discountPercent, BigDecimal refund) { }
 

@@ -372,6 +372,11 @@ public class PosController {
 
     @FXML
     private void managementOptions() {
+        if (!AccessControlService.canAuthorizePosOverrides()) {
+            if (requestAuthorization("OPEN_MANAGEMENT_MENU", null, "acceso=Opciones Gerenciales").isEmpty()) {
+                return;
+            }
+        }
         Dialog<Runnable> dialog = new Dialog<>();
         dialog.initOwner(ownerWindow());
         dialog.setTitle("Opciones Gerenciales");
@@ -1160,142 +1165,22 @@ public class PosController {
             return;
         }
         var state = cashService.snapshot().orElseThrow(() -> new IllegalStateException("No hay un turno abierto."));
-        var denominations = cashService.denominations();
-        var fields = new ArrayList<TextField>();
-        VBox rows = new VBox(6);
-        Label summaryTotalLabel = new Label();
-        summaryTotalLabel.getStyleClass().add("pos-pay-total-value");
-        Label error = new Label();
-        error.getStyleClass().add("error-text");
-
-        Runnable recalculate = () -> {
-            BigDecimal total = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-            try {
-                for (int i = 0; i < fields.size(); i++) {
-                    String text = fields.get(i).getText().trim();
-                    int count = text.isEmpty() ? 0 : Integer.parseInt(text);
-                    total = total.add(denominations.get(i).value().multiply(BigDecimal.valueOf(count)));
-                }
-                BigDecimal delta = total.subtract(state.expectedCash());
-                summaryTotalLabel.setText("Contado: " + money(total) + " · "
-                        + (delta.signum() < 0 ? "Faltante " : delta.signum() > 0 ? "Sobrante " : "Exacto ")
-                        + money(delta.abs()));
-                error.setText("");
-            } catch (NumberFormatException invalid) {
-                summaryTotalLabel.setText("Conteo no válido");
-                error.setText("Usa cantidades enteras no negativas.");
-            }
-        };
-
-        for (var denomination : denominations) {
-            TextField count = new TextField();
-            count.setPromptText("0");
-            count.setPrefWidth(85);
-            count.setTextFormatter(new TextFormatter<String>(
-                    change -> change.getControlNewText().matches("\\d{0,6}") ? change : null));
-            count.textProperty().addListener((o, a, b) -> recalculate.run());
-            fields.add(count);
-            Label denomLbl = new Label(denomination.label());
-            denomLbl.setPrefWidth(140);
-            Label valLbl = new Label(money(denomination.value()));
-            valLbl.setPrefWidth(90);
-            HBox row = new HBox(10, denomLbl, valLbl, count, new Label("pzas."));
-            row.setAlignment(Pos.CENTER_LEFT);
-            rows.getChildren().add(row);
-        }
-
-        TextArea notes = new TextArea();
-        notes.setPromptText("Obligatorio si existe sobrante o faltante");
-        notes.setPrefRowCount(2);
-        ScrollPane scroll = new ScrollPane(rows);
-        scroll.setFitToWidth(true);
-        scroll.setPrefViewportHeight(280);
-
-        Dialog<ButtonType> dialog = new Dialog<>();
-        dialog.initOwner(ownerWindow());
-        dialog.setTitle(shiftHandover ? "Cambio de turno · Corte Z" : "Arqueo y cierre Z");
-        applyDialogStyles(dialog);
-
-        VBox header = modalHeader(shiftHandover ? "⇄" : "✓",
-                shiftHandover ? "Cambio de Turno (Corte Z)" : "Arqueo y Corte Z",
-                "F9", () -> {
-                    dialog.setResult(null);
-                    dialog.close();
-                });
-        Label info = new Label("Turno " + state.session().folio() + " · Efectivo esperado: "
-                + money(state.expectedCash()));
-        info.setWrapText(true);
-        info.getStyleClass().add("pos-modal-subtitle");
-
-        CheckBox logoutAfterCheck = new CheckBox("Cerrar sesión al finalizar (Cambio de turno)");
-        logoutAfterCheck.setSelected(shiftHandover);
-        logoutAfterCheck.getStyleClass().add("pos-pay-checkbox");
-
-        VBox content = new VBox(10, header, info, scroll, summaryTotalLabel, notes, logoutAfterCheck, error);
-        content.getStyleClass().add("pos-modal-container");
-        content.setPrefWidth(520);
-
-        ButtonType closeType = new ButtonType("Confirmar Corte Z", ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, closeType);
-        Button cancelBtn = (Button) dialog.getDialogPane().lookupButton(ButtonType.CANCEL);
-        cancelBtn.setText("Cancelar");
-        cancelBtn.getStyleClass().add("pos-modal-cancel");
-        Button close = (Button) dialog.getDialogPane().lookupButton(closeType);
-        close.getStyleClass().add("pos-modal-primary");
-        dialog.getDialogPane().setContent(content);
-        recalculate.run();
-
-        close.addEventFilter(ActionEvent.ACTION, event -> {
-            event.consume();
-            try {
-                var counts = new ArrayList<CashCountLine>();
-                BigDecimal counted = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-                for (int i = 0; i < denominations.size(); i++) {
-                    int quantity = Integer.parseInt(fields.get(i).getText().isBlank() ? "0" : fields.get(i).getText());
-                    var d = denominations.get(i);
-                    var line = new CashCountLine(d.denominationCode(), d.label(), d.value(), quantity);
-                    counts.add(line);
-                    counted = counted.add(line.subtotal());
-                }
-                BigDecimal difference = counted.subtract(state.expectedCash());
-                if (difference.signum() != 0 && notes.getText().isBlank()) {
-                    throw new IllegalArgumentException("Describe el sobrante o faltante antes de cerrar.");
-                }
-                boolean doLogout = logoutAfterCheck.isSelected();
-                Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
-                        "Esperado: " + money(state.expectedCash())
-                                + "\nContado: " + money(counted)
-                                + "\nDiferencia: " + money(difference)
-                                + "\n\nEl cierre es definitivo."
-                                + (doLogout ? " Se cerrará la sesión al finalizar." : ""),
-                        ButtonType.CANCEL, ButtonType.OK);
-                confirm.initOwner(ownerWindow());
-                confirm.setTitle("Confirmar corte Z");
-                if (confirm.showAndWait().filter(ButtonType.OK::equals).isEmpty())
-                    return;
-
-                var report = cashService.closeZ(counts, notes.getText());
-                cashTurnOpen = false;
-                cashOpenLabel.setText("●");
-                cashOpenLabel.getStyleClass().setAll("pos-status-dot-closed");
-                cashStatusLabel.setText(report.folio() + " · Turno cerrado");
-                finalizeButton.setDisable(true);
-                dialog.setResult(closeType);
-                dialog.close();
-
-                showTextMessage("Corte Z completado",
-                        report.folio() + "\nEsperado: " + money(report.expectedCash())
-                                + "\nContado: " + money(report.countedCash())
-                                + "\nDiferencia: " + money(report.difference()));
-                if (doLogout) {
-                    CurrentSession.clear();
-                    NavigationManager.showLogin();
-                }
-            } catch (RuntimeException failure) {
-                error.setText(failure.getMessage() == null ? "No se pudo cerrar el turno." : failure.getMessage());
+        mx.com.bienestarpos.util.CashCutZDialog.show(ownerWindow(), cashService, state, shiftHandover).ifPresent(outcome -> {
+            var report = outcome.report();
+            cashTurnOpen = false;
+            cashOpenLabel.setText("●");
+            cashOpenLabel.getStyleClass().setAll("pos-status-dot-closed");
+            cashStatusLabel.setText(report.folio() + " · Turno cerrado");
+            finalizeButton.setDisable(true);
+            showTextMessage("Corte Z completado",
+                    report.folio() + "\nEsperado: " + money(report.expectedCash())
+                            + "\nContado: " + money(report.countedCash())
+                            + "\nDiferencia: " + money(report.difference()));
+            if (outcome.logoutRequested()) {
+                CurrentSession.clear();
+                NavigationManager.showLogin();
             }
         });
-        dialog.showAndWait();
     }
 
     private void showCashMovements() {

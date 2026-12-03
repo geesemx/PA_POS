@@ -23,6 +23,12 @@ public class ReturnService {
         return returns.findReturnableLines(saleId);
     }
     public List<ReturnReceipt> history(long saleId) { AccessControlService.require(Permission.RETURNS); return returns.findBySaleId(saleId); }
+    public List<ReturnReceipt> recentHistory() {
+        AccessControlService.require(Permission.RETURNS);
+        var user = CurrentSession.requireUser();
+        Long scopeUser = "CAJERO".equals(user.role()) ? user.id() : null;
+        return returns.findRecent(scopeUser, 50);
+    }
     public ReturnReceipt process(long saleId, String reason, List<ReturnLineRequest> lines, RefundMethod refundMethod) {
         AccessControlService.require(Permission.RETURNS);
         if (CurrentSession.user().isEmpty()) throw new IllegalArgumentException("Inicia sesión para registrar una devolución.");

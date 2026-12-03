@@ -45,6 +45,7 @@ public class SalesHistoryController {
     @FXML private TableColumn<SaleListItem, String> totalColumn;
     @FXML private Label resultCount;
     @FXML private Label feedback;
+    @FXML private Label filteredTotalLabel, filteredCountLabel, filteredItemsLabel;
     @FXML private Button showReturnsButton, startReturnButton;
 
     private final SalesHistoryService history = new SalesHistoryService(new SqliteSaleDao());
@@ -56,12 +57,32 @@ public class SalesHistoryController {
     @FXML private void initialize() {
         boolean canReturn = mx.com.bienestarpos.service.AccessControlService.allows(mx.com.bienestarpos.model.Permission.RETURNS);
         showReturnsButton.setDisable(!canReturn); startReturnButton.setDisable(!canReturn);
+        salesTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         folioColumn.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().folio()));
+        folioColumn.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty ? null : item);
+                getStyleClass().removeAll("friendly-folio-cell");
+                if (!empty) getStyleClass().add("friendly-folio-cell");
+            }
+        });
         dateColumn.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().soldAt().format(dateTime)));
-        cashierColumn.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().cashierName() + " · " + cell.getValue().cashierUsername()));
+        cashierColumn.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().cashierName()));
         itemsColumn.setCellValueFactory(cell -> new SimpleStringProperty(Integer.toString(cell.getValue().itemCount())));
+        itemsColumn.setCellFactory(col -> pillTableCell("dash-qty-pill"));
         paymentColumn.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().paymentMethod().label()));
+        paymentColumn.setCellFactory(col -> pillTableCell("dash-avg-chip"));
         totalColumn.setCellValueFactory(cell -> new SimpleStringProperty(money(cell.getValue().total())));
+        totalColumn.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty ? null : item);
+                setAlignment(javafx.geometry.Pos.CENTER_RIGHT);
+                getStyleClass().removeAll("dash-sale-total-cell");
+                if (!empty) getStyleClass().add("dash-sale-total-cell");
+            }
+        });
         paymentFilter.setItems(FXCollections.observableArrayList("Todas", PaymentMethod.CASH.label(), PaymentMethod.CARD.label(), PaymentMethod.TRANSFER.label(),PaymentMethod.MIXED.label()));
         paymentFilter.getSelectionModel().selectFirst();
         salesTable.setRowFactory(table -> { TableRow<SaleListItem> row = new TableRow<>(); row.setOnMouseClicked(event -> { if (event.getClickCount() == 2 && !row.isEmpty()) showTicket(); }); return row; });
@@ -75,8 +96,27 @@ public class SalesHistoryController {
             List<SaleListItem> rows = history.search(new SaleSearchFilter(queryField.getText(), fromDate.getValue(), toDate.getValue(), method));
             salesTable.getItems().setAll(rows);
             resultCount.setText(rows.size() + (rows.size() == 1 ? " venta" : " ventas"));
+            BigDecimal sum = rows.stream().map(SaleListItem::total).reduce(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP), BigDecimal::add);
+            int totalItems = rows.stream().mapToInt(SaleListItem::itemCount).sum();
+            filteredTotalLabel.setText(money(sum));
+            filteredCountLabel.setText(Integer.toString(rows.size()));
+            filteredItemsLabel.setText(Integer.toString(totalItems));
             feedback.setText("");
         } catch (RuntimeException exception) { feedback.setText(exception.getMessage()); }
+    }
+
+    private TableCell<SaleListItem, String> pillTableCell(String styleClass) {
+        return new TableCell<>() {
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) { setGraphic(null); setText(null); return; }
+                Label pill = new Label(item);
+                pill.getStyleClass().add(styleClass);
+                setGraphic(pill);
+                setText(null);
+                setAlignment(javafx.geometry.Pos.CENTER);
+            }
+        };
     }
 
     @FXML private void clearFilters() { queryField.clear(); fromDate.setValue(null); toDate.setValue(null); paymentFilter.getSelectionModel().selectFirst(); search(); }

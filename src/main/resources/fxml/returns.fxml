@@ -3,33 +3,103 @@
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.DatePicker?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
-<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="mx.com.bienestarpos.controller.ReturnsController" spacing="10" styleClass="returns-root">
-    <HBox alignment="CENTER_LEFT" spacing="8" styleClass="sales-filter-panel">
-        <TextField fx:id="queryField" promptText="Buscar venta por folio o cajero" HBox.hgrow="ALWAYS" onAction="#search"/>
-        <DatePicker fx:id="fromDate" promptText="Desde" onAction="#search"/><DatePicker fx:id="toDate" promptText="Hasta" onAction="#search"/>
-        <Button text="Buscar ventas" onAction="#search" styleClass="primary-button"/><Button text="Limpiar" onAction="#clearFilters" styleClass="secondary-button"/>
-    </HBox>
-    <HBox alignment="CENTER_LEFT" spacing="8">
-        <Label text="1. Selecciona una venta (doble clic para devolver)" styleClass="panel-title"/>
-        <Label fx:id="saleCountLabel" text="0" styleClass="period-chip"/>
-        <VBox HBox.hgrow="ALWAYS"/>
-        <Label fx:id="feedbackLabel" styleClass="pos-scan-feedback"/>
-        <Button text="↩  Devolver productos" onAction="#startReturn" styleClass="pos-modal-primary"/>
-    </HBox>
-    <TableView fx:id="salesTable" VBox.vgrow="ALWAYS" styleClass="data-table sales-table">
-        <columns><TableColumn fx:id="folioColumn" text="Folio" prefWidth="190"/><TableColumn fx:id="dateColumn" text="Fecha" prefWidth="145"/><TableColumn fx:id="cashierColumn" text="Cajero" prefWidth="170"/><TableColumn fx:id="paymentColumn" text="Pago" prefWidth="100"/><TableColumn fx:id="totalColumn" text="Total" prefWidth="115"/><TableColumn fx:id="statusColumn" text="Estado" prefWidth="115"/></columns>
-        <placeholder><Label text="Busca una venta para revisar su saldo de devolución." styleClass="table-empty"/></placeholder>
-    </TableView>
-    <HBox spacing="8" alignment="CENTER_LEFT"><Label text="2. Devoluciones registradas de esta venta" styleClass="panel-title"/><VBox HBox.hgrow="ALWAYS"/><Button text="Actualizar historial" onAction="#loadReturnHistory" styleClass="secondary-button"/></HBox>
-    <TableView fx:id="returnsTable" prefHeight="175" styleClass="data-table sales-table">
-        <columns><TableColumn fx:id="returnFolioColumn" text="Folio devolución" prefWidth="180"/><TableColumn fx:id="returnDateColumn" text="Fecha y hora" prefWidth="165"/><TableColumn fx:id="returnUserColumn" text="Responsable" prefWidth="175"/><TableColumn fx:id="returnReasonColumn" text="Motivo" prefWidth="270"/><TableColumn fx:id="returnTotalColumn" text="Importe" prefWidth="115"/></columns>
-        <placeholder><Label text="Selecciona una venta; sus devoluciones registradas aparecerán aquí." styleClass="table-empty"/></placeholder>
-    </TableView>
-    <HBox spacing="8" alignment="CENTER_LEFT"><Button text="Ver ticket de venta" onAction="#showSaleDetails" styleClass="secondary-button"/><Button text="Ver comprobante de devolución" onAction="#showReturnDetails" styleClass="secondary-button"/><VBox HBox.hgrow="ALWAYS"/><Button text="↩  Registrar devolución" onAction="#startReturn" styleClass="pos-modal-primary"/></HBox>
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="mx.com.bienestarpos.controller.ReturnsController" spacing="12" styleClass="returns-root">
+
+    <TabPane fx:id="returnsTabs" VBox.vgrow="ALWAYS" tabClosingPolicy="UNAVAILABLE" styleClass="inventory-tabs">
+        <!-- Pestaña 1: Nueva Devolución (Ventas a la izquierda + Resumen de la venta seleccionada a la derecha) -->
+        <Tab text="↩  Nueva Devolución">
+            <VBox spacing="12" styleClass="inventory-tab-content">
+                <!-- Barra de búsqueda -->
+                <HBox alignment="CENTER_LEFT" spacing="10" styleClass="sales-filter-panel">
+                    <TextField fx:id="queryField" promptText="⌕  Buscar venta por folio o cajero..." HBox.hgrow="ALWAYS" onAction="#search" styleClass="search-field"/>
+                    <DatePicker fx:id="fromDate" promptText="Desde" onAction="#search"/>
+                    <DatePicker fx:id="toDate" promptText="Hasta" onAction="#search"/>
+                    <Button text="Buscar" onAction="#search" styleClass="primary-button"/>
+                    <Button text="Limpiar" onAction="#clearFilters" styleClass="secondary-button"/>
+                </HBox>
+
+                <!-- Split horizontal: tabla de ventas + panel lateral de vista previa -->
+                <HBox spacing="14" VBox.vgrow="ALWAYS">
+                    <VBox spacing="8" HBox.hgrow="ALWAYS">
+                        <HBox alignment="CENTER_LEFT" spacing="8">
+                            <Label text="Selecciona la venta" styleClass="panel-title"/>
+                            <Label fx:id="saleCountLabel" text="0 ventas" styleClass="period-chip"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Label fx:id="feedbackLabel" styleClass="pos-scan-feedback"/>
+                        </HBox>
+                        <TableView fx:id="salesTable" VBox.vgrow="ALWAYS" styleClass="data-table friendly-table">
+                            <columns>
+                                <TableColumn fx:id="folioColumn" text="Folio" prefWidth="195"/>
+                                <TableColumn fx:id="dateColumn" text="Fecha y hora" prefWidth="140"/>
+                                <TableColumn fx:id="cashierColumn" text="Cajero" prefWidth="150"/>
+                                <TableColumn fx:id="paymentColumn" text="Pago" prefWidth="110"/>
+                                <TableColumn fx:id="totalColumn" text="Total" prefWidth="105"/>
+                                <TableColumn fx:id="statusColumn" text="Estado" prefWidth="110"/>
+                            </columns>
+                            <placeholder><Label text="No se encontraron ventas con ese filtro." styleClass="table-empty"/></placeholder>
+                        </TableView>
+                    </VBox>
+
+                    <!-- Panel derecho: detalle rápido de la venta seleccionada -->
+                    <VBox spacing="12" prefWidth="350" minWidth="320" styleClass="pos-pay-summary-box">
+                        <VBox spacing="3">
+                            <Label fx:id="previewTitleLabel" text="Detalle de la venta" styleClass="panel-title"/>
+                            <Label fx:id="previewSubtitleLabel" text="Selecciona una venta de la lista para ver sus productos." styleClass="panel-subtitle" wrapText="true"/>
+                        </VBox>
+
+                        <ListView fx:id="previewItemsList" VBox.vgrow="ALWAYS" styleClass="pos-cart-list">
+                            <placeholder>
+                                <Label text="Aquí verás los productos disponibles para devolver." styleClass="table-empty" wrapText="true"/>
+                            </placeholder>
+                        </ListView>
+
+                        <HBox alignment="CENTER_LEFT" spacing="8">
+                            <Label fx:id="previewReturnsInfo" text="" styleClass="pos-modal-subtitle" HBox.hgrow="ALWAYS" wrapText="true"/>
+                        </HBox>
+
+                        <VBox spacing="8">
+                            <Button fx:id="startReturnButton" text="↩  Iniciar Devolución" onAction="#startReturn"
+                                    maxWidth="Infinity" styleClass="pos-modal-primary" disable="true"/>
+                            <Button fx:id="viewTicketButton" text="Ver ticket completo" onAction="#showSaleDetails"
+                                    maxWidth="Infinity" styleClass="secondary-button" disable="true"/>
+                        </VBox>
+                    </VBox>
+                </HBox>
+            </VBox>
+        </Tab>
+
+        <!-- Pestaña 2: Historial completo de devoluciones -->
+        <Tab fx:id="historyTab" text="☰  Historial de Devoluciones">
+            <VBox spacing="12" styleClass="inventory-tab-content">
+                <HBox spacing="10" alignment="CENTER_LEFT">
+                    <Label fx:id="returnsHeaderLabel" text="Devoluciones registradas" styleClass="panel-title"/>
+                    <Label fx:id="returnCountLabel" text="0 devoluciones" styleClass="period-chip"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Button text="↻  Actualizar" onAction="#showAllReturns" styleClass="secondary-button"/>
+                    <Button text="Ver / Exportar comprobante" onAction="#showReturnDetails" styleClass="pos-modal-primary"/>
+                </HBox>
+                <TableView fx:id="returnsTable" VBox.vgrow="ALWAYS" styleClass="data-table friendly-table">
+                    <columns>
+                        <TableColumn fx:id="returnFolioColumn" text="Folio devolución" prefWidth="195"/>
+                        <TableColumn fx:id="returnDateColumn" text="Fecha y hora" prefWidth="150"/>
+                        <TableColumn fx:id="returnUserColumn" text="Responsable" prefWidth="165"/>
+                        <TableColumn fx:id="returnReasonColumn" text="Motivo" prefWidth="280"/>
+                        <TableColumn fx:id="returnTotalColumn" text="Reembolso" prefWidth="120"/>
+                    </columns>
+                    <placeholder><Label text="Aún no hay devoluciones registradas." styleClass="table-empty"/></placeholder>
+                </TableView>
+            </VBox>
+        </Tab>
+    </TabPane>
     <padding><Insets top="2" right="2" bottom="2" left="2"/></padding>
 </VBox>
