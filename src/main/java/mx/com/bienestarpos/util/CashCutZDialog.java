@@ -2,6 +2,7 @@ package mx.com.bienestarpos.util;
 
 import javafx.event.ActionEvent;
 import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
@@ -20,6 +21,8 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.stage.Screen;
+import javafx.stage.Stage;
 import javafx.stage.Window;
 import mx.com.bienestarpos.model.CashCountLine;
 import mx.com.bienestarpos.model.CashSnapshot;
@@ -51,6 +54,7 @@ public final class CashCutZDialog {
         Dialog<Outcome> dialog = new Dialog<>();
         if (owner != null) dialog.initOwner(owner);
         dialog.setTitle("Arqueo y Corte Z · " + state.session().folio());
+        dialog.setResizable(true);
         var css = CashCutZDialog.class.getResource("/css/app.css");
         if (css != null) dialog.getDialogPane().getStylesheets().add(css.toExternalForm());
         dialog.getDialogPane().getStyleClass().add("pos-dialog-pane");
@@ -210,9 +214,13 @@ public final class CashCutZDialog {
         logoutCheck.setSelected(defaultLogout);
         logoutCheck.getStyleClass().add("pos-pay-checkbox");
 
-        VBox content = new VBox(12, headerRow, new Separator(), metaSub, kpiGrid, denomScroll, notes, logoutCheck, error);
+        VBox.setVgrow(denomScroll, Priority.ALWAYS);
+        VBox content = new VBox(10, headerRow, new Separator(), metaSub, kpiGrid, denomScroll, notes, logoutCheck, error);
         content.getStyleClass().add("pos-modal-container");
-        content.setPrefWidth(760);
+
+        Rectangle2D bounds = resolveScreenBounds(owner);
+        double dialogWidth = Math.min(bounds.getWidth() - 48, Math.min(820, Math.max(620, bounds.getWidth() * 0.76)));
+        double dialogHeight = Math.min(bounds.getHeight() - 48, Math.min(660, Math.max(480, bounds.getHeight() * 0.85)));
 
         ButtonType confirmType = new ButtonType("Confirmar Corte Z", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, confirmType);
@@ -222,6 +230,19 @@ public final class CashCutZDialog {
         Button confirmBtn = (Button) dialog.getDialogPane().lookupButton(confirmType);
         confirmBtn.getStyleClass().add("pos-modal-primary");
         dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().setMinSize(Math.min(580, dialogWidth), Math.min(440, dialogHeight));
+        dialog.getDialogPane().setPrefSize(dialogWidth, dialogHeight);
+        dialog.setOnShown(e -> {
+            Window w = dialog.getDialogPane().getScene().getWindow();
+            if (w instanceof Stage stage) {
+                stage.setMinWidth(Math.min(580, dialogWidth));
+                stage.setMinHeight(Math.min(440, dialogHeight));
+                stage.setWidth(dialogWidth);
+                stage.setHeight(dialogHeight);
+                stage.setX(bounds.getMinX() + Math.max(0, (bounds.getWidth() - dialogWidth) / 2));
+                stage.setY(bounds.getMinY() + Math.max(0, (bounds.getHeight() - dialogHeight) / 2));
+            }
+        });
         recalculate.run();
 
         confirmBtn.addEventFilter(ActionEvent.ACTION, event -> {
@@ -266,6 +287,15 @@ public final class CashCutZDialog {
 
         dialog.showAndWait();
         return Optional.ofNullable(completed[0]);
+    }
+
+    private static Rectangle2D resolveScreenBounds(Window owner) {
+        if (owner != null && !Double.isNaN(owner.getX()) && !Double.isNaN(owner.getY())) {
+            var screens = Screen.getScreensForRectangle(owner.getX(), owner.getY(),
+                    Math.max(1, owner.getWidth()), Math.max(1, owner.getHeight()));
+            if (!screens.isEmpty()) return screens.get(0).getVisualBounds();
+        }
+        return Screen.getPrimary().getVisualBounds();
     }
 
     private static VBox kpiBox(String caption, Label value, String styleClass) {

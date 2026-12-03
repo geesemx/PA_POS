@@ -1,6 +1,7 @@
 package mx.com.bienestarpos.util;
 
 import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
 import javafx.print.PrinterJob;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
@@ -13,6 +14,8 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
+import javafx.stage.Screen;
+import javafx.stage.Stage;
 import javafx.stage.Window;
 import mx.com.bienestarpos.model.CashMovement;
 import mx.com.bienestarpos.model.CashSnapshot;
@@ -39,6 +42,7 @@ public final class CashCutXDialog {
         Dialog<Void> dialog = new Dialog<>();
         if (owner != null) dialog.initOwner(owner);
         dialog.setTitle("Corte X · " + report.folio());
+        dialog.setResizable(true);
         var css = CashCutXDialog.class.getResource("/css/app.css");
         if (css != null) dialog.getDialogPane().getStylesheets().add(css.toExternalForm());
         dialog.getDialogPane().getStyleClass().add("pos-dialog-pane");
@@ -195,11 +199,44 @@ public final class CashCutXDialog {
         HBox actionRow = new HBox(10, exportBtn, printBtn, spacer(), actionFeedback);
         actionRow.setAlignment(Pos.CENTER_LEFT);
 
-        VBox content = new VBox(14, headerRow, new Separator(), metaBar, expectedCard, summaryColumns, movSection, actionRow);
+        VBox scrollableBody = new VBox(12, metaBar, expectedCard, summaryColumns, movSection);
+        ScrollPane bodyScroll = new ScrollPane(scrollableBody);
+        bodyScroll.setFitToWidth(true);
+        bodyScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        bodyScroll.getStyleClass().add("dash-scroll");
+        VBox.setVgrow(bodyScroll, Priority.ALWAYS);
+
+        VBox content = new VBox(12, headerRow, new Separator(), bodyScroll, actionRow);
         content.getStyleClass().add("pos-modal-container");
-        content.setPrefWidth(720);
+
+        Rectangle2D bounds = resolveScreenBounds(owner);
+        double dialogWidth = Math.min(bounds.getWidth() - 48, Math.min(780, Math.max(600, bounds.getWidth() * 0.72)));
+        double dialogHeight = Math.min(bounds.getHeight() - 48, Math.min(640, Math.max(460, bounds.getHeight() * 0.84)));
+
         dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().setMinSize(Math.min(540, dialogWidth), Math.min(420, dialogHeight));
+        dialog.getDialogPane().setPrefSize(dialogWidth, dialogHeight);
+        dialog.setOnShown(e -> {
+            Window w = dialog.getDialogPane().getScene().getWindow();
+            if (w instanceof Stage stage) {
+                stage.setMinWidth(Math.min(540, dialogWidth));
+                stage.setMinHeight(Math.min(420, dialogHeight));
+                stage.setWidth(dialogWidth);
+                stage.setHeight(dialogHeight);
+                stage.setX(bounds.getMinX() + Math.max(0, (bounds.getWidth() - dialogWidth) / 2));
+                stage.setY(bounds.getMinY() + Math.max(0, (bounds.getHeight() - dialogHeight) / 2));
+            }
+        });
         dialog.showAndWait();
+    }
+
+    private static Rectangle2D resolveScreenBounds(Window owner) {
+        if (owner != null && !Double.isNaN(owner.getX()) && !Double.isNaN(owner.getY())) {
+            var screens = Screen.getScreensForRectangle(owner.getX(), owner.getY(),
+                    Math.max(1, owner.getWidth()), Math.max(1, owner.getHeight()));
+            if (!screens.isEmpty()) return screens.get(0).getVisualBounds();
+        }
+        return Screen.getPrimary().getVisualBounds();
     }
 
     private static Label sectionTitle(String text) {
