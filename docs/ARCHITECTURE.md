@@ -1,5 +1,13 @@
 # Arquitectura prevista
 
+## Estado vigente — 2026-12-03
+
+La aplicación implementa MVC por capas sobre Java 21, JavaFX/FXML/CSS, Maven, JDBC y SQLite. Catálogo, inventario, POS, historial, devoluciones, caja, usuarios, configuración, reportes y análisis cuentan con vistas/servicios y persistencia; `DashboardDao` alimenta el dashboard con métricas reales. `rust/pos_engine/` contiene una conversión independiente del motor de cálculo comercial.
+
+La autorización se centraliza en servicios y permisos por rol (`ADMIN`, `ENCARGADO`, `CAJERO`). Operaciones restringidas del carrito requieren aprobación auditada. Ventas, devoluciones y operaciones críticas de caja usan transacciones; se conservan registros históricos. Los controladores coordinan interfaz y servicios, y las consultas JDBC pertenecen a los DAO.
+
+El POS integra apertura/cierre de turno, pagos en efectivo/tarjeta/mixtos, movimientos y cortes X/Z. Devoluciones y cortes reutilizan componentes de diálogo. La suite automatizada más reciente registrada pasó el 2026-12-02 con 100 pruebas; QA visual e interactivo de JavaFX requiere un escritorio accesible y permanece pendiente.
+
 ## Estado actual
 
 La etapa 1 creó una aplicación Maven modular Java 21+ con JavaFX, FXML, SQLite JDBC y JUnit. La compilación y pruebas unitarias pasan. La carga gráfica de JavaFX no se pudo comprobar porque el display disponible no es accesible desde el proceso.

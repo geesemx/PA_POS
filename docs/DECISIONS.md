@@ -1,5 +1,11 @@
 # Decisiones técnicas
 
+## D-052 — Reutilización de diálogos operativos
+
+- **Estado:** Aceptada para el mantenimiento de caja y devoluciones.
+- **Decisión:** Mantener los flujos de corte X/Z y devolución en componentes de diálogo reutilizables, con autorización y persistencia delegadas a los servicios existentes. Los diálogos de corte pueden ocupar pantalla completa para mostrar el arqueo y el resumen operativo.
+- **Motivo:** Reducir duplicación de interfaz y dar espacio a los datos de operación sin trasladar reglas de negocio a los controladores.
+
 ## D-001 — Arquitectura MVC por capas
 
 - **Estado:** Aceptada como requisito del proyecto.
