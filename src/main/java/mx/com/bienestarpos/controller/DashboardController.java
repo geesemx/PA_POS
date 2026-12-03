@@ -3,24 +3,30 @@ package mx.com.bienestarpos.controller;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.chart.AreaChart;
+import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.XYChart;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.control.Tooltip;
 import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.util.Duration;
+import javafx.util.StringConverter;
 import mx.com.bienestarpos.model.DashboardSnapshot;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.NumberFormat;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.function.Consumer;
 
 public class DashboardController {
     @FXML private Label todayDateLabel;
+    @FXML private Label lastUpdatedLabel;
     @FXML private Label heroSubtitleLabel;
     @FXML private Label todaySalesValue;
     @FXML private Label todaySalesFoot;
@@ -34,6 +40,7 @@ public class DashboardController {
     @FXML private Label recentSalesCountChip;
     @FXML private Label alertsCountChip;
     @FXML private AreaChart<String, Number> salesChart;
+    @FXML private NumberAxis salesYAxis;
     @FXML private Label chartEmptyState;
     @FXML private TableView<DashboardSnapshot.TopProduct> topProductsTable;
     @FXML private TableView<DashboardSnapshot.RecentSale> recentSalesTable;
@@ -61,6 +68,16 @@ public class DashboardController {
             formattedDate = Character.toUpperCase(formattedDate.charAt(0)) + formattedDate.substring(1);
         }
         todayDateLabel.setText(formattedDate);
+        if (salesYAxis != null) {
+            NumberFormat axisMoney = NumberFormat.getCurrencyInstance(esMx);
+            axisMoney.setMaximumFractionDigits(0);
+            salesYAxis.setTickLabelFormatter(new StringConverter<>() {
+                @Override public String toString(Number value) {
+                    return value == null ? "" : axisMoney.format(value.doubleValue());
+                }
+                @Override public Number fromString(String text) { return 0; }
+            });
+        }
 
         topProductsTable.setPlaceholder(topProductsEmpty);
         recentSalesTable.setPlaceholder(recentSalesEmpty);
@@ -162,6 +179,16 @@ public class DashboardController {
         XYChart.Series<String, Number> series = new XYChart.Series<>();
         snapshot.sales().forEach(point -> series.getData().add(new XYChart.Data<>(point.label(), point.amount().doubleValue())));
         salesChart.getData().setAll(series);
+        for (XYChart.Data<String, Number> data : series.getData()) {
+            if (data.getNode() != null && data.getYValue() != null) {
+                Tooltip tip = new Tooltip(data.getXValue() + " · " + currency(BigDecimal.valueOf(data.getYValue().doubleValue())));
+                tip.setShowDelay(Duration.millis(120));
+                Tooltip.install(data.getNode(), tip);
+            }
+        }
+        if (lastUpdatedLabel != null) {
+            lastUpdatedLabel.setText("Actualizado " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
+        }
     }
 
     @FXML private void refreshDashboard() { onRefresh.run(); }
@@ -169,6 +196,9 @@ public class DashboardController {
     @FXML private void openCash() { navigator.accept("cash"); }
     @FXML private void openReports() { navigator.accept("reports"); }
     @FXML private void openAnalytics() { navigator.accept("analytics"); }
+    @FXML private void openSales() { navigator.accept("sales"); }
+    @FXML private void openProducts() { navigator.accept("products"); }
+    @FXML private void openInventory() { navigator.accept("inventory"); }
 
     private void setProperty(TableColumn<?, ?> column, String propertyName) {
         column.setCellValueFactory(new PropertyValueFactory<>(propertyName));

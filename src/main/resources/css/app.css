@@ -338,31 +338,18 @@
     -fx-font-size: 11px;
 }
 
-.cash-opening-info {
-    -fx-background-color: #F3F6FA;
-    -fx-background-radius: 8px;
-    -fx-padding: 9px 12px;
-    -fx-text-fill: #344054;
-    -fx-font-size: 11px;
-    -fx-font-weight: 600;
-}
-
-.cash-opening-amount {
-    -fx-border-color: #0B7A5C;
-    -fx-border-width: 1.5px;
-    -fx-border-radius: 8px;
-    -fx-background-radius: 8px;
-    -fx-padding: 12px;
-    -fx-font-size: 20px;
-    -fx-font-weight: 700;
-}
-
-.cash-opening-quick-amounts .button {
-    -fx-padding: 8px 14px;
-    -fx-font-size: 12px;
-}
-
 /* Tarjetas y dashboard ejecutivo */
+.dash-scroll {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 0;
+}
+
+.dash-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
 .dashboard-root {
     -fx-background-color: transparent;
 }
@@ -446,6 +433,15 @@
 .stat-card {
     -fx-padding: 16px 16px 14px 16px;
     -fx-min-width: 130px;
+}
+
+.stat-card-clickable {
+    -fx-cursor: hand;
+}
+
+.stat-card-clickable:hover {
+    -fx-background-color: #FCFDFE;
+    -fx-effect: dropshadow(gaussian, rgba(11, 122, 92, .14), 14, .14, 0, 4);
 }
 
 .stat-card-primary {

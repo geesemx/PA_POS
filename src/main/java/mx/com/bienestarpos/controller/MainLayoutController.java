@@ -110,13 +110,18 @@ public class MainLayoutController {
 
 
     private void showCashOpening(boolean optionalForAdmin) {
+        showCashOpening(this::showPos, optionalForAdmin ? "← Volver al Dashboard" : null,
+                optionalForAdmin ? this::showDashboard : null);
+    }
+
+    private void showCashOpening(Runnable onOpened, String cancelLabel, Runnable onCancel) {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/cash-opening.fxml"));
             Node view = loader.load();
             CashOpeningController controller = loader.getController();
-            controller.setOnOpened(this::showPos);
-            if (optionalForAdmin) {
-                controller.setOnCancel("← Volver al Dashboard", this::showDashboard);
+            controller.setOnOpened(onOpened);
+            if (onCancel != null) {
+                controller.setOnCancel(cancelLabel, onCancel);
             }
             setFullScreenPosShell(true);
             pageTitle.setText("Apertura de caja");
@@ -176,6 +181,9 @@ public class MainLayoutController {
                 switch (target) {
                     case "pos" -> showPos();
                     case "cash" -> showCash();
+                    case "sales" -> showSales();
+                    case "products" -> showProducts();
+                    case "inventory" -> showInventory();
                     case "reports" -> showReports();
                     case "analytics" -> showAnalytics();
                     default -> showDashboard();
@@ -273,8 +281,22 @@ public class MainLayoutController {
 
     @FXML
     private void showCash() {
-        if (authorized(Permission.CASH_X_READ))
-            showView("/fxml/cash.fxml", "Control de caja", "Turno, efectivo y movimientos auditables", "cash");
+        if (!authorized(Permission.CASH_X_READ))
+            return;
+        try {
+            setFullScreenPosShell(false);
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/cash.fxml"));
+            Node view = loader.load();
+            CashController controller = loader.getController();
+            controller.setOnOpenCash(() -> showCashOpening(
+                    this::showCash, "← Volver a Control de caja", this::showCash));
+            pageTitle.setText("Control de caja");
+            pageSubtitle.setText("Turno, efectivo y movimientos auditables");
+            contentArea.getChildren().setAll(view);
+            select("cash");
+        } catch (IOException | RuntimeException exception) {
+            GlobalExceptionHandler.show(ownerWindow(), "No se pudo cargar /fxml/cash.fxml.", exception);
+        }
     }
 
     @FXML
