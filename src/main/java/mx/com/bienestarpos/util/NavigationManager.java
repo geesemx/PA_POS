@@ -5,6 +5,7 @@ import javafx.fxml.FXMLLoader;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.image.Image;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 import mx.com.bienestarpos.exception.GlobalExceptionHandler;
@@ -20,6 +21,7 @@ public final class NavigationManager {
     private static final double MIN_WINDOW_WIDTH = 420;
     private static final double MIN_WINDOW_HEIGHT = 560;
     private static final String STYLESHEET_RESOURCE = "/css/app.css";
+    private static final String APP_ICON_RESOURCE = "/images/app-icon.png";
 
     private static Stage stage;
 
@@ -29,6 +31,14 @@ public final class NavigationManager {
         stage = Objects.requireNonNull(primaryStage, "El Stage principal no puede ser nulo.");
         stage.setMinWidth(MIN_WINDOW_WIDTH);
         stage.setMinHeight(MIN_WINDOW_HEIGHT);
+        applyAppIcon(stage);
+    }
+
+    private static void applyAppIcon(Stage targetStage) {
+        URL iconUrl = NavigationManager.class.getResource(APP_ICON_RESOURCE);
+        if (iconUrl != null) {
+            targetStage.getIcons().setAll(new Image(iconUrl.toExternalForm()));
+        }
     }
 
     public static void showLogin() { show("/fxml/login.fxml", "BienestarPOS | Acceso", 720, 640); }
