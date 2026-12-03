@@ -1,5 +1,11 @@
 # Progreso real
 
+## Mantenimiento de caja, devoluciones y dashboard — 2026-12-03
+
+- Se revisaron los cambios recientes del repositorio: diálogos de corte X/Z en pantalla completa, componentes de diálogo para devoluciones, autorización de supervisor para opciones gerenciales y actualización del dashboard.
+- El POS conserva el flujo de caja documentado: turnos, ventas/devoluciones asociadas, cortes X/Z, permisos y auditoría. Los componentes de diálogo reutilizan servicios existentes; el Dashboard se alimenta de métricas persistidas en SQLite.
+- Esta revisión actualiza los resúmenes de alcance y arquitectura. No se ejecutó Maven ni una sesión JavaFX gráfica; la evidencia automatizada previa registrada sigue siendo `mvn test` con 100 pruebas aprobadas (2026-12-02). QA visual en escritorio sigue pendiente.
+
 ## Conservación de pantalla completa y estado maximizado entre vistas — 2026-12-02
 
 - **Causa raíz corregida**: `NavigationManager.show(...)` creaba un `new Scene(root, width, height)` y llamaba a `stage.setScene(scene)` en cada transición (`showHome()`, `showLogin()`, `showFirstAdmin()`), lo que en JavaFX/Windows redimensionaba el `Stage` a `1100×720` o `720×640` y sacaba la ventana del modo maximizado/pantalla completa al iniciar sesión, cerrar sesión o finalizar un Corte Z con cambio de turno.

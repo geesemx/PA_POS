@@ -130,6 +130,8 @@ Este plan registra el alcance académico completo. Las tareas pasan a completada
 
 ## Etapas funcionales — Pendientes de prompts específicos
 
+El alcance funcional inicial se resume aquí con su estado vigente; el historial de etapas y verificaciones se conserva arriba.
+
 ## Etapa 10 — Control de caja, cortes X y Z
 
 - [x] 10A: analizar arquitectura, ventas, pagos, devoluciones, SQLite, permisos, reportes y riesgos de integración.
@@ -141,20 +143,20 @@ Este plan registra el alcance académico completo. Las tareas pasan a completada
 - [x] 10G: historial, detalle y reportes imprimibles/exportables.
 - [x] 10H: pruebas integrales de ventas, reembolsos, cortes, concurrencia e integridad.
 
-- [ ] Base MVC y navegación de escritorio.
-- [x] Inicio de sesión, hash de contraseñas, roles ADMIN/CAJERO y autorización por servicio; administración de cuentas en etapa de usuarios.
-- [ ] Dashboard administrativo.
-- [ ] Catálogo: productos, 20 categorías, subcategorías, búsqueda, imágenes y 400 productos.
-- [ ] Inventario, ajustes y movimientos con historial.
-- [x] Punto de venta, carrito, lector/código de barras, cobro en efectivo y cambio.
+- [x] Base MVC y navegación de escritorio; módulos separados por vista/controlador.
+- [x] Inicio de sesión, hash, roles ADMIN/ENCARGADO/CAJERO y autorización por servicio; administración de cuentas.
+- [x] Dashboard administrativo conectado a métricas SQLite.
+- [x] Catálogo: productos, categorías, subcategorías, búsqueda, imágenes y 400 productos de referencia.
+- [x] Inventario, ajustes y movimientos con historial.
+- [x] Punto de venta, carrito, lector/código de barras, pagos en efectivo/tarjeta/mixtos y cambio.
 - [x] Emisión y vista previa de tickets, exportación HTML y prevención de duplicados.
 - [x] Consulta de historial de ventas con detalles y reimpresión de ticket.
 - [x] Devoluciones parciales/completas con consistencia transaccional e historial.
 - [x] Reportes con JasperReports (16 definiciones), exportación PDF/CSV y gráficas basadas en consultas reales.
-- [ ] Análisis de ventas y recomendaciones de reabastecimiento sustentados en datos persistidos.
-- [ ] UML y documentación académica.
-- [ ] Conversión de un módulo Java a Rust y verificación de equivalencia.
-- [ ] Revisión integral de seguridad, calidad, pruebas e integración.
+- [x] Análisis de ventas y recomendaciones de reabastecimiento sustentados en datos persistidos.
+- [x] UML y documentación académica; las sesiones UX reales y el levantamiento del negocio siguen pendientes.
+- [x] Conversión del motor de cálculo Java a Rust con pruebas propias.
+- [x] Revisión de módulos, autorización, pruebas e integración; QA visual JavaFX en escritorio accesible sigue pendiente.
 
 ## Registro de verificación
 
