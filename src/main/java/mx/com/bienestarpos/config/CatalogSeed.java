@@ -7,11 +7,13 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
 import javax.imageio.ImageIO;
+import java.util.ArrayList;
 import java.util.List;
 
 /** Reproducible starter catalog: seeded rows are keyed by stable internal codes. */
@@ -49,7 +51,13 @@ public final class CatalogSeed {
         boolean autoCommit = connection.getAutoCommit();
         connection.setAutoCommit(false);
         try {
-            Path imageDirectory = dataRoot.toAbsolutePath().normalize().resolve("images").resolve("catalog");
+            Path normalizedRoot = dataRoot.toAbsolutePath().normalize();
+            Path realCsv = normalizedRoot.resolve("productos_reales").resolve("productos_reales.csv");
+            if (Files.isRegularFile(realCsv) && seedRealCatalog(connection, normalizedRoot, realCsv)) {
+                connection.commit();
+                return;
+            }
+            Path imageDirectory = normalizedRoot.resolve("images").resolve("catalog");
             Files.createDirectories(imageDirectory);
             int seq = 1;
             for (int categoryIndex = 0; categoryIndex < FAMILIES.size(); categoryIndex++) {
@@ -87,6 +95,86 @@ public final class CatalogSeed {
         } catch (SQLException | RuntimeException e) {
             connection.rollback(); throw e;
         } finally { connection.setAutoCommit(autoCommit); }
+    }
+
+    private static boolean seedRealCatalog(Connection connection, Path dataRoot, Path csvPath) throws IOException, SQLException {
+        List<String> lines = Files.readAllLines(csvPath, StandardCharsets.UTF_8);
+        if (lines.size() <= 1) return false;
+        Path imagesDir = dataRoot.resolve("productos_reales").resolve("images");
+        int count = 0;
+        for (int lineIdx = 1; lineIdx < lines.size() && count < 400; lineIdx++) {
+            String line = lines.get(lineIdx);
+            if (line == null || line.isBlank()) continue;
+            List<String> cols = parseCsvLine(line);
+            if (cols.size() < 8) continue;
+
+            String barcode = cols.get(1).trim();
+            String name = cols.get(2).trim();
+            String brand = cols.get(3).trim();
+            String categoryName = cols.get(5).isBlank() ? "Abarrotes" : cols.get(5).trim();
+            String imageFile = cols.get(6).trim();
+            if (barcode.isBlank() || name.isBlank() || !Files.isRegularFile(imagesDir.resolve(imageFile))) continue;
+
+            long categoryId = upsertCategory(connection, categoryName);
+            long subcategoryId = upsertSubcategory(connection, categoryId, brand.isBlank() ? "General" : brand);
+            String code = String.format("CAT9A-%02d-%02d", (count / 20) + 1, (count % 20) + 1);
+            BigDecimal purchase = BigDecimal.valueOf(12 + (count % 14) * 3L);
+            BigDecimal sale = purchase.multiply(BigDecimal.valueOf(130)).divide(BigDecimal.valueOf(100), 2, java.math.RoundingMode.HALF_UP);
+            String description = brand.isBlank() ? "Producto de catálogo real (MX)." : "Marca: " + brand + " · Catálogo real (MX).";
+            String relativeImage = "productos_reales/images/" + imageFile;
+
+            try (var ps = connection.prepareStatement("""
+                    INSERT INTO product(internal_code,barcode,name,description,category_id,subcategory_id,purchase_price,sale_price,stock,minimum_stock,unit,image_path,active)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,1)
+                    ON CONFLICT(internal_code) DO UPDATE SET
+                        barcode=excluded.barcode,
+                        name=excluded.name,
+                        description=excluded.description,
+                        category_id=excluded.category_id,
+                        subcategory_id=excluded.subcategory_id,
+                        image_path=excluded.image_path
+                    """)) {
+                ps.setString(1, code);
+                ps.setString(2, barcode);
+                ps.setString(3, name);
+                ps.setString(4, description);
+                ps.setLong(5, categoryId);
+                ps.setLong(6, subcategoryId);
+                ps.setBigDecimal(7, purchase);
+                ps.setBigDecimal(8, sale);
+                ps.setBigDecimal(9, BigDecimal.valueOf(12 + (count % 19)));
+                ps.setBigDecimal(10, BigDecimal.valueOf(6));
+                ps.setString(11, "Pieza");
+                ps.setString(12, relativeImage);
+                ps.executeUpdate();
+            }
+            count++;
+        }
+        return count > 0;
+    }
+
+    private static List<String> parseCsvLine(String line) {
+        if (!line.isEmpty() && line.charAt(0) == '\uFEFF') line = line.substring(1);
+        List<String> out = new ArrayList<>();
+        StringBuilder cur = new StringBuilder();
+        boolean inQuotes = false;
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (inQuotes) {
+                if (c == '"' && i + 1 < line.length() && line.charAt(i + 1) == '"') { cur.append('"'); i++; }
+                else if (c == '"') inQuotes = false;
+                else cur.append(c);
+            } else if (c == '"') {
+                inQuotes = true;
+            } else if (c == ',') {
+                out.add(cur.toString());
+                cur.setLength(0);
+            } else {
+                cur.append(c);
+            }
+        }
+        out.add(cur.toString());
+        return out;
     }
 
     private static void writeCategoryImage(Path path, String category, int index) throws IOException {
