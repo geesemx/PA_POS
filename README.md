@@ -2,6 +2,17 @@
 
 Aplicación de escritorio JavaFX para una tienda de abarrotes mexicana. Incluye infraestructura Maven, acceso seguro, catálogo, inventario y punto de venta.
 
+## Migración nativa a Rust
+
+La rama `rust` inicia el port de la aplicación de escritorio a Rust. El cliente nuevo vive en `rust/bienestar_pos/`, conserva SQLite como formato de datos y se conecta por defecto a `data/bienestarpos.db`. Esta migración está en curso: permite inicio de sesión PBKDF2 y administración auditada de usuarios, Dashboard, administración de productos y clasificaciones, inventario, caja con denominaciones, carrito exacto, checkout en efectivo/tarjeta/mixto, devoluciones parciales con reintegro/descarte y reembolso por método, tickets HTML de ventas/devoluciones y resúmenes de ventas por día y método de pago, y CSV de hasta 500 ventas recientes o filtradas por periodo con alcance por rol. Selector/vista previa de imágenes de producto, catálogo de reportes, PDF, analítica y otros módulos siguen pendientes; Java sigue siendo la aplicación completa hasta alcanzar paridad.
+
+```bash
+cargo run --manifest-path rust/Cargo.toml -p bienestar_pos
+cargo test --manifest-path rust/Cargo.toml
+```
+
+El cliente Rust encuentra por defecto `data/bienestarpos.db` dentro del repositorio, independientemente de la carpeta actual desde la que se ejecute. Para usar otra base, define `BIENESTARPOS_DB=/ruta/a/bienestarpos.db` antes de ejecutar. La base debe estar inicializada con el esquema actual; la primera creación/migración del esquema todavía no está portada. Consulta el [estado de la migración](docs/PROGRESS.md).
+
 La [documentación académica y especificación de requisitos](docs/documentacion_academica/README.md) describe el estado real del sistema, criterios de aceptación y evidencia, siguiendo como referencia ISO/IEC/IEEE 29148 e ISO/IEC 25010. No implica certificación ISO ni sustituye el levantamiento con el negocio.
 
 Consulta el [manual de usuario](docs/manual_usuario.md) para instrucciones de operación y el [plan UX](docs/ux/README.md) para el protocolo y los formatos de evaluación. El plan UX todavía no contiene resultados de participantes.

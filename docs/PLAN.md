@@ -162,6 +162,45 @@ El alcance funcional inicial se resume aquí con su estado vigente; el historial
 
 Por cada etapa, anotar comandos ejecutados, resultado y limitaciones en `docs/PROGRESS.md`. No marcar elementos completos por haber escrito código solamente.
 
+## Etapa 11 — Port completo de la aplicación de escritorio a Rust
+
+La migración se desarrolla en la rama `rust`. Se conservará Java hasta tener paridad funcional comprobada contra la base SQLite actual.
+
+- [x] 11A: crear workspace Cargo, cliente de escritorio nativo y conexión a la base SQLite existente.
+- [x] 11B: portar verificación de inicio de sesión PBKDF2 compatible, consulta del catálogo y carrito con cálculo exacto.
+- [ ] 11C: portar autenticación/sesión completa, roles y permisos para cada operación.
+- [ ] 11D: portar administración de usuarios, catálogo CRUD, imágenes, inventario y movimientos.
+- [ ] 11E: portar POS completo, pagos, turnos/caja, idempotencia y transacciones/rollback.
+- [ ] 11F: portar historial, tickets, devoluciones, reportes, análisis, configuración y respaldo.
+- [ ] 11G: migrar las pruebas y documentación, ejecutar paridad/integración sobre SQLite temporal y realizar QA visual.
+- [ ] Retirar Maven/Java solo cuando todas las etapas anteriores pasen; no borrar ni alterar la base de datos existente.
+
+Avance verificado dentro de las subetapas:
+
+- [x] 11D-a: alta, edición, baja lógica/reactivación de productos para ADMIN; relaciones a clasificaciones activas y stock inicial cero.
+- [x] 11D-b: entradas, salidas y ajustes de inventario protegidos por rol y transacción.
+- [x] 11D-c (parcial): CRUD de categorías/subcategorías, validación de productos, baja lógica en cascada transaccional y recuperación explícita de dependencias.
+- [x] 11D-c (parcial): lectura/escritura de `image_path` y estado de archivo local en el catálogo Rust, manteniendo rutas relativas Java.
+- [ ] 11D-c (pendiente): selector, validación/copiado y vista previa de imágenes; depende de crates gráficos no disponibles offline.
+- [x] 11E-a: sesión, caja, cobro efectivo, idempotencia, movimientos y cierre Z básico.
+- [x] 11E-b (parcial): efectivo, tarjeta y combinación mixta; persistencia de importes y referencia, caja solo por efectivo neto.
+- [x] 11E-b (parcial): arqueo Z por 12 denominaciones, validación de valores/cantidades, persistencia inmutable y snapshot transaccional.
+- [x] 11E-b (parcial): desglose opcional de apertura por 12 denominaciones, suma igual al fondo y escritura transaccional.
+- [ ] 11E-b (pendiente): permisos especiales de POS y paridad visual del corte.
+- [x] 11F-a: Dashboard, ventas/movimientos e historial X/Z.
+- [x] 11F-b (parcial): administración de usuarios con alta, edición, roles, baja lógica/reactivación, restablecimiento PBKDF2, auditoría y protección del último ADMIN.
+- [x] 11F-b (parcial): devoluciones parciales/repetidas con límites de cantidad, reintegro/descarte, reembolso efectivo/tarjeta/transferencia, saldo de caja, historial y rollback transaccional.
+- [x] 11F-b (parcial): exportar ticket HTML imprimible desde el historial con datos persistidos de venta, renglones y pagos.
+- [x] 11F-b (parcial): aplicar al ticket Rust preferencias compatibles `app_setting` (marca textual, contacto, RFC, mensaje, ancho de papel, folio/fecha/cajero/productos/descuentos).
+- [x] 11F-b (parcial): incrustar logo PNG/JPG local del negocio en ticket HTML, restringiendo la ruta al almacenamiento administrado.
+- [x] 11F-b (parcial): exportar comprobante HTML de devolución desde historial con detalle, método/importe, motivo, disposición y control de alcance por CAJERO.
+- [x] 11F-b (parcial): filtrar historial por periodo inclusivo, validar fechas y exportar hasta 500 ventas del periodo a CSV UTF-8 con alcance por rol y protección frente a fórmulas.
+- [x] 11F-b (parcial): resumir el mismo periodo por método de pago con número de operaciones, unidades, promedio, total y participación.
+- [x] 11F-b (parcial): reporte diario del mismo periodo con fecha, operaciones, unidades, promedio e importe.
+- [ ] 11F-b (pendiente): reportes PDF/CSV, analítica, configuración general y QA/paridad UX completa.
+
+Faltan paridad completa, migraciones del esquema, pruebas sobre copia temporal de la base actual y QA visual; Java sigue siendo la versión funcional completa.
+
 ## Revisión de módulos y navegación — 2026-11-26
 
 - [x] Separar destinos FXML/controladores de Ventas y Devoluciones.

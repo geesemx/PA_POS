@@ -1,5 +1,17 @@
 # Decisiones técnicas
 
+## D-054 — Paridad visual y modularización MVC del cliente Rust (`egui`)
+
+- **Estado:** Aceptada e implementada en la rama `rust`.
+- **Decisión:** Separar el cliente `rust/bienestar_pos` en módulos MVC (`controller/`, `view/`, `service.rs`, `dao/`) y replicar el sistema visual claro de Bienestar POS (sin sidebar, barra superior de píldoras, login por tarjetas clicables, POS de 2 columnas, autorización de supervisor auditada y modales estructurados de Cobro/Corte X/Corte Z/Devoluciones) usando exclusivamente primitivas nativas de `egui`/`eframe` ya presentes en el `Cargo.lock` offline.
+- **Motivo:** Mantener consistencia visual y operativa con la versión Java rediseñada sin introducir dependencias externas ni frameworks web, conservando la base SQLite y las reglas transaccionales existentes.
+
+## D-053 — Migración gradual de Java a Rust
+
+- **Estado:** Aceptada para la rama `rust`; ejecución en curso.
+- **Decisión:** Portar la aplicación a un cliente de escritorio Rust nativo, mantener SQLite como persistencia durante la migración y conservar Java hasta validar paridad funcional. El nuevo checkout debe preservar las transacciones, autorizaciones, idempotencia e historial inmutable existentes.
+- **Motivo:** Permitir una transición verificable sin interrumpir el POS operativo ni perder datos. No se permite declarar sustitución completa mientras haya módulos o pruebas funcionales solo en Java.
+
 ## D-052 — Reutilización de diálogos operativos
 
 - **Estado:** Aceptada para el mantenimiento de caja y devoluciones.
@@ -323,3 +335,63 @@
 - **Estado:** Aceptada.
 - **Decisión:** En lugar de reemplazar el `Scene` del `Stage` principal con dimensiones fijas en cada navegación (`showLogin`, `showFirstAdmin`, `showHome`), `NavigationManager` reutiliza el `Scene` existente mediante `scene.setRoot(root)` y preserva los modos `fullScreen` y `maximized` (en modo ventana normal solo amplía dentro de los límites visuales del monitor sin encoger ventanas ya agrandadas).
 - **Motivo:** En JavaFX sobre Windows, llamar a `stage.setScene(new Scene(root, w, h))` invoca redimensionamiento nativo y saca la aplicación del estado maximizado/pantalla completa al iniciar sesión, cerrar sesión o concluir un Corte Z con cambio de turno.
+
+## D-053 — Port de pagos con tarjeta y mixtos a checkout Rust
+
+- **Estado:** Implementado en el port Rust; paridad general pendiente.
+- **Decisión:** Reutilizar `pos_engine::CashPaymentProcessor::consolidate` para validar importes y métodos de pago. Guardar un resumen por venta, referencia de tarjeta y clasificación `CASH`/`CARD`/`MIXED`; crear movimiento de caja solo por efectivo neto aplicado y auditar las ventas totalmente electrónicas sin inventar entrada de efectivo.
+- **Motivo:** Mantener la cuadratura de caja consistente con los pagos alternativos ya soportados por la aplicación Java.
+
+## D-054 — Arqueo Z Rust por denominación
+
+- **Estado:** Implementado para el cierre Z.
+- **Decisión:** Reutilizar el catálogo de 12 denominaciones de efectivo y guardar cada cantidad validada en `cash_count_detail`; calcular el total contado y anexar el desglose al snapshot Z dentro de la misma transacción del cierre. Exigir motivo si el efectivo contado difiere del saldo esperado.
+- **Motivo:** Mantener evidencia auditable del conteo físico y garantizar que el detalle, el reporte y el cierre no queden parcialmente persistidos.
+
+## D-055 — Conteo opcional de apertura Rust
+
+- **Estado:** Implementado.
+- **Decisión:** Ofrecer el conteo inicial con las mismas 12 denominaciones que usa el arqueo Z. Cuando el usuario lo activa, validar que la suma sea igual al fondo declarado y persistir las líneas junto con la apertura, movimiento de efectivo y auditoría en una sola transacción; conservar la opción de abrir sin desglose.
+- **Motivo:** Mantener consistencia del fondo físico con la caja y compatibilidad con aperturas anteriores que no capturaron denominaciones.
+
+## D-056 — Administración de usuarios en el port Rust
+
+- **Estado:** Implementado parcialmente; QA visual pendiente.
+- **Decisión:** Permitir a ADMIN buscar, crear, editar, cambiar roles, desactivar/reactivar y restablecer contraseñas en Rust. Reutilizar el formato PBKDF2 de Java, registrar cada cambio en `user_admin_audit` en la misma transacción y proteger tanto al último ADMIN activo como a la cuenta ADMIN que opera.
+- **Motivo:** Portar la gestión de cuentas sin perder autenticación compatible, trazabilidad ni recuperación de acceso.
+
+## D-057 — Devoluciones transaccionales en el port Rust
+
+- **Estado:** Implementado parcialmente; comprobante imprimible pendiente.
+- **Decisión:** Calcular reembolsos desde el saldo original por renglón, limitar cantidades devueltas a lo vendido y permitir reintegro o descarte. Persistir cabecera/renglones y, cuando corresponde, ledger de inventario o reembolso de efectivo, dentro de una sola transacción. Reembolso de tarjeta/transferencia no modifica el cajón; el de efectivo requiere turno y saldo suficientes.
+- **Motivo:** Preservar historial inmutable, inventario correcto y conciliación de caja para devoluciones parciales y completas.
+
+## D-058 — Ticket HTML local desde el historial Rust
+
+- **Estado:** Implementado parcialmente para ventas y devoluciones; quedan pendientes los reportes configurables y otras opciones.
+- **Decisión:** Exportar tickets HTML imprimibles desde el historial con snapshots y renglones persistidos en SQLite. Aplicar datos y presentación de `app_setting`; incrustar solo logos PNG/JPG bajo `images/business/`, confinados a la raíz de datos canónica y limitados a 8 MiB; sanear nombres de archivo y escapar valores textuales. CAJERO solo puede exportar devoluciones vinculadas a su venta o registradas por su usuario.
+- **Motivo:** Habilitar reimpresión y comprobantes fieles al historial sin alterar ventas ni depender de una impresora instalada.
+
+## D-059 — CSV de ventas recientes en el port Rust
+
+- **Estado:** Implementado parcialmente; filtro por fecha y CSV de hasta 500 filas, sin catálogo general de reportes ni PDF.
+- **Decisión:** Permitir fechas ISO gregorianas opcionales y rango inclusivo en historial y exportación. Exportar columnas básicas de ventas completadas con BOM UTF-8, celdas CSV escapadas y mitigación de fórmulas. CAJERO consulta/exporta solo sus ventas; ADMIN/ENCARGADO tienen alcance global. Crear archivo nuevo bajo `data/reports/`.
+- **Motivo:** Dar acceso inmediato a datos persistidos en una hoja de cálculo sin introducir un runtime de reportes pesado en Rust.
+
+## D-060 — Resumen Rust de ventas por método de pago
+
+- **Estado:** Implementado parcialmente en el historial.
+- **Decisión:** Agrupar venta completada por clasificación persistida (`CASH`, `CARD`, `TRANSFER`, `MIXED`) y mostrar operaciones, unidades, promedio, total y participación sobre venta neta. Aplicar mismo rango inclusivo de fechas y alcance por rol que el historial.
+- **Motivo:** Portar una definición de reporte Java comprobada sobre SQLite sin duplicar reglas de periodo ni desglosar artificialmente un pago mixto.
+
+## D-061 — Reporte diario Rust por rango y rol
+
+- **Estado:** Implementado en el historial.
+- **Decisión:** Agrupar ventas completadas por fecha local (`date(sold_at)`) y mostrar operaciones, unidades, promedio e importe; compartir validación del periodo y alcance de identidad con el historial.
+- **Motivo:** Portar `DAILY_SALES` de Java con cálculos SQLite, sin cargar todas las líneas a la interfaz ni ampliar datos visibles a CAJERO.
+
+## D-062 — Login Rust y resolución estable de la base predeterminada
+
+- **Estado:** Corregido; falta validar interacción en escritorio del usuario.
+- **Decisión:** Resolver la base predeterminada desde el directorio de compilación del cliente para que no cambie según el directorio de trabajo; conservar `BIENESTARPOS_DB` como override. En login, permitir Enter y mostrar mensajes de error.
+- **Motivo:** Evitar autenticación contra una base vacía creada en otra carpeta y hacer visibles credenciales inválidas o errores de esquema/conexión.
