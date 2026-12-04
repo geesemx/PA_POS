@@ -1,10 +1,11 @@
 use crate::controller::{CashMovementKind, Page, PosApp};
 use crate::view::theme::{
-    brand_logo, card_frame, danger_button, format_money, format_short_qty, kpi_card,
-    movement_type_label, nav_pill, payment_method_label, pill_badge, primary_button,
-    role_badge_colors, role_label, secondary_button, soft_strip_frame, stock_badge_colors,
-    AMBER, BLUE_INFO, BORDER, DANGER, DANGER_BG, GREEN_OK, MINT_BG, MINT_SOFT, PRIMARY,
-    PRIMARY_DARK, SURFACE, SURFACE_ALT, TEXT_BODY, TEXT_DARK, TEXT_MUTED,
+    brand_logo, card_frame, danger_button, format_datetime, format_money, format_short_qty,
+    kpi_card, kpi_card_java, movement_type_label, nav_pill, payment_method_label, pill_badge,
+    primary_button, role_badge_colors, role_label, secondary_button, soft_strip_frame,
+    stock_badge_colors, AMBER, AMBER_BG, BLUE_INFO, BORDER, DANGER, DANGER_BG, GREEN_OK, MINT_BG,
+    MINT_SOFT, PRIMARY, PRIMARY_DARK, PURPLE, SURFACE, SURFACE_ALT, TEXT_BODY, TEXT_DARK,
+    TEXT_MUTED,
 };
 use eframe::egui::{self, Align, Color32, Layout, Margin, RichText, Rounding, Stroke, Vec2};
 
@@ -15,7 +16,7 @@ pub fn show_top_nav_bar(app: &mut PosApp, ctx: &egui::Context) {
         Page::Products => ("Productos", "Catálogo, precios y administración de artículos"),
         Page::Categories => ("Categorías", "Categorías y subcategorías del catálogo"),
         Page::Inventory => ("Inventario", "Entradas, salidas y ajustes auditados"),
-        Page::Sales => ("Ventas", "Historial de tickets, filtros y resúmenes"),
+        Page::Sales => ("Historial de ventas", "Consulta, filtra y reimprime tickets"),
         Page::Returns => ("Devoluciones", "Consulta ventas elegibles y administra devoluciones"),
         Page::Users => ("Usuarios", "Cuentas activas, roles y auditoría"),
         Page::Pos => ("POS", "Punto de venta"),
@@ -42,79 +43,119 @@ pub fn show_top_nav_bar(app: &mut PosApp, ctx: &egui::Context) {
                 .inner_margin(Margin::symmetric(20.0, 10.0)),
         )
         .show(ctx, |ui| {
-            // Row 1: Brand + Module pill + right actions (← Punto de venta + User badge + Logout)
+            // Row 1: Disjoint Left (Brand + Module) and Right (< Punto de venta + Compact User Pill)
+            let total_w = ui.available_width();
+            let right_w = 345.0_f32.min(total_w * 0.45);
+            let left_w = (total_w - right_w - 12.0).max(220.0);
+
             ui.horizontal(|ui| {
-                brand_logo(ui, 36.0);
-                ui.add_space(4.0);
-                ui.vertical(|ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(
-                            RichText::new("Bienestar")
-                                .size(19.0)
-                                .color(TEXT_DARK)
-                                .strong(),
-                        );
-                        pill_badge(ui, module_title, SURFACE_ALT, TEXT_MUTED);
-                    });
-                    ui.label(RichText::new(module_sub).size(11.5).color(TEXT_MUTED));
-                });
-
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    // User badge + logout
-                    egui::Frame::none()
-                        .fill(SURFACE_ALT)
-                        .stroke(Stroke::new(1.0_f32, BORDER))
-                        .rounding(Rounding::same(18.0))
-                        .inner_margin(Margin::symmetric(12.0, 5.0))
-                        .show(ui, |ui| {
+                ui.allocate_ui_with_layout(
+                    Vec2::new(left_w, 44.0),
+                    Layout::left_to_right(Align::Center),
+                    |ui| {
+                        brand_logo(ui, 36.0);
+                        ui.add_space(8.0);
+                        ui.vertical(|ui| {
                             ui.horizontal(|ui| {
-                                ui.vertical(|ui| {
-                                    ui.label(
-                                        RichText::new(&user_name)
-                                            .size(12.0)
-                                            .color(TEXT_DARK)
-                                            .strong(),
-                                    );
-                                    ui.label(
-                                        RichText::new(role_label(&user_role))
-                                            .size(10.0)
-                                            .color(TEXT_MUTED),
-                                    );
-                                });
-                                if ui
-                                    .small_button("↪")
-                                    .on_hover_text("Cerrar sesión")
-                                    .clicked()
-                                {
-                                    app.logout();
-                                }
+                                ui.label(
+                                    RichText::new("Bienestar")
+                                        .size(19.0)
+                                        .color(TEXT_DARK)
+                                        .strong(),
+                                );
+                                pill_badge(ui, module_title, SURFACE_ALT, TEXT_MUTED);
                             });
+                            ui.label(RichText::new(module_sub).size(11.5).color(TEXT_MUTED));
                         });
+                    },
+                );
 
-                    ui.add_space(8.0);
-                    if ui
-                        .add(
-                            primary_button("← Punto de venta").min_size(Vec2::new(145.0, 34.0)),
-                        )
-                        .clicked()
-                    {
-                        if app.cash_open {
-                            app.navigate_to(Page::Pos);
-                        } else {
-                            app.admin_opening_cash = true;
+                ui.allocate_ui_with_layout(
+                    Vec2::new(right_w, 44.0),
+                    Layout::right_to_left(Align::Center),
+                    |ui| {
+                        // Compact User Pill (fixed width so it never stretches!)
+                        ui.allocate_ui_with_layout(
+                            Vec2::new(178.0, 38.0),
+                            Layout::left_to_right(Align::Center),
+                            |ui| {
+                                egui::Frame::none()
+                                    .fill(SURFACE_ALT)
+                                    .stroke(Stroke::new(1.0_f32, BORDER))
+                                    .rounding(Rounding::same(18.0))
+                                    .inner_margin(Margin::symmetric(12.0, 4.0))
+                                    .show(ui, |ui| {
+                                        ui.set_min_width(152.0);
+                                        ui.set_max_width(152.0);
+                                        ui.horizontal(|ui| {
+                                            ui.allocate_ui(Vec2::new(108.0, 28.0), |ui| {
+                                                ui.vertical(|ui| {
+                                                    ui.add(
+                                                        egui::Label::new(
+                                                            RichText::new(&user_name)
+                                                                .size(11.5)
+                                                                .color(TEXT_DARK)
+                                                                .strong(),
+                                                        )
+                                                        .truncate(),
+                                                    );
+                                                    ui.label(
+                                                        RichText::new(role_label(&user_role).to_uppercase())
+                                                            .size(9.5)
+                                                            .color(TEXT_MUTED),
+                                                    );
+                                                });
+                                            });
+                                            if ui
+                                                .add(
+                                                    egui::Button::new(
+                                                        RichText::new("Salir")
+                                                            .size(10.5)
+                                                            .color(TEXT_BODY),
+                                                    )
+                                                    .fill(SURFACE)
+                                                    .stroke(Stroke::new(1.0_f32, BORDER))
+                                                    .rounding(Rounding::same(8.0)),
+                                                )
+                                                .on_hover_text("Cerrar sesión")
+                                                .clicked()
+                                            {
+                                                app.logout();
+                                            }
+                                        });
+                                    });
+                            },
+                        );
+
+                        ui.add_space(8.0);
+                        if ui
+                            .add(
+                                primary_button("< Punto de venta")
+                                    .min_size(Vec2::new(142.0, 36.0)),
+                            )
+                            .clicked()
+                        {
+                            if app.cash_open {
+                                app.navigate_to(Page::Pos);
+                            } else {
+                                app.admin_opening_cash = true;
+                            }
                         }
-                    }
-                });
+                    },
+                );
             });
 
             ui.add_space(10.0);
-            // Row 2: Horizontal nav pills (no sidebar!)
+            // Row 2: Horizontal nav pills matching Java screenshot
             ui.horizontal_wrapped(|ui| {
                 if is_admin && nav_pill(ui, "Dashboard", app.page == Page::Dashboard).clicked() {
                     app.navigate_to(Page::Dashboard);
                 }
                 if nav_pill(ui, "Control de caja", app.page == Page::CashControl).clicked() {
                     app.navigate_to(Page::CashControl);
+                }
+                if nav_pill(ui, "Productos", app.page == Page::Products).clicked() {
+                    app.navigate_to(Page::Products);
                 }
                 if nav_pill(ui, "Ventas", app.page == Page::Sales).clicked() {
                     app.navigate_to(Page::Sales);
@@ -125,9 +166,6 @@ pub fn show_top_nav_bar(app: &mut PosApp, ctx: &egui::Context) {
                     } else {
                         app.navigate_to(Page::Returns);
                     }
-                }
-                if is_admin && nav_pill(ui, "Productos", app.page == Page::Products).clicked() {
-                    app.navigate_to(Page::Products);
                 }
                 if is_admin && nav_pill(ui, "Categorías", app.page == Page::Categories).clicked() {
                     app.navigate_to(Page::Categories);
@@ -181,7 +219,7 @@ pub fn show_cash_control(app: &mut PosApp, ui: &mut egui::Ui) {
             if let Some(s) = &summary {
                 pill_badge(
                     ui,
-                    &format!("● Turno abierto · {}", s.folio),
+                    &format!("Turno abierto · {}", s.folio),
                     MINT_SOFT,
                     GREEN_OK,
                 );
@@ -194,7 +232,7 @@ pub fn show_cash_control(app: &mut PosApp, ui: &mut egui::Ui) {
                 pill_badge(ui, "Turno cerrado", DANGER_BG, DANGER);
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(secondary_button("↻ Actualizar")).clicked() {
+                if ui.add(secondary_button("Actualizar")).clicked() {
                     app.refresh_cash_state();
                     app.refresh_histories();
                 }
@@ -261,7 +299,7 @@ pub fn show_cash_control(app: &mut PosApp, ui: &mut egui::Ui) {
                         app.admin_opening_cash = true;
                     }
                 } else {
-                    if ui.add(secondary_button("＋ Entrada de efectivo")).clicked() {
+                    if ui.add(secondary_button("+ Entrada de efectivo")).clicked() {
                         app.mov_amount.clear();
                         app.mov_concept.clear();
                         app.mov_ref.clear();
@@ -288,10 +326,10 @@ pub fn show_cash_control(app: &mut PosApp, ui: &mut egui::Ui) {
                         app.mov_ref.clear();
                         app.cash_movement_modal = Some(CashMovementKind::Expense);
                     }
-                    if ui.add(secondary_button("🧾 Generar Corte X")).clicked() {
+                    if ui.add(secondary_button("Generar Corte X")).clicked() {
                         app.generate_corte_x();
                     }
-                    if ui.add(primary_button("🔒 Arqueo y Corte Z")).clicked() {
+                    if ui.add(primary_button("Arqueo y Corte Z")).clicked() {
                         app.refresh_cash_state();
                         app.z_counts = vec!["0".into(); 12];
                         app.z_notes.clear();
@@ -421,69 +459,130 @@ pub fn show_cash_control(app: &mut PosApp, ui: &mut egui::Ui) {
 }
 
 pub fn show_sales(app: &mut PosApp, ui: &mut egui::Ui) {
+    let query = app.sales_search.trim().to_ascii_lowercase();
+    let pay_filter = app.sales_payment_filter.clone();
+    let filtered: Vec<_> = app
+        .sales_history
+        .iter()
+        .filter(|s| {
+            let matches_text = query.is_empty()
+                || s.folio.to_ascii_lowercase().contains(&query)
+                || s.cashier.to_ascii_lowercase().contains(&query);
+            let matches_pay = pay_filter == "ALL" || s.payment_method == pay_filter;
+            matches_text && matches_pay
+        })
+        .cloned()
+        .collect();
+
+    let total_cents: i64 = filtered.iter().map(|s| s.total_cents).sum();
+    let count = filtered.len() as i64;
+    let avg_cents = if count > 0 {
+        (total_cents + count / 2) / count
+    } else {
+        0
+    };
+    let total_items: i64 = filtered.iter().map(|s| s.item_count).sum();
+
     egui::ScrollArea::vertical()
         .id_salt("sales-main-scroll")
         .auto_shrink([false, false])
         .show(ui, |ui| {
-        // 3 KPI cards
-        let total_cents: i64 = app.sales_history.iter().map(|s| s.total_cents).sum();
-        let count = app.sales_history.len() as i64;
-        let avg_cents = if count > 0 { total_cents / count } else { 0 };
-        ui.columns(3, |cols| {
-            kpi_card(
-                &mut cols[0],
-                "VENTAS EN PERÍODO",
-                &format_money(total_cents),
-                "Suma de tickets completados",
-                PRIMARY,
-            );
-            kpi_card(
-                &mut cols[1],
-                "TICKETS REGISTRADOS",
-                &count.to_string(),
-                "Operaciones visibles",
-                BLUE_INFO,
-            );
-            kpi_card(
-                &mut cols[2],
-                "TICKET PROMEDIO",
-                &format_money(avg_cents),
-                "Promedio por venta",
-                GREEN_OK,
-            );
-        });
+            // 4 KPI cards matching Java Ventas screenshot
+            ui.columns(4, |cols| {
+                kpi_card_java(
+                    &mut cols[0],
+                    "TOTAL FILTRADO",
+                    &format_money(total_cents),
+                    PRIMARY,
+                    "Suma de ventas visibles",
+                    "$",
+                    MINT_SOFT,
+                    PRIMARY_DARK,
+                    Some(PRIMARY),
+                );
+                kpi_card_java(
+                    &mut cols[1],
+                    "VENTAS ENCONTRADAS",
+                    &count.to_string(),
+                    TEXT_DARK,
+                    "Tickets en consulta",
+                    "#",
+                    MINT_SOFT,
+                    PRIMARY_DARK,
+                    None,
+                );
+                kpi_card_java(
+                    &mut cols[2],
+                    "TICKET PROMEDIO",
+                    &format_money(avg_cents),
+                    TEXT_DARK,
+                    "Promedio por operación",
+                    "~",
+                    AMBER_BG,
+                    AMBER,
+                    None,
+                );
+                kpi_card_java(
+                    &mut cols[3],
+                    "ARTÍCULOS VENDIDOS",
+                    &total_items.to_string(),
+                    TEXT_DARK,
+                    "Unidades en el periodo",
+                    "=",
+                    Color32::from_rgb(0xED, 0xE9, 0xFE),
+                    PURPLE,
+                    None,
+                );
+            });
 
-        ui.add_space(12.0);
-        // Filter card
-        card_frame().show(ui, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                ui.add(
-                    egui::TextEdit::singleline(&mut app.sales_search)
-                        .hint_text("Buscar por folio o cajero...")
-                        .desired_width(240.0),
-                );
-                ui.label("Desde:");
-                ui.add(
-                    egui::TextEdit::singleline(&mut app.period_from)
-                        .hint_text("AAAA-MM-DD")
-                        .desired_width(105.0),
-                );
-                ui.label("Hasta:");
-                ui.add(
-                    egui::TextEdit::singleline(&mut app.period_to)
-                        .hint_text("AAAA-MM-DD")
-                        .desired_width(105.0),
-                );
-                if ui.add(primary_button("Buscar")).clicked() {
-                    app.refresh_histories();
-                }
-                if ui.add(secondary_button("Limpiar")).clicked() {
-                    app.sales_search.clear();
-                    app.period_from.clear();
-                    app.period_to.clear();
-                    app.refresh_histories();
-                }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.add_space(12.0);
+
+            // Filter card (2 rows matching Java screenshot)
+            card_frame().show(ui, |ui| {
+                ui.set_min_width((ui.available_width() - 32.0).max(200.0));
+                ui.horizontal_wrapped(|ui| {
+                    ui.add(
+                        egui::TextEdit::singleline(&mut app.sales_search)
+                            .hint_text("Buscar por folio o cajero...")
+                            .desired_width(320.0),
+                    );
+                    ui.add(
+                        egui::TextEdit::singleline(&mut app.period_from)
+                            .hint_text("Desde (AAAA-MM-DD)")
+                            .desired_width(130.0),
+                    );
+                    ui.add(
+                        egui::TextEdit::singleline(&mut app.period_to)
+                            .hint_text("Hasta (AAAA-MM-DD)")
+                            .desired_width(130.0),
+                    );
+                    egui::ComboBox::from_id_salt("sales-pay-filter")
+                        .selected_text(match app.sales_payment_filter.as_str() {
+                            "CASH" => "Efectivo",
+                            "CARD" => "Tarjeta",
+                            "TRANSFER" => "Transferencia",
+                            "MIXED" => "Mixto",
+                            _ => "Todas",
+                        })
+                        .width(110.0)
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut app.sales_payment_filter, "ALL".into(), "Todas");
+                            ui.selectable_value(&mut app.sales_payment_filter, "CASH".into(), "Efectivo");
+                            ui.selectable_value(&mut app.sales_payment_filter, "CARD".into(), "Tarjeta");
+                            ui.selectable_value(&mut app.sales_payment_filter, "TRANSFER".into(), "Transferencia");
+                            ui.selectable_value(&mut app.sales_payment_filter, "MIXED".into(), "Mixto");
+                        });
+                    if ui.add(primary_button("Buscar")).clicked() {
+                        app.refresh_histories();
+                    }
+                    if ui.add(secondary_button("Limpiar")).clicked() {
+                        app.sales_search.clear();
+                        app.period_from.clear();
+                        app.period_to.clear();
+                        app.sales_payment_filter = "ALL".into();
+                        app.sales_quick_period = "ALL".into();
+                        app.refresh_histories();
+                    }
                     if ui.add(secondary_button("Exportar CSV")).clicked() {
                         let from = (!app.period_from.trim().is_empty())
                             .then_some(app.period_from.trim());
@@ -497,169 +596,380 @@ pub fn show_sales(app: &mut PosApp, ui: &mut egui::Ui) {
                         }
                     }
                 });
-            });
-        });
 
-        ui.add_space(12.0);
-        // Sales table
-        let query = app.sales_search.trim().to_ascii_lowercase();
-        let filtered: Vec<_> = app
-            .sales_history
-            .iter()
-            .filter(|s| {
-                query.is_empty()
-                    || s.folio.to_ascii_lowercase().contains(&query)
-                    || s.cashier.to_ascii_lowercase().contains(&query)
-            })
-            .cloned()
-            .collect();
-
-        card_frame().show(ui, |ui| {
-            ui.set_min_width((ui.available_width() - 32.0).max(200.0));
-            ui.horizontal(|ui| {
-                ui.label(
-                    RichText::new("Historial de ventas")
-                        .size(15.0)
-                        .color(TEXT_DARK)
-                        .strong(),
-                );
-                pill_badge(
-                    ui,
-                    &format!("{} ventas", filtered.len()),
-                    MINT_BG,
-                    PRIMARY_DARK,
-                );
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new("Periodo rápido:")
+                            .size(12.0)
+                            .color(TEXT_MUTED),
+                    );
+                    if nav_pill(ui, "Todas", app.sales_quick_period == "ALL").clicked() {
+                        app.sales_quick_period = "ALL".into();
+                        app.period_from.clear();
+                        app.period_to.clear();
+                        app.refresh_histories();
+                    }
+                    if nav_pill(ui, "Hoy", app.sales_quick_period == "TODAY").clicked() {
+                        app.sales_quick_period = "TODAY".into();
+                        if let Some(today) = app.daily_sales_summary.last().map(|d| d.date.clone()) {
+                            app.period_from = today.clone();
+                            app.period_to = today;
+                            app.refresh_histories();
+                        }
+                    }
+                });
             });
-            ui.add_space(8.0);
-            egui::ScrollArea::vertical()
-                .id_salt("sales-table-scroll")
-                .max_height(300.0)
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    egui::Grid::new("sales-clean-table")
-                        .striped(true)
-                        .spacing(Vec2::new(16.0, 8.0))
-                        .show(ui, |ui| {
-                            for hdr in [
-                                "Folio",
-                                "Fecha y hora",
-                                "Cajero",
-                                "Método de pago",
-                                "Artículos",
-                                "Total",
-                                "Estado",
-                                "Ticket",
-                            ] {
-                                ui.label(RichText::new(hdr).size(11.5).color(TEXT_MUTED).strong());
-                            }
-                            ui.end_row();
-                            for sale in &filtered {
-                                ui.label(RichText::new(&sale.folio).size(12.5).strong());
-                                ui.label(RichText::new(&sale.sold_at).size(12.0));
-                                ui.label(RichText::new(&sale.cashier).size(12.0));
-                                pill_badge(
-                                    ui,
-                                    payment_method_label(&sale.payment_method),
-                                    SURFACE_ALT,
-                                    TEXT_BODY,
-                                );
-                                ui.label(sale.item_count.to_string());
+
+            ui.add_space(12.0);
+
+            // 2-column split matching Java Ventas (65% left table / 35% right live detail panel)
+            let total_w = ui.available_width();
+            let left_w = (total_w * 0.64).max(400.0);
+            let right_w = (total_w - left_w - 14.0).max(260.0);
+            let mut select_sale = None;
+            let mut export_ticket_sale = None;
+
+            ui.horizontal_top(|ui| {
+                ui.allocate_ui_with_layout(
+                    Vec2::new(left_w, 420.0),
+                    Layout::top_down(Align::Min),
+                    |ui| {
+                        card_frame().show(ui, |ui| {
+                            let inner_w = (left_w - 32.0).max(240.0);
+                            ui.set_min_width(inner_w);
+                            ui.horizontal(|ui| {
                                 ui.label(
-                                    RichText::new(format_money(sale.total_cents))
-                                        .color(PRIMARY_DARK)
+                                    RichText::new("Historial de ventas")
+                                        .size(15.0)
+                                        .color(TEXT_DARK)
                                         .strong(),
                                 );
-                                pill_badge(ui, "Completada", MINT_SOFT, GREEN_OK);
-                                if ui.add(secondary_button("Ver ticket")).clicked() {
-                                    if let Ok(service) = &app.store {
-                                        match service.export_ticket_html(sale.id) {
-                                            Ok(path) => app
-                                                .set_info(format!("Ticket HTML: {}", path.display())),
-                                            Err(err) => app.set_error(err),
+                                pill_badge(
+                                    ui,
+                                    &format!("{} ventas", filtered.len()),
+                                    MINT_BG,
+                                    PRIMARY_DARK,
+                                );
+                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                    ui.label(
+                                        RichText::new("Clic para ver detalle · doble clic para ticket")
+                                            .size(11.0)
+                                            .color(TEXT_MUTED),
+                                    );
+                                });
+                            });
+                            ui.add_space(8.0);
+
+                            // Header row
+                            egui::Frame::none()
+                                .fill(SURFACE_ALT)
+                                .rounding(Rounding::same(8.0))
+                                .inner_margin(Margin::symmetric(10.0, 7.0))
+                                .show(ui, |ui| {
+                                    ui.set_min_width(inner_w - 20.0);
+                                    ui.horizontal(|ui| {
+                                        col_header(ui, "Folio", inner_w * 0.28);
+                                        col_header(ui, "Fecha y hora", inner_w * 0.20);
+                                        col_header(ui, "Cajero", inner_w * 0.18);
+                                        col_header(ui, "Art.", inner_w * 0.08);
+                                        col_header(ui, "Pago", inner_w * 0.13);
+                                        col_header(ui, "Total", inner_w * 0.11);
+                                    });
+                                });
+
+                            ui.add_space(4.0);
+                            egui::ScrollArea::vertical()
+                                .id_salt("sales-table-scroll")
+                                .max_height(330.0)
+                                .auto_shrink([false, false])
+                                .show(ui, |ui| {
+                                    for sale in &filtered {
+                                        let selected = app.selected_sale_id == Some(sale.id);
+                                        let row_bg = if selected { MINT_SOFT } else { SURFACE };
+                                        let row_resp = egui::Frame::none()
+                                            .fill(row_bg)
+                                            .stroke(Stroke::new(
+                                                if selected { 1.2_f32 } else { 0.5_f32 },
+                                                if selected { PRIMARY } else { BORDER },
+                                            ))
+                                            .rounding(Rounding::same(8.0))
+                                            .inner_margin(Margin::symmetric(10.0, 8.0))
+                                            .show(ui, |ui| {
+                                                ui.set_min_width(inner_w - 20.0);
+                                                ui.horizontal(|ui| {
+                                                    ui.allocate_ui(
+                                                        Vec2::new(inner_w * 0.28, 22.0),
+                                                        |ui| {
+                                                            ui.add(
+                                                                egui::Label::new(
+                                                                    RichText::new(&sale.folio)
+                                                                        .size(12.0)
+                                                                        .color(TEXT_DARK)
+                                                                        .strong(),
+                                                                )
+                                                                .truncate(),
+                                                            );
+                                                        },
+                                                    );
+                                                    ui.allocate_ui(
+                                                        Vec2::new(inner_w * 0.20, 22.0),
+                                                        |ui| {
+                                                            ui.label(
+                                                                RichText::new(format_datetime(
+                                                                    &sale.sold_at,
+                                                                ))
+                                                                .size(12.0)
+                                                                .color(TEXT_BODY),
+                                                            );
+                                                        },
+                                                    );
+                                                    ui.allocate_ui(
+                                                        Vec2::new(inner_w * 0.18, 22.0),
+                                                        |ui| {
+                                                            ui.add(
+                                                                egui::Label::new(
+                                                                    RichText::new(&sale.cashier)
+                                                                        .size(12.0)
+                                                                        .color(TEXT_BODY),
+                                                                )
+                                                                .truncate(),
+                                                            );
+                                                        },
+                                                    );
+                                                    ui.allocate_ui(
+                                                        Vec2::new(inner_w * 0.08, 22.0),
+                                                        |ui| {
+                                                            let (c, _) = ui.allocate_exact_size(
+                                                                Vec2::splat(22.0),
+                                                                egui::Sense::hover(),
+                                                            );
+                                                            ui.painter().circle_filled(
+                                                                c.center(),
+                                                                11.0,
+                                                                MINT_BG,
+                                                            );
+                                                            ui.painter().text(
+                                                                c.center(),
+                                                                egui::Align2::CENTER_CENTER,
+                                                                sale.item_count.to_string(),
+                                                                egui::FontId::proportional(11.0),
+                                                                PRIMARY_DARK,
+                                                            );
+                                                        },
+                                                    );
+                                                    ui.allocate_ui(
+                                                        Vec2::new(inner_w * 0.13, 22.0),
+                                                        |ui| {
+                                                            pill_badge(
+                                                                ui,
+                                                                payment_method_label(
+                                                                    &sale.payment_method,
+                                                                ),
+                                                                SURFACE_ALT,
+                                                                TEXT_BODY,
+                                                            );
+                                                        },
+                                                    );
+                                                    ui.allocate_ui(
+                                                        Vec2::new(inner_w * 0.11, 22.0),
+                                                        |ui| {
+                                                            ui.label(
+                                                                RichText::new(format_money(
+                                                                    sale.total_cents,
+                                                                ))
+                                                                .size(12.5)
+                                                                .color(TEXT_DARK)
+                                                                .strong(),
+                                                            );
+                                                        },
+                                                    );
+                                                });
+                                            });
+                                        let click = ui.interact(
+                                            row_resp.response.rect,
+                                            ui.id().with(("sale_row", sale.id)),
+                                            egui::Sense::click(),
+                                        );
+                                        if click.double_clicked() {
+                                            export_ticket_sale = Some(sale.id);
+                                        } else if click.clicked() {
+                                            select_sale = Some(sale.id);
                                         }
+                                        ui.add_space(4.0);
                                     }
+                                });
+                        });
+                    },
+                );
+
+                ui.add_space(14.0);
+
+                // Right column: Selected Sale Detail Card (matching Java right panel!)
+                ui.allocate_ui_with_layout(
+                    Vec2::new(right_w, 420.0),
+                    Layout::top_down(Align::Min),
+                    |ui| {
+                        card_frame().show(ui, |ui| {
+                            let inner_w = (right_w - 32.0).max(200.0);
+                            ui.set_min_width(inner_w);
+                            ui.set_min_height(388.0);
+                            if let Some(sale) = app
+                                .selected_sale_id
+                                .and_then(|id| filtered.iter().find(|s| s.id == id))
+                                .or_else(|| filtered.first())
+                            {
+                                ui.horizontal(|ui| {
+                                    ui.label(
+                                        RichText::new(&sale.folio)
+                                            .size(14.5)
+                                            .color(TEXT_DARK)
+                                            .strong(),
+                                    );
+                                    pill_badge(
+                                        ui,
+                                        payment_method_label(&sale.payment_method),
+                                        MINT_BG,
+                                        PRIMARY_DARK,
+                                    );
+                                });
+                                ui.label(
+                                    RichText::new(format!(
+                                        "{} · Cajero: {}",
+                                        format_datetime(&sale.sold_at),
+                                        sale.cashier
+                                    ))
+                                    .size(11.5)
+                                    .color(TEXT_MUTED),
+                                );
+                                ui.add_space(10.0);
+                                ui.separator();
+                                ui.add_space(8.0);
+                                ui.horizontal(|ui| {
+                                    ui.label(
+                                        RichText::new("PRODUCTOS VENDIDOS")
+                                            .size(10.5)
+                                            .color(TEXT_MUTED)
+                                            .strong(),
+                                    );
+                                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                        let n = app.selected_sale_lines.len();
+                                        pill_badge(
+                                            ui,
+                                            &format!(
+                                                "{n} {}",
+                                                if n == 1 { "producto" } else { "productos" }
+                                            ),
+                                            SURFACE_ALT,
+                                            TEXT_MUTED,
+                                        );
+                                    });
+                                });
+                                ui.add_space(8.0);
+                                egui::ScrollArea::vertical()
+                                    .id_salt("sales-detail-lines")
+                                    .max_height(215.0)
+                                    .auto_shrink([false, false])
+                                    .show(ui, |ui| {
+                                        for line in &app.selected_sale_lines {
+                                            egui::Frame::none()
+                                                .fill(SURFACE_ALT)
+                                                .stroke(Stroke::new(1.0_f32, BORDER))
+                                                .rounding(Rounding::same(10.0))
+                                                .inner_margin(Margin::same(10.0))
+                                                .show(ui, |ui| {
+                                                    ui.set_min_width(inner_w - 22.0);
+                                                    ui.horizontal(|ui| {
+                                                        ui.allocate_ui(
+                                                            Vec2::new((inner_w - 98.0).max(100.0), 36.0),
+                                                            |ui| {
+                                                                ui.vertical(|ui| {
+                                                                    ui.label(
+                                                                        RichText::new(&line.name)
+                                                                            .size(12.0)
+                                                                            .color(TEXT_DARK)
+                                                                            .strong(),
+                                                                    );
+                                                                    ui.label(
+                                                                        RichText::new(format!(
+                                                                            "{} x ${}",
+                                                                            format_short_qty(&line.sold_quantity),
+                                                                            line.unit_price
+                                                                        ))
+                                                                        .size(11.0)
+                                                                        .color(TEXT_MUTED),
+                                                                    );
+                                                                });
+                                                            },
+                                                        );
+                                                        ui.with_layout(
+                                                            Layout::right_to_left(Align::Center),
+                                                            |ui| {
+                                                                ui.label(
+                                                                    RichText::new(format_money(
+                                                                        line.remaining_refund_cents,
+                                                                    ))
+                                                                    .size(12.5)
+                                                                    .color(TEXT_DARK)
+                                                                    .strong(),
+                                                                );
+                                                            },
+                                                        );
+                                                    });
+                                                });
+                                            ui.add_space(6.0);
+                                        }
+                                    });
+                                ui.add_space(10.0);
+                                if ui
+                                    .add_sized(
+                                        Vec2::new(inner_w, 36.0),
+                                        primary_button("Ver ticket HTML"),
+                                    )
+                                    .clicked()
+                                {
+                                    export_ticket_sale = Some(sale.id);
                                 }
-                                ui.end_row();
+                            } else {
+                                ui.label(
+                                    RichText::new("Selecciona una venta para ver su detalle.")
+                                        .color(TEXT_MUTED),
+                                );
                             }
                         });
-                });
-        });
-
-        ui.add_space(12.0);
-        // Payment & Daily breakdowns
-        ui.columns(2, |cols| {
-            card_frame().show(&mut cols[0], |ui| {
-                ui.label(
-                    RichText::new("Resumen por método de pago")
-                        .size(14.5)
-                        .color(TEXT_DARK)
-                        .strong(),
+                    },
                 );
-                ui.add_space(6.0);
-                egui::Grid::new("sales-pay-summary")
-                    .striped(true)
-                    .spacing(Vec2::new(12.0, 6.0))
-                    .show(ui, |ui| {
-                        for hdr in ["Método", "Ventas", "Promedio", "Total"] {
-                            ui.label(RichText::new(hdr).size(11.5).color(TEXT_MUTED).strong());
-                        }
-                        ui.end_row();
-                        for row in &app.sales_payment_summary {
-                            ui.label(payment_method_label(&row.payment_method));
-                            ui.label(row.sales_count.to_string());
-                            ui.label(format_money(row.average_cents));
-                            ui.label(
-                                RichText::new(format_money(row.total_cents))
-                                    .color(PRIMARY_DARK)
-                                    .strong(),
-                            );
-                            ui.end_row();
-                        }
-                    });
             });
 
-            card_frame().show(&mut cols[1], |ui| {
-                ui.label(
-                    RichText::new("Resumen diario")
-                        .size(14.5)
-                        .color(TEXT_DARK)
-                        .strong(),
-                );
-                ui.add_space(6.0);
-                egui::Grid::new("sales-day-summary")
-                    .striped(true)
-                    .spacing(Vec2::new(12.0, 6.0))
-                    .show(ui, |ui| {
-                        for hdr in ["Fecha", "Ventas", "Uds.", "Total"] {
-                            ui.label(RichText::new(hdr).size(11.5).color(TEXT_MUTED).strong());
-                        }
-                        ui.end_row();
-                        for row in &app.daily_sales_summary {
-                            ui.label(&row.date);
-                            ui.label(row.sales_count.to_string());
-                            ui.label(format_short_qty(&row.units));
-                            ui.label(
-                                RichText::new(format_money(row.total_cents))
-                                    .color(PRIMARY_DARK)
-                                    .strong(),
-                            );
-                            ui.end_row();
-                        }
-                    });
-            });
+            if let Some(id) = select_sale {
+                app.select_sale_for_detail(id);
+            }
+            if let Some(id) = export_ticket_sale {
+                if let Ok(service) = &app.store {
+                    match service.export_ticket_html(id) {
+                        Ok(path) => app.set_info(format!("Ticket HTML listo: {}", path.display())),
+                        Err(err) => app.set_error(err),
+                    }
+                }
+            }
         });
+}
+
+fn col_header(ui: &mut egui::Ui, label: &str, width: f32) {
+    ui.allocate_ui(Vec2::new(width, 18.0), |ui| {
+        ui.label(RichText::new(label).size(11.5).color(TEXT_MUTED).strong());
     });
 }
 
 pub fn show_returns(app: &mut PosApp, ui: &mut egui::Ui) {
     // 2 Full-height tabs matching redesigned Java Returns:
-    // Tab 0: ↩ Nueva Devolución
-    // Tab 1: ☰ Historial de Devoluciones (N)
+    // Tab 0: Nueva Devolución
+    // Tab 1: Historial de Devoluciones (N)
     ui.horizontal(|ui| {
-        if nav_pill(ui, "↩ Nueva Devolución", app.returns_tab == 0).clicked() {
+        if nav_pill(ui, "Nueva Devolución", app.returns_tab == 0).clicked() {
             app.returns_tab = 0;
         }
-        let hist_label = format!("☰ Historial de Devoluciones ({})", app.return_history.len());
+        let hist_label = format!("Historial de Devoluciones ({})", app.return_history.len());
         if nav_pill(ui, &hist_label, app.returns_tab == 1).clicked() {
             app.returns_tab = 1;
             app.refresh_histories();
@@ -875,7 +1185,7 @@ pub fn show_returns(app: &mut PosApp, ui: &mut egui::Ui) {
                             if ui
                                 .add_sized(
                                     Vec2::new(right_w - 36.0, 40.0),
-                                    primary_button("↩ Devolver productos"),
+                                    primary_button("Devolver productos"),
                                 )
                                 .clicked()
                             {
@@ -929,7 +1239,7 @@ pub fn show_returns(app: &mut PosApp, ui: &mut egui::Ui) {
                         .strong(),
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.add(secondary_button("↻ Actualizar")).clicked() {
+                    if ui.add(secondary_button("Actualizar")).clicked() {
                         app.refresh_histories();
                     }
                 });

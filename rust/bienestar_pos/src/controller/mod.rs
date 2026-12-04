@@ -6,6 +6,7 @@ use crate::dao::sqlite_store::{
     SalesPaymentSummaryItem, SubcategoryItem, TopProductItem, User, UserAuditItem,
 };
 use crate::service::PosService;
+use crate::view::images::ImageCache;
 use crate::view::theme::{apply_theme, format_money};
 use crate::view::{dashboard, login, modals, pos, secondary};
 use bienestar_pos_engine::{
@@ -60,6 +61,7 @@ pub struct AuthModalState {
 pub struct PosApp {
     pub store: Result<PosService, String>,
     pub theme_applied: bool,
+    pub image_cache: ImageCache,
 
     // Auth & Session
     pub login_users: Vec<User>,
@@ -157,6 +159,10 @@ pub struct PosApp {
     pub period_from: String,
     pub period_to: String,
     pub sales_search: String,
+    pub sales_payment_filter: String,
+    pub sales_quick_period: String,
+    pub selected_sale_id: Option<i64>,
+    pub selected_sale_lines: Vec<ReturnableSaleLine>,
     pub sales_history: Vec<SaleHistoryItem>,
     pub sales_payment_summary: Vec<SalesPaymentSummaryItem>,
     pub daily_sales_summary: Vec<DailySalesSummaryItem>,
@@ -202,6 +208,7 @@ impl PosApp {
         Self {
             store,
             theme_applied: false,
+            image_cache: ImageCache::new(),
             login_users,
             username: default_user,
             password: String::new(),
@@ -279,6 +286,10 @@ impl PosApp {
             period_from: String::new(),
             period_to: String::new(),
             sales_search: String::new(),
+            sales_payment_filter: "ALL".into(),
+            sales_quick_period: "ALL".into(),
+            selected_sale_id: None,
+            selected_sale_lines: Vec::new(),
             sales_history: Vec::new(),
             sales_payment_summary: Vec::new(),
             daily_sales_summary: Vec::new(),
@@ -478,6 +489,14 @@ impl PosApp {
                 self.sales_history = sales;
                 self.sales_payment_summary = by_pay;
                 self.daily_sales_summary = by_day;
+                if self.selected_sale_id.is_none() {
+                    if let Some(first) = self.sales_history.first().map(|s| s.id) {
+                        self.selected_sale_id = Some(first);
+                        self.selected_sale_lines = service
+                            .returnable_sale_lines(user.id, first)
+                            .unwrap_or_default();
+                    }
+                }
             }
             (Err(err), _, _) | (_, Err(err), _) | (_, _, Err(err)) => {
                 self.message = format!("No se pudo consultar ventas: {err}");
@@ -1054,6 +1073,15 @@ impl PosApp {
                 self.refresh_histories();
             }
             Err(error) => self.set_error(error),
+        }
+    }
+
+    pub fn select_sale_for_detail(&mut self, sale_id: i64) {
+        self.selected_sale_id = Some(sale_id);
+        if let (Some(user), Ok(service)) = (self.session.as_ref(), &self.store) {
+            self.selected_sale_lines = service
+                .returnable_sale_lines(user.id, sale_id)
+                .unwrap_or_default();
         }
     }
 

@@ -65,7 +65,7 @@ pub fn show_pos(app: &mut PosApp, ctx: &egui::Context) {
         }
     }
 
-    // 1. Top white bar matching Java POS header
+    // 1. Top white bar matching Java POS header (disjoint left / center / right zones)
     egui::TopBottomPanel::top("pos-top-bar")
         .frame(
             egui::Frame::none()
@@ -74,66 +74,90 @@ pub fn show_pos(app: &mut PosApp, ctx: &egui::Context) {
                 .inner_margin(Margin::symmetric(18.0, 10.0)),
         )
         .show(ctx, |ui| {
+            let total_w = ui.available_width();
+            let right_w = if app.is_admin() { 230.0_f32 } else { 120.0_f32 };
+            let left_w = 210.0_f32;
+            let center_w = (total_w - left_w - right_w - 16.0).max(160.0);
+
             ui.horizontal(|ui| {
-                brand_logo(ui, 34.0);
-                ui.add_space(4.0);
-                ui.label(
-                    RichText::new("Bienestar")
-                        .size(19.0)
-                        .color(TEXT_DARK)
-                        .strong(),
+                ui.allocate_ui_with_layout(
+                    Vec2::new(left_w, 38.0),
+                    Layout::left_to_right(Align::Center),
+                    |ui| {
+                        brand_logo(ui, 34.0);
+                        ui.add_space(6.0);
+                        ui.label(
+                            RichText::new("Bienestar")
+                                .size(19.0)
+                                .color(TEXT_DARK)
+                                .strong(),
+                        );
+                        pill_badge(ui, "POS", SURFACE_ALT, TEXT_MUTED);
+                    },
                 );
-                pill_badge(ui, "POS", SURFACE_ALT, TEXT_MUTED);
 
-                ui.add_space(20.0);
-                let user_name = app
-                    .session
-                    .as_ref()
-                    .map(|u| u.display_name.as_str())
-                    .unwrap_or("Cajero");
-                let expected = app
-                    .cash_summary
-                    .as_ref()
-                    .map(|s| format_money(s.expected_cash_cents))
-                    .unwrap_or_else(|| "$0.00".into());
-                let opened_hhmm = app
-                    .cash_summary
-                    .as_ref()
-                    .and_then(|s| s.opened_at.get(11..16))
-                    .unwrap_or("--:--");
+                ui.allocate_ui_with_layout(
+                    Vec2::new(center_w, 38.0),
+                    Layout::centered_and_justified(egui::Direction::LeftToRight),
+                    |ui| {
+                        let user_name = app
+                            .session
+                            .as_ref()
+                            .map(|u| u.display_name.as_str())
+                            .unwrap_or("Cajero");
+                        let expected = app
+                            .cash_summary
+                            .as_ref()
+                            .map(|s| format_money(s.expected_cash_cents))
+                            .unwrap_or_else(|| "$0.00".into());
+                        let opened_hhmm = app
+                            .cash_summary
+                            .as_ref()
+                            .and_then(|s| s.opened_at.get(11..16))
+                            .unwrap_or("--:--");
 
-                egui::Frame::none()
-                    .fill(SURFACE_ALT)
-                    .stroke(Stroke::new(1.0_f32, BORDER))
-                    .rounding(Rounding::same(18.0))
-                    .inner_margin(Margin::symmetric(14.0, 5.0))
-                    .show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.label(RichText::new("●").color(GREEN_OK).size(12.0));
-                            ui.label(
-                                RichText::new(format!("{user_name} · CAJA-1"))
-                                    .size(12.5)
-                                    .color(TEXT_DARK)
-                                    .strong(),
-                            );
-                            ui.label(
-                                RichText::new(format!(
-                                    "· Apertura {opened_hhmm} · Esperado {expected}"
-                                ))
-                                .size(11.5)
-                                .color(TEXT_MUTED),
-                            );
-                        });
-                    });
+                        egui::Frame::none()
+                            .fill(SURFACE_ALT)
+                            .stroke(Stroke::new(1.0_f32, BORDER))
+                            .rounding(Rounding::same(18.0))
+                            .inner_margin(Margin::symmetric(14.0, 5.0))
+                            .show(ui, |ui| {
+                                ui.horizontal(|ui| {
+                                    let (dot_rect, _) = ui.allocate_exact_size(
+                                        Vec2::splat(10.0),
+                                        egui::Sense::hover(),
+                                    );
+                                    ui.painter().circle_filled(dot_rect.center(), 4.5, GREEN_OK);
+                                    ui.label(
+                                        RichText::new(format!("{user_name} · CAJA-1"))
+                                            .size(12.5)
+                                            .color(TEXT_DARK)
+                                            .strong(),
+                                    );
+                                    ui.label(
+                                        RichText::new(format!(
+                                            "· Apertura {opened_hhmm} · Esperado {expected}"
+                                        ))
+                                        .size(11.5)
+                                        .color(TEXT_MUTED),
+                                    );
+                                });
+                            });
+                    },
+                );
 
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.add(secondary_button("Cerrar sesión")).clicked() {
-                        app.logout();
-                    }
-                    if app.is_admin() && ui.add(secondary_button("Panel Admin")).clicked() {
-                        app.navigate_to(Page::Dashboard);
-                    }
-                });
+                ui.allocate_ui_with_layout(
+                    Vec2::new(right_w, 38.0),
+                    Layout::right_to_left(Align::Center),
+                    |ui| {
+                        if ui.add(secondary_button("Salir")).clicked() {
+                            app.logout();
+                        }
+                        if app.is_admin() && ui.add(secondary_button("Panel Admin")).clicked() {
+                            app.navigate_to(Page::Dashboard);
+                        }
+                    },
+                );
             });
         });
 
@@ -171,8 +195,8 @@ pub fn show_pos(app: &mut PosApp, ctx: &egui::Context) {
                         let scan_resp = ui.add(
                             egui::TextEdit::singleline(&mut app.barcode_input)
                                 .frame(false)
-                                .hint_text("Escanear o ingresar código (Enter ↵)")
-                                .desired_width((inner_w - 102.0).max(140.0)),
+                                .hint_text("Escanear o ingresar código (Enter)")
+                                .desired_width((inner_w - 116.0).max(140.0)),
                         );
                         if scan_resp.lost_focus()
                             && ui.input(|i| i.key_pressed(egui::Key::Enter))
@@ -180,7 +204,7 @@ pub fn show_pos(app: &mut PosApp, ctx: &egui::Context) {
                             app.scan_barcode_or_code();
                             scan_resp.request_focus();
                         }
-                        if ui.add(primary_button("↵")).clicked() {
+                        if ui.add(primary_button("Agregar")).clicked() {
                             app.scan_barcode_or_code();
                         }
                     });
@@ -362,7 +386,7 @@ pub fn show_pos(app: &mut PosApp, ctx: &egui::Context) {
 
                 ui.add_space(4.0);
                 ui.label(
-                    RichText::new("↑↓ Seleccionar · → +1 · ← −1 (Sup.) · Supr Quitar")
+                    RichText::new("Flechas: seleccionar / +/- cantidad · Supr: quitar · F12: cobrar")
                         .size(10.5)
                         .color(TEXT_MUTED),
                 );
@@ -405,8 +429,8 @@ pub fn show_pos(app: &mut PosApp, ctx: &egui::Context) {
                 ui.horizontal(|ui| {
                     if ui
                         .add(
-                            secondary_button("⚙ Opciones Gerenciales")
-                                .min_size(Vec2::new(178.0, 34.0)),
+                            secondary_button("Opciones Gerenciales")
+                                .min_size(Vec2::new(172.0, 34.0)),
                         )
                         .clicked()
                     {
@@ -544,16 +568,17 @@ pub fn show_pos(app: &mut PosApp, ctx: &egui::Context) {
 
                 ui.add_space(10.0);
 
-                // Row 3: Responsive fixed-size Product Card Grid (chunks of cols)
+                // Row 3: Responsive fixed-size Product Card Grid with real product images
                 let gap = 10.0_f32;
                 let cols = ((inner_w + gap) / 185.0).floor().clamp(2.0, 5.0) as usize;
                 let tile_w = ((inner_w - 14.0 - gap * (cols as f32 - 1.0)) / cols as f32)
                     .floor()
-                    .max(140.0);
-                let tile_h = 136.0_f32;
+                    .max(145.0);
+                let tile_h = 192.0_f32;
                 let mut to_add = None;
+                let mut img_budget: usize = 6;
 
-                let grid_h = ui.available_height().max(200.0);
+                let grid_h = ui.available_height().max(220.0);
                 egui::ScrollArea::vertical()
                     .id_salt("pos-product-grid-scroll")
                     .max_height(grid_h)
@@ -585,6 +610,14 @@ pub fn show_pos(app: &mut PosApp, ctx: &egui::Context) {
                                             &product.stock,
                                             &product.minimum_stock,
                                         );
+                                        let tex_id = product
+                                            .image_path
+                                            .as_deref()
+                                            .and_then(|p| {
+                                                app.image_cache.get_or_load(ctx, p, &mut img_budget)
+                                            })
+                                            .map(|h| (h.id(), h.size_vec2()));
+
                                         ui.allocate_ui_with_layout(
                                             Vec2::new(tile_w, tile_h),
                                             Layout::top_down(Align::Min),
@@ -601,30 +634,80 @@ pub fn show_pos(app: &mut PosApp, ctx: &egui::Context) {
                                                         ui.set_min_height(tile_h - 22.0);
                                                         ui.set_max_height(tile_h - 22.0);
 
-                                                        // Top tinted header strip with stock badge
-                                                        egui::Frame::none()
-                                                            .fill(SURFACE_ALT)
-                                                            .rounding(Rounding::same(8.0))
-                                                            .inner_margin(Margin::symmetric(
-                                                                8.0, 5.0,
-                                                            ))
-                                                            .show(ui, |ui| {
-                                                                ui.set_min_width(content_w - 16.0);
-                                                                ui.horizontal(|ui| {
-                                                                    pill_badge(
-                                                                        ui,
-                                                                        &format!(
-                                                                            "{} {}",
-                                                                            format_short_qty(
-                                                                                &product.stock
-                                                                            ),
-                                                                            product.unit
-                                                                        ),
-                                                                        stock_bg,
-                                                                        stock_fg,
-                                                                    );
-                                                                });
-                                                            });
+                                                        // Image box with stock pill overlaid at top-right
+                                                        let img_box_h = 94.0_f32;
+                                                        let (img_rect, _) = ui.allocate_exact_size(
+                                                            Vec2::new(content_w, img_box_h),
+                                                            egui::Sense::hover(),
+                                                        );
+                                                        ui.painter().rect_filled(
+                                                            img_rect,
+                                                            Rounding::same(8.0),
+                                                            SURFACE_ALT,
+                                                        );
+                                                        if let Some((tid, nat_size)) = tex_id {
+                                                            let pad = 6.0_f32;
+                                                            let max_w = (img_rect.width() - pad * 2.0).max(10.0);
+                                                            let max_h = (img_rect.height() - pad * 2.0).max(10.0);
+                                                            let scale = (max_w / nat_size.x.max(1.0))
+                                                                .min(max_h / nat_size.y.max(1.0));
+                                                            let draw_size = nat_size * scale;
+                                                            let draw_rect = egui::Rect::from_center_size(
+                                                                img_rect.center(),
+                                                                draw_size,
+                                                            );
+                                                            ui.painter().image(
+                                                                tid,
+                                                                draw_rect,
+                                                                egui::Rect::from_min_max(
+                                                                    egui::pos2(0.0, 0.0),
+                                                                    egui::pos2(1.0, 1.0),
+                                                                ),
+                                                                Color32::WHITE,
+                                                            );
+                                                        } else {
+                                                            ui.painter().text(
+                                                                img_rect.center(),
+                                                                egui::Align2::CENTER_CENTER,
+                                                                "IMG",
+                                                                egui::FontId::proportional(11.0),
+                                                                TEXT_MUTED,
+                                                            );
+                                                        }
+
+                                                        // Stock badge in top-right corner of image box
+                                                        let stock_text = format!(
+                                                            "{} {}",
+                                                            format_short_qty(&product.stock),
+                                                            product.unit
+                                                        );
+                                                        let galley = ui.painter().layout_no_wrap(
+                                                            stock_text,
+                                                            egui::FontId::proportional(10.5),
+                                                            stock_fg,
+                                                        );
+                                                        let badge_w = galley.size().x + 12.0;
+                                                        let badge_h = galley.size().y + 5.0;
+                                                        let badge_rect = egui::Rect::from_min_size(
+                                                            egui::pos2(
+                                                                img_rect.right() - badge_w - 4.0,
+                                                                img_rect.top() + 4.0,
+                                                            ),
+                                                            Vec2::new(badge_w, badge_h),
+                                                        );
+                                                        ui.painter().rect_filled(
+                                                            badge_rect,
+                                                            Rounding::same(10.0),
+                                                            stock_bg,
+                                                        );
+                                                        ui.painter().galley(
+                                                            egui::pos2(
+                                                                badge_rect.left() + 6.0,
+                                                                badge_rect.top() + 2.5,
+                                                            ),
+                                                            galley,
+                                                            stock_fg,
+                                                        );
 
                                                         ui.add_space(6.0);
                                                         ui.add(
@@ -644,12 +727,12 @@ pub fn show_pos(app: &mut PosApp, ctx: &egui::Context) {
                                                             )
                                                             .truncate(),
                                                         );
-                                                        ui.add_space(6.0);
+                                                        ui.add_space(4.0);
                                                         ui.label(
                                                             RichText::new(format_money(
                                                                 product.price_cents,
                                                             ))
-                                                            .size(15.5)
+                                                            .size(15.0)
                                                             .color(PRIMARY)
                                                             .strong(),
                                                         );

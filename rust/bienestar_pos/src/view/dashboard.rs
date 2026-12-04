@@ -35,23 +35,23 @@ pub fn show_dashboard(app: &mut PosApp, ui: &mut egui::Ui) {
                     );
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.add(primary_button("▣ Abrir POS")).clicked() {
+                    if ui.add(primary_button("Abrir POS")).clicked() {
                         if app.cash_open {
                             app.navigate_to(Page::Pos);
                         } else {
                             app.admin_opening_cash = true;
                         }
                     }
-                    if ui.add(secondary_button("💵 Control de caja")).clicked() {
+                    if ui.add(secondary_button("Control de caja")).clicked() {
                         app.navigate_to(Page::CashControl);
                     }
-                    if ui.add(secondary_button("▧ Ventas")).clicked() {
+                    if ui.add(secondary_button("Ventas")).clicked() {
                         app.navigate_to(Page::Sales);
                     }
-                    if ui.add(secondary_button("↩ Devoluciones")).clicked() {
+                    if ui.add(secondary_button("Devoluciones")).clicked() {
                         app.navigate_to(Page::Returns);
                     }
-                    if ui.add(secondary_button("↻ Actualizar")).clicked() {
+                    if ui.add(secondary_button("Actualizar")).clicked() {
                         app.refresh_all_data();
                         app.set_info("Panel actualizado");
                     }

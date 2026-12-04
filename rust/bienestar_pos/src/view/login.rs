@@ -275,7 +275,7 @@ pub fn show_open_cash(app: &mut PosApp, ctx: &egui::Context) {
                     if ui.add(secondary_button("Cerrar sesión")).clicked() {
                         app.logout();
                     }
-                    if is_admin && ui.add(secondary_button("← Volver al Dashboard")).clicked() {
+                    if is_admin && ui.add(secondary_button("< Volver al Dashboard")).clicked() {
                         app.admin_opening_cash = false;
                         app.page = Page::Dashboard;
                     }

@@ -444,7 +444,7 @@ fn show_managerial_modal(app: &mut PosApp, ctx: &egui::Context) {
             ui.columns(2, |cols| {
                 if cols[0]
                     .add(
-                        secondary_button("＋ Entrada de efectivo")
+                        secondary_button("+ Entrada de efectivo")
                             .min_size(Vec2::new(250.0, 40.0)),
                     )
                     .clicked()
@@ -458,7 +458,7 @@ fn show_managerial_modal(app: &mut PosApp, ctx: &egui::Context) {
                 cols[0].add_space(6.0);
                 if cols[0]
                     .add(
-                        secondary_button("🧾 Corte X (Parcial)")
+                        secondary_button("Corte X (Parcial)")
                             .min_size(Vec2::new(250.0, 40.0)),
                     )
                     .clicked()
@@ -483,7 +483,7 @@ fn show_managerial_modal(app: &mut PosApp, ctx: &egui::Context) {
                 cols[1].add_space(6.0);
                 if cols[1]
                     .add(
-                        primary_button("🔒 Corte Z / Cambio de turno")
+                        primary_button("Corte Z / Cambio de turno")
                             .min_size(Vec2::new(250.0, 40.0)),
                     )
                     .clicked()
@@ -506,7 +506,7 @@ fn show_managerial_modal(app: &mut PosApp, ctx: &egui::Context) {
             ui.add_space(6.0);
             ui.columns(2, |cols| {
                 if cols[0]
-                    .add(secondary_button("↩ Devoluciones").min_size(Vec2::new(250.0, 40.0)))
+                    .add(secondary_button("Devoluciones").min_size(Vec2::new(250.0, 40.0)))
                     .clicked()
                 {
                     app.show_managerial_modal = false;
@@ -515,7 +515,7 @@ fn show_managerial_modal(app: &mut PosApp, ctx: &egui::Context) {
                 cols[0].add_space(6.0);
                 if cols[0]
                     .add(
-                        secondary_button("💵 Control de caja y gastos")
+                        secondary_button("Control de caja y gastos")
                             .min_size(Vec2::new(250.0, 40.0)),
                     )
                     .clicked()
@@ -526,7 +526,7 @@ fn show_managerial_modal(app: &mut PosApp, ctx: &egui::Context) {
 
                 if cols[1]
                     .add(
-                        secondary_button("▧ Historial de ventas")
+                        secondary_button("Historial de ventas")
                             .min_size(Vec2::new(250.0, 40.0)),
                     )
                     .clicked()
@@ -538,7 +538,7 @@ fn show_managerial_modal(app: &mut PosApp, ctx: &egui::Context) {
                 if is_admin {
                     if cols[1]
                         .add(
-                            secondary_button("🏠 Panel Administrativo")
+                            secondary_button("Panel Administrativo")
                                 .min_size(Vec2::new(250.0, 40.0)),
                         )
                         .clicked()
@@ -574,7 +574,7 @@ fn show_corte_x_modal(app: &mut PosApp, ctx: &egui::Context) {
                 return;
             };
             ui.horizontal(|ui| {
-                pill_badge(ui, "● TURNO ABIERTO", MINT_SOFT, GREEN_OK);
+                pill_badge(ui, "TURNO ABIERTO", MINT_SOFT, GREEN_OK);
                 ui.label(
                     RichText::new(format!(
                         "Folio Corte X: {}",

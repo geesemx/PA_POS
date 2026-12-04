@@ -291,6 +291,78 @@ pub fn movement_type_label(kind: &str) -> (&'static str, Color32, Color32) {
     }
 }
 
+pub fn format_datetime(raw: &str) -> String {
+    // Converts "2026-12-03T17:23:28.580..." or "2026-12-03 17:23:28" -> "03/12/2026 17:23"
+    let s = raw.trim();
+    if s.len() >= 16 && s.as_bytes().get(4) == Some(&b'-') && s.as_bytes().get(7) == Some(&b'-') {
+        let yyyy = &s[0..4];
+        let mm = &s[5..7];
+        let dd = &s[8..10];
+        let hhmm = &s[11..16];
+        format!("{dd}/{mm}/{yyyy} {hhmm}")
+    } else {
+        s.to_owned()
+    }
+}
+
+pub fn kpi_card_java(
+    ui: &mut egui::Ui,
+    title: &str,
+    value: &str,
+    value_color: Color32,
+    subtitle: &str,
+    icon_text: &str,
+    icon_bg: Color32,
+    icon_fg: Color32,
+    top_accent: Option<Color32>,
+) {
+    let resp = egui::Frame::none()
+        .fill(SURFACE)
+        .stroke(Stroke::new(1.0_f32, BORDER))
+        .rounding(Rounding::same(12.0))
+        .inner_margin(Margin::same(14.0))
+        .show(ui, |ui| {
+            let w = (ui.available_width() - 28.0).max(100.0);
+            ui.set_min_width(w);
+            ui.set_min_height(84.0);
+            ui.horizontal(|ui| {
+                ui.allocate_ui(Vec2::new((w - 36.0).max(60.0), 22.0), |ui| {
+                    ui.label(RichText::new(title).size(10.5).color(TEXT_MUTED).strong());
+                });
+                let (icon_rect, _) = ui.allocate_exact_size(Vec2::splat(26.0), egui::Sense::hover());
+                ui.painter().rect_filled(icon_rect, Rounding::same(8.0), icon_bg);
+                ui.painter().text(
+                    icon_rect.center(),
+                    egui::Align2::CENTER_CENTER,
+                    icon_text,
+                    egui::FontId::proportional(13.0),
+                    icon_fg,
+                );
+            });
+            ui.add_space(4.0);
+            ui.label(RichText::new(value).size(22.0).color(value_color).strong());
+            ui.add_space(2.0);
+            ui.label(RichText::new(subtitle).size(11.0).color(TEXT_MUTED));
+        });
+    if let Some(accent) = top_accent {
+        let r = resp.response.rect;
+        let bar = egui::Rect::from_min_max(
+            egui::pos2(r.left() + 1.0, r.top() + 1.0),
+            egui::pos2(r.right() - 1.0, r.top() + 4.0),
+        );
+        ui.painter().rect_filled(
+            bar,
+            Rounding {
+                nw: 11.0,
+                ne: 11.0,
+                sw: 0.0,
+                se: 0.0,
+            },
+            accent,
+        );
+    }
+}
+
 pub fn format_short_qty(raw: &str) -> String {
     if let Ok(val) = raw.parse::<f64>() {
         if (val.fract()).abs() < 1e-6 {
