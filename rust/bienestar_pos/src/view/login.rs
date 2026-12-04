@@ -105,7 +105,7 @@ pub fn show_login(app: &mut PosApp, ctx: &egui::Context) {
                                                                 )
                                                             };
                                                             ui.allocate_ui_with_layout(
-                                                                Vec2::new(tile_w, 66.0),
+                                                                Vec2::new(tile_w, 78.0),
                                                                 Layout::top_down(Align::Min),
                                                                 |ui| {
                                                                     let resp = egui::Frame::none()
@@ -124,6 +124,7 @@ pub fn show_login(app: &mut PosApp, ctx: &egui::Context) {
                                                                             ui.set_max_width(
                                                                                 tile_w - 22.0,
                                                                             );
+                                                                            ui.set_min_height(52.0);
                                                                             ui.horizontal(|ui| {
                                                                                 user_avatar(
                                                                                     ui,
@@ -195,6 +196,8 @@ pub fn show_login(app: &mut PosApp, ctx: &egui::Context) {
                                         Vec2::new(inner_w, 38.0),
                                         egui::TextEdit::singleline(&mut app.password)
                                             .password(true)
+                                            .vertical_align(Align::Center)
+                                            .margin(Margin::symmetric(12.0, 9.0))
                                             .hint_text("Ingresa tu contraseña y presiona Enter"),
                                     );
                                     let enter = pass_resp.lost_focus()
@@ -254,6 +257,7 @@ pub fn show_open_cash(app: &mut PosApp, ctx: &egui::Context) {
     let is_admin = app.is_admin();
 
     egui::TopBottomPanel::top("open-cash-top")
+        .show_separator_line(false)
         .frame(
             egui::Frame::none()
                 .fill(SURFACE)

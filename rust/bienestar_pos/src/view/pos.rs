@@ -67,6 +67,7 @@ pub fn show_pos(app: &mut PosApp, ctx: &egui::Context) {
 
     // 1. Top white bar matching Java POS header (disjoint left / center / right zones)
     egui::TopBottomPanel::top("pos-top-bar")
+        .show_separator_line(false)
         .frame(
             egui::Frame::none()
                 .fill(SURFACE)
@@ -75,9 +76,9 @@ pub fn show_pos(app: &mut PosApp, ctx: &egui::Context) {
         )
         .show(ctx, |ui| {
             let total_w = ui.available_width();
-            let right_w = if app.is_admin() { 230.0_f32 } else { 120.0_f32 };
             let left_w = 210.0_f32;
-            let center_w = (total_w - left_w - right_w - 16.0).max(160.0);
+            let right_w = if app.is_admin() { 200.0_f32 } else { 96.0_f32 };
+            let center_w = (total_w - left_w - right_w - 16.0).max(200.0);
 
             ui.horizontal(|ui| {
                 ui.allocate_ui_with_layout(
@@ -98,8 +99,9 @@ pub fn show_pos(app: &mut PosApp, ctx: &egui::Context) {
 
                 ui.allocate_ui_with_layout(
                     Vec2::new(center_w, 38.0),
-                    Layout::centered_and_justified(egui::Direction::LeftToRight),
+                    Layout::top_down(Align::Center),
                     |ui| {
+                        ui.add_space(3.0);
                         let user_name = app
                             .session
                             .as_ref()
@@ -150,10 +152,20 @@ pub fn show_pos(app: &mut PosApp, ctx: &egui::Context) {
                     Vec2::new(right_w, 38.0),
                     Layout::right_to_left(Align::Center),
                     |ui| {
-                        if ui.add(secondary_button("Salir")).clicked() {
+                        if ui
+                            .add(secondary_button("Salir").min_size(Vec2::new(72.0, 32.0)))
+                            .clicked()
+                        {
                             app.logout();
                         }
-                        if app.is_admin() && ui.add(secondary_button("Panel Admin")).clicked() {
+                        if app.is_admin()
+                            && ui
+                                .add(
+                                    secondary_button("Panel Admin")
+                                        .min_size(Vec2::new(108.0, 32.0)),
+                                )
+                                .clicked()
+                        {
                             app.navigate_to(Page::Dashboard);
                         }
                     },
@@ -161,13 +173,14 @@ pub fn show_pos(app: &mut PosApp, ctx: &egui::Context) {
             });
         });
 
-    // 2. Left column: native SidePanel for Barcode Scan + Cart + Checkout summary
+    // 2. Left column: native SidePanel (no dark separator line!)
     let screen_w = ctx.screen_rect().width();
-    let left_w = (screen_w * 0.35).clamp(350.0, 440.0);
+    let left_w = (screen_w * 0.34).clamp(360.0, 440.0);
 
     egui::SidePanel::left("pos-left-panel")
         .exact_width(left_w)
         .resizable(false)
+        .show_separator_line(false)
         .frame(
             egui::Frame::none()
                 .fill(BG_CANVAS)
@@ -187,16 +200,17 @@ pub fn show_pos(app: &mut PosApp, ctx: &egui::Context) {
                 .fill(SURFACE)
                 .stroke(Stroke::new(1.8_f32, PRIMARY))
                 .rounding(Rounding::same(12.0))
-                .inner_margin(Margin::symmetric(12.0, 8.0))
+                .inner_margin(Margin::symmetric(12.0, 7.0))
                 .show(ui, |ui| {
                     ui.set_min_width(inner_w - 24.0);
+                    ui.set_max_width(inner_w - 24.0);
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new("|||").size(15.0).color(PRIMARY).strong());
+                        ui.label(RichText::new("|||").size(14.0).color(PRIMARY).strong());
                         let scan_resp = ui.add(
                             egui::TextEdit::singleline(&mut app.barcode_input)
                                 .frame(false)
                                 .hint_text("Escanear o ingresar código (Enter)")
-                                .desired_width((inner_w - 116.0).max(140.0)),
+                                .desired_width((inner_w - 130.0).max(140.0)),
                         );
                         if scan_resp.lost_focus()
                             && ui.input(|i| i.key_pressed(egui::Key::Enter))
@@ -212,8 +226,8 @@ pub fn show_pos(app: &mut PosApp, ctx: &egui::Context) {
 
             ui.add_space(10.0);
 
-            // Cart card (takes all space between scan bar and bottom checkout card)
-            let cart_card_h = (avail_h - 215.0).max(200.0);
+            // Cart card (takes exact space between scan bar and bottom checkout card)
+            let cart_card_h = (avail_h - 196.0).max(180.0);
             card_frame().show(ui, |ui| {
                 ui.set_min_width(inner_w - 32.0);
                 ui.set_max_width(inner_w - 32.0);
@@ -397,6 +411,7 @@ pub fn show_pos(app: &mut PosApp, ctx: &egui::Context) {
             // Checkout card
             card_frame().show(ui, |ui| {
                 ui.set_min_width(inner_w - 32.0);
+                ui.set_max_width(inner_w - 32.0);
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
                         ui.label(

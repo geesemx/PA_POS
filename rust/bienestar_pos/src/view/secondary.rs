@@ -36,6 +36,7 @@ pub fn show_top_nav_bar(app: &mut PosApp, ctx: &egui::Context) {
     let is_supervisor = app.is_supervisor();
 
     egui::TopBottomPanel::top("bienestar-top-header")
+        .show_separator_line(false)
         .frame(
             egui::Frame::none()
                 .fill(SURFACE)
